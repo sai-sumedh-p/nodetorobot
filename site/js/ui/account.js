@@ -61,6 +61,13 @@ export function accountBox() {
       );
       return;
     }
+    if (account.arriving) {
+      box.replaceChildren(
+        h('h3', {}, 'One moment'),
+        h('p', { role: 'status' }, 'We are signing you in with Google…'),
+      );
+      return;
+    }
     const u = account.user;
     const err = note || account.error;
     if (u) {
@@ -159,7 +166,7 @@ export function accountBox() {
         h(
           'p',
           { class: 'fine' },
-          'No email address needed. What is saved, where, and how to delete it: ',
+          'It works without an email address. What is saved, where, and how to delete it: ',
           h('a', { href: '#privacy' }, 'privacy'),
           '.',
         ),

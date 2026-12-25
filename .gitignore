@@ -9,3 +9,7 @@ Thumbs.db
 
 # The films are in the release on GitHub, they are too large for Git.
 promo/*.mp4
+
+# Made from the documents with docs/scripts/pdf.mjs
+NodeToRobot-helpful-files.zip
+helpful-files/*.mp4

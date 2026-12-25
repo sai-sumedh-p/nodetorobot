@@ -5,11 +5,11 @@
 import { CONFIG } from '../config.js';
 import { LEVELS, code } from './content/levels.js';
 import { PART_COUNT } from './content/tracks.js';
-import { account, available, remembered } from './core/account.js';
+import { account, available, justCame, remembered } from './core/account.js';
 import { faults } from './core/notes.js';
 import { HOME_PARTS, linkTo, nameAt, pathOf } from './core/routes.js';
 import { store } from './core/store.js';
-import { $, $$, h, icon } from './ui/dom.js';
+import { $, $$, h, icon, toast } from './ui/dom.js';
 
 const view = $('#view');
 const home = $('#home-view'); // only the file of the front page has it
@@ -347,6 +347,10 @@ showProgress();
 if (store.data.set.theme !== 'auto') showTheme();
 if (remembered()) account.start();
 account.on(showAccount);
+account.on(() => {
+  const way = justCame();
+  if (way) toast(`Signed in with ${way} as ${account.user.name}`, 'good');
+});
 showAccount();
 
 // ---- search: the button, "/" anywhere, and Ctrl+K outside of terminal and editor ----

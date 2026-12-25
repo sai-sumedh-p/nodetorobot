@@ -22,11 +22,18 @@ jobs:
           - { name: challenges, run: node tests/challenges.mjs }
           - { name: explanations 1, run: node tests/concepts.mjs talk work body }
           - { name: explanations 2, run: node tests/concepts.mjs auto inside own }
-          - { name: tools, run: node tests/all.mjs plays project physics tools trackhome robots download }
+          - {
+              name: tools,
+              run: node tests/all.mjs plays project physics tools trackhome robots stand download,
+            }
           - { name: lab exam, run: node tests/exam.mjs }
           - { name: computer, run: node tests/all.mjs shell git xacro cpp choose sandbox }
           - { name: site, run: node tests/all.mjs account course report search site routes }
           - { name: build, run: npm ci --ignore-scripts=false && npx prettier --check . && npm run build }
+          - {
+              name: robots as a person sees them,
+              run: npm install --no-save --ignore-scripts playwright@1.66.1 && npx playwright install --with-deps chromium && node tests/look.mjs,
+            }
           - {
               name: database,
               run: npm install --no-save --ignore-scripts @electric-sql/pglite@0.6.4 && node tests/database.mjs .,

@@ -6,12 +6,12 @@ import { createMachine } from '../../engine/index.js';
 import '../../sim/index.js';
 import { Node } from '../../engine/graph.js';
 import { tfStamped } from '../../engine/tf.js';
-import { TF_ID, tfMul } from '../../engine/util.js';
 import { drive, watch } from '../../core/drive.js';
 import { handoff } from '../../core/notes.js';
 import { ROBOTS } from '../../content/robots.js';
 import { checkModel } from '../../sim/modelcheck.js';
 import { jointTf, movable } from '../../sim/urdf.js';
+import { lowest, poses } from '../../sim/ground.js';
 import { Source, dirOf, findFile, fromFiles, fromHub, fromTexts, models, nameOf } from '../../data/gather.js';
 import { sizeOf } from '../../data/meshes.js';
 import { openText, readShape, shapesOf } from '../../sim/openmodel.js';
@@ -800,29 +800,21 @@ export default async function model(root, given, actions) {
       swing = 0;
       return;
     }
-    for (reach of [1, 0.7, 0.45, 0.25]) {
+    // Legs stay on the floor, because the floor goes with them. All others must not reach through it.
+    for (reach of view.stage?.stands ? [0.45] : [1, 0.7, 0.45, 0.25]) {
       let low = 0;
-      for (let k = 0; k <= 60 && low > -0.01; k++) low = Math.min(low, lowest(waveAt(1.5 + k * 0.26)));
+      for (let k = 0; k <= 60 && low > -0.01; k++) low = depth(waveAt(1.5 + k * 0.26));
       if (low > -0.01) break;
     }
     swing = performance.now();
   }
-  /** The height of the lowest corner of the robot when its joints stand like this. */
-  function lowest(at) {
-    let low = Infinity;
-    const place = (link, tf) => {
-      for (const v of cur.links.get(link)?.visuals || []) {
-        const size = v.shape.type === 'mesh' ? sizes.get(findFile(sizes.keys(), v.shape.file)) : null;
-        const r = size
-          ? (Math.hypot(...size) * Math.abs(v.shape.scale[0])) / 2
-          : Math.max(...(v.shape.size || [v.shape.r || 0])) / 2;
-        low = Math.min(low, tfMul(tf, v.origin).t.z - r * 0.5);
-      }
-      for (const j of cur.joints)
-        if (j.parent === link) place(j.child, tfMul(tf, jointTf(j, valueOf(j, at))));
-    };
-    place(cur.root, TF_ID);
-    return low === Infinity ? 0 : low;
+  /** How deep the robot reaches when its joints stand like this: 0, or a height below the floor. */
+  function depth(at) {
+    const s = view.stage;
+    if (!s) return 0;
+    const all = poses(cur, (j) => valueOf(j, at));
+    const floor = Math.min(0, lowest(cur, all, s.pointsOf, { links: [cur.root] }));
+    return Math.min(0, lowest(cur, all, s.pointsOf, { enough: floor - 0.01 }) - floor);
   }
   const valueOf = (j, at) =>
     j.mimic
@@ -865,21 +857,15 @@ export default async function model(root, given, actions) {
   }
   // A moment later, when every part stands in its place, the camera takes the real outline.
   let aimAt = 0;
-  const aim = () => {
-    const o = view.stage?.outline();
-    if (o) {
-      // In a narrow window the camera has to stand further away.
-      const narrow = Math.min(1, view.stage.cam.aspect);
-      view.stage.look({ dist: Math.min(17, Math.max(0.25, (o.r * 3.1) / narrow)), follow: false });
-      view.stage.want.target.set(o.x, o.y, o.z);
-    }
-  };
   let last = 0;
   const d = drive(sys, {
     onFrame: (dt) => {
-      if (aimAt && performance.now() > aimAt) {
+      // On a slow computer the robot before may still be in the picture. Then the camera waits.
+      const s = view.stage;
+      if (aimAt && performance.now() > aimAt && s?.urdf === urdf && !s.urdfDirty) {
         aimAt = 0;
-        aim();
+        const { layerBar: bar } = view;
+        s.frameModel({ bar: bar ? bar.parentElement.clientHeight - bar.offsetTop : 0 });
       }
       if (cur && performance.now() - last > 15) {
         last = performance.now();

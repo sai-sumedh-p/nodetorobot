@@ -4728,9 +4728,43 @@ dialog.signin {
   color: var(--bad);
   font-weight: 650;
 }
-.si-form .btn,
-.si-providers .btn {
+.si-form .btn {
   width: 100%;
+}
+/* "Continue with Google" in the colours that Google asks for, and the others like it */
+.si-way {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1.5px solid light-dark(#747775, #8e918f);
+  border-radius: 11px;
+  background: light-dark(#ffffff, #131314);
+  color: light-dark(#1f1f1f, #e3e3e3);
+  font: 600 16.5px/1.2 var(--body);
+  cursor: pointer;
+}
+.si-way:hover {
+  background: light-dark(#f3f3f1, #26282c);
+}
+.si-way:focus-visible {
+  outline: 3px solid var(--run);
+  outline-offset: 2px;
+}
+.si-way:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.si-way span {
+  display: grid;
+}
+.si-way small {
+  font-size: 13.5px;
+  font-weight: 550;
+  color: light-dark(#55575c, #b1b3b8);
 }
 .si-foot {
   margin: 0;

@@ -39,6 +39,7 @@ const ALL = [
   T('routes', 'routes'),
   T('trackhome', 'trackhome'),
   T('robots', 'robots'),
+  T('stand', 'stand'),
   T('download', 'download'),
   T('exam programs 1', 'exam', 'commands', 'talker', 'circle', 'adder', 'launch'),
   T('exam programs 2', 'exam', 'square', 'base', 'interface', 'fibonacci'),

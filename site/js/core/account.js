@@ -5,21 +5,27 @@ import { CONFIG } from '../../config.js';
 import { store } from './store.js';
 import { clean, stable } from './merge.js';
 import { go } from './go.js';
+import { fromGoogle, toGoogle } from './google.js';
+import { nameAt } from './routes.js';
 
 const S = CONFIG.supabase || {};
 const SLOT = 'nodetorobot.auth';
 const BACK = 'nodetorobot.back';
+const CAME = 'nodetorobot.came';
 export const available = /^https?:\/\/[^/]+$/.test(S.url || '') && !!S.key;
 export const ways = {
-  providers: (S.providers || []).filter((p) => ['google', 'github'].includes(p)),
+  providers: [S.google && 'google', S.github && 'github'].filter(Boolean),
   names: !!S.names,
 };
 // People with a user name have no email address. Supabase wants one, so the
 // server makes it of the name. ".invalid" never exists: no mail can go there.
 const addressOf = (name) => `${name.trim().toLowerCase()}@users.nodetorobot.invalid`;
+/** Somebody is just coming back from Google. */
+const answer = fromGoogle();
 // Is somebody signed in, or just coming back from the sign-in page?
 export const remembered = () => {
   if (!available) return false;
+  if (answer) return true;
   try {
     return (
       !!localStorage.getItem(SLOT) ||
@@ -42,6 +48,7 @@ export const account = {
   synced: null,
   error: null,
   working: false,
+  arriving: !!answer, // coming back from Google, and not signed in yet
   on(f) {
     listeners.add(f);
     return () => listeners.delete(f);
@@ -53,9 +60,14 @@ export const account = {
     }));
   },
   async signIn(provider) {
+    const from = location.pathname + location.hash;
+    if (provider === 'google') {
+      await toGoogle(from);
+      return;
+    }
     await account.start();
     try {
-      sessionStorage.setItem(BACK, location.pathname + location.hash);
+      sessionStorage.setItem(BACK, from);
     } catch {
       /* then it goes to the progress page */
     }
@@ -71,6 +83,7 @@ export const account = {
   async enter(name, password) {
     await account.start();
     check(await auth.signInWithPassword({ email: addressOf(name), password }));
+    keepWay('name');
   },
   async rescue(name, key, password) {
     const fresh = await server({ do: 'rescue', name, key, password });
@@ -98,8 +111,8 @@ const tell = (x) => {
   Object.assign(account, x);
   listeners.forEach((f) => f(account));
 };
-// Where Google and GitHub send people back to. This address has to be allowed
-// in the settings of the account server.
+// Where GitHub sends people back to. This address has to be allowed in the
+// settings of the account server.
 const here = () => `${location.origin}/`;
 // Asks the function that makes accounts (supabase/functions/account).
 async function server(question) {
@@ -122,6 +135,8 @@ function words(e) {
     return 'The account server does not answer. Your progress is safe in this browser and will be sent later.';
   if (/rate limit/i.test(t)) return 'Too many tries in a short time. Please wait five minutes and try again.';
   if (/invalid login credentials/i.test(t)) return 'This name and this password do not belong together.';
+  if (/is not enabled|unacceptable audience|nonces? mismatch|bad_jwt|bad id token/i.test(t))
+    return 'This way of signing in did not work. Please try again, or use a user name and a password.';
   return t;
 }
 export { words };
@@ -153,7 +168,7 @@ async function begin() {
     const user = u
       ? {
           id: u.id,
-          name: u.user_metadata?.user_name || u.user_metadata?.full_name || u.email || 'you',
+          name: u.user_metadata?.user_name || u.user_metadata?.full_name || u.email?.split('@')[0] || 'you',
           email: u.email || '',
         }
       : null;
@@ -172,8 +187,10 @@ async function begin() {
       /* no matter */
     }
     history.replaceState(null, '', here());
+    if (!error && account.user) keepWay('GitHub');
     go(to);
   }
+  if (answer) await arrive();
   if (error) tell({ error: words(error) });
   store.on(() => {
     if (!account.user || running) return;
@@ -190,6 +207,61 @@ async function begin() {
   globalThis.addEventListener?.('online', () => {
     if (account.user) sync().catch(() => {});
   });
+}
+
+/** Shows the note of Google to the account server, and goes back to where it began. */
+async function arrive() {
+  const from = answer.from?.startsWith('/') ? answer.from : '/progress';
+  try {
+    if (answer.lost)
+      throw new Error('This browser does not remember that it began to sign in. Please try it once more.');
+    if (answer.error && answer.error !== 'access_denied')
+      throw new Error('Google could not sign you in. Please try it once more.');
+    // With "access_denied", somebody has changed their mind. That is no error.
+    if (!answer.error) {
+      check(await auth.signInWithIdToken({ provider: 'google', token: answer.token, nonce: answer.nonce }));
+      keepWay('Google');
+    }
+  } catch (e) {
+    tell({ arriving: false, error: words(e) });
+    return;
+  }
+  // The front page, guides and some others have files of their own and must be loaded.
+  if (from === '/' || from.startsWith('/#') || nameAt(...from.split('#')) === null) location.replace(from);
+  else {
+    tell({ arriving: false });
+    if (!from.startsWith('/progress')) go(from);
+  }
+}
+
+// How somebody signed in last time. The next time, the window reminds them of it: who takes
+// another way by mistake would stand in front of a new and empty account.
+const WAY = 'nodetorobot.way';
+function keepWay(way) {
+  try {
+    localStorage.setItem(WAY, way);
+    if (way !== 'name') sessionStorage.setItem(CAME, way);
+  } catch {
+    /* then without */
+  }
+}
+export const lastWay = () => {
+  try {
+    return localStorage.getItem(WAY);
+  } catch {
+    return null;
+  }
+};
+/** 'Google' or 'GitHub', once, right after somebody has come back from there. */
+export function justCame() {
+  if (!account.user || account.arriving) return null;
+  try {
+    const way = sessionStorage.getItem(CAME);
+    sessionStorage.removeItem(CAME);
+    return way;
+  } catch {
+    return null;
+  }
 }
 
 // Fetches, merges, and sends back only what is new. Doing it in this order on

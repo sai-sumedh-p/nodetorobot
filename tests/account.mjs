@@ -115,6 +115,18 @@ const server = createServer(async (req, res) => {
       else send(200, session(user));
       return;
     }
+    // The note of Google. Real ones are signed, here only the contents are checked.
+    if (g === 'id_token') {
+      const note = JSON.parse(Buffer.from(d.id_token.split('.')[1], 'base64url'));
+      const print = createHash('sha256')
+        .update(d.nonce || '')
+        .digest('hex');
+      if (note.aud !== 'our-client')
+        send(400, { error_code: 'bad', msg: 'Unacceptable audience in id_token' });
+      else if (note.nonce !== print) send(400, { error_code: 'bad', msg: 'Nonces mismatch' });
+      else send(200, session(uid(note.email)));
+      return;
+    }
     if (g === 'pkce') {
       const [, challenge, mail] = d.auth_code.split('|');
       if (
@@ -180,7 +192,7 @@ if (process.argv[2] === 'serve') {
 }
 
 // ---- a device: does what the script says, and tells how it ended ----
-async function device({ url: at, box, search = '', script }) {
+async function device({ url: at, box, search = '', path = '/', hash = '', tab = {}, script }) {
   const store = (m) => ({
     getItem: (k) => (k in m ? m[k] : null),
     setItem: (k, v) => {
@@ -192,34 +204,44 @@ async function device({ url: at, box, search = '', script }) {
   });
   const local = { ...box };
   globalThis.localStorage = store(local);
-  globalThis.sessionStorage = store({});
+  const session = { ...tab };
+  globalThis.sessionStorage = store(session);
   const gone = [];
   const loc = {
     origin: 'https://learn.example',
-    pathname: '/',
-    hash: '',
+    pathname: path,
+    hash,
     search,
     get href() {
       return `${this.origin}${this.pathname}${this.search}${this.hash}`;
     },
     assign: (x) => gone.push(x),
+    replace: (x) => gone.push(x),
   };
   globalThis.location = loc;
   globalThis.window = globalThis;
   globalThis.document = { hidden: false, visibilityState: 'visible', addEventListener() {} };
-  globalThis.dispatchEvent = () => {};
+  const went = [];
+  globalThis.dispatchEvent = (e) => went.push(e.detail);
   globalThis.addEventListener ??= () => {};
   globalThis.removeEventListener ??= () => {};
   globalThis.history = {
     state: null,
     replaceState: (a, b, x) => {
       const v = new URL(x, loc.href);
+      loc.pathname = v.pathname;
       loc.search = v.search;
       loc.hash = v.hash;
     },
   };
   const { CONFIG } = await import('../site/config.js');
-  Object.assign(CONFIG.supabase, { url: at, key: 'sb_publishable_test', providers: ['github'], names: true });
+  Object.assign(CONFIG.supabase, {
+    url: at,
+    key: 'sb_publishable_test',
+    github: true,
+    google: 'our-client',
+    names: true,
+  });
   const S = await import('../site/js/core/store.js');
   const A = await import('../site/js/core/account.js');
   const { account } = A;
@@ -266,6 +288,9 @@ async function device({ url: at, box, search = '', script }) {
       error: account.error,
       synced: !!account.synced,
       gone,
+      went,
+      came: A.justCame(),
+      tab: session,
       href: loc.href,
       box: local,
       data: S.store.data,
@@ -418,6 +443,66 @@ check(
     to.searchParams.get('redirect_to') === 'https://learn.example/' &&
     to.searchParams.get('code_challenge')?.length > 40,
   go.gone,
+);
+
+// ---- Google ----
+const note = (x) => `h.${Buffer.from(JSON.stringify({ aud: 'our-client', ...x })).toString('base64url')}.s`;
+const out = await run({
+  path: '/levels/3-1-start-your-first-nodes',
+  script: [
+    ['finish', 'a3', true],
+    ['oauth', 'google'],
+  ],
+});
+const ask = new URL(out.gone[0] || 'http://none/');
+const q = Object.fromEntries(ask.searchParams);
+check(
+  'sign-in with Google goes to Google, and asks for no more than the address',
+  ask.host === 'accounts.google.com' &&
+    q.response_type === 'id_token' &&
+    q.client_id === 'our-client' &&
+    q.redirect_uri === 'https://learn.example/progress' &&
+    q.scope === 'openid email' &&
+    /^[0-9a-f]{64}$/.test(q.nonce) &&
+    q.state.length > 30,
+  out.gone,
+);
+const homecoming = (more, tab = out.tab) =>
+  run({
+    box: out.box,
+    tab,
+    path: '/progress',
+    hash: `#${new URLSearchParams({ state: q.state, ...more })}`,
+    script: [['start', 1500]],
+  });
+const gina = await homecoming({ id_token: note({ email: 'gina@example.com', nonce: q.nonce }) });
+check(
+  'coming back from Google signs in, with the progress from here',
+  gina.remembered && gina.user?.name === 'gina' && levels(row('gina@example.com')) === 'a3' && !gina.error,
+  gina,
+);
+check('the note is gone from the address', gina.href === 'https://learn.example/progress', gina.href);
+check(
+  'and the page is the one from before',
+  gina.went[0] === '/levels/3-1-start-your-first-nodes' && gina.came === 'Google',
+  [gina.went, gina.came],
+);
+check('the next time, the window knows the way', gina.box['nodetorobot.way'] === 'Google', gina.box);
+const stolen = await homecoming({ id_token: note({ email: 'gina@example.com', nonce: 'of-somebody-else' }) });
+check('a note for another browser is refused', !stolen.user && /did not work/.test(stolen.error), stolen);
+const pushed = await homecoming({ id_token: note({ email: 'eve@example.com', nonce: q.nonce }), state: 'x' });
+check(
+  'nobody can sign somebody in with a link',
+  !pushed.user && /does not remember/.test(pushed.error) && !users.has('eve@example.com'),
+  pushed,
+);
+const cold = await homecoming({ id_token: note({ email: 'gina@example.com', nonce: q.nonce }) }, {});
+check('without the memory of this browser it does not work', !cold.user && !!cold.error, cold);
+const no = await homecoming({ error: 'access_denied' });
+check(
+  'who changes their mind is back where they were, without a complaint',
+  !no.user && !no.error && no.went[0] === '/levels/3-1-start-your-first-nodes',
+  no,
 );
 const home = await run({
   box: go.box,

@@ -19,7 +19,7 @@ const list = (...items) =>
 const away = (url, text) => h('a', { href: url, rel: 'noopener' }, text);
 
 function accounts() {
-  const names = ways.providers.map((x) => ({ google: 'Google', github: 'GitHub' })[x]);
+  const [google, github] = ['google', 'github'].map((x) => ways.providers.includes(x));
   return [
     h('h2', {}, 'If you make an account'),
     p(
@@ -34,9 +34,23 @@ function accounts() {
     p(
       'So that nobody makes thousands of accounts, the server counts how often one network asks for a new account. It keeps a fingerprint of your network address for that, not the address itself, and deletes it after one day.',
     ),
-    names.length > 0 &&
+    google &&
       p(
-        `If you sign in with ${names.join(' or ')} instead, we get your email address from there, and the name and the address of the picture in your profile, so that we know it is you when you come back.`,
+        h('b', {}, 'If you sign in with Google'),
+        ', we get your email address from there and a number that stands for you. We do not get your name, your picture or your password, and we cannot see anything in your Google account.',
+      ),
+    github &&
+      p(
+        h('b', {}, 'If you sign in with GitHub'),
+        ', we get your email address, your user name, and the name and the address of the picture in your profile. We cannot see or change anything in your GitHub account.',
+      ),
+    (google || github) &&
+      p(
+        `${[google && 'Google', github && 'GitHub'].filter(Boolean).join(' and ')} learn${google && github ? '' : 's'} that you use this site only when you press the button. Our pages load nothing from there. You can take the permission back at any time: `,
+        google && away('https://myaccount.google.com/connections', 'in your Google account'),
+        google && github && ' or ',
+        github && away('https://github.com/settings/applications', 'in your GitHub settings'),
+        '.',
       ),
     p(
       'The files you write are not part of the account. We do not show your data to other people, do not sell it, and do not send you emails.',

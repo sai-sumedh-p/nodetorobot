@@ -1,35 +1,48 @@
 // The dialog for signing in, for a new account, and for a forgotten password.
 import { $, copy, fill, h, icon, toast } from './dom.js';
-import { account, ways, words } from '../core/account.js';
+import { account, lastWay, ways, words } from '../core/account.js';
 import { save } from '../data/zip.js';
 import { store } from '../core/store.js';
 
 const NAME = '[A-Za-z][A-Za-z0-9_\\-]{2,19}';
+// The signs as their owners want them to be shown:
+// https://developers.google.com/identity/branding-guidelines, https://github.com/logos
 const PROVIDERS = {
   google: [
     'Google',
-    'M17.6 8.3H10v3.3h4.3c-.4 2-2 3.1-4.3 3.1a4.7 4.7 0 010-9.4c1.2 0 2.2.4 3 1.1l2.5-2.4A8.2 8.2 0 0010 1.8a8.2 8.2 0 100 16.4c4.7 0 8-3.3 8-8 0-.6-.1-1.3-.4-1.9z',
+    '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
   ],
   github: [
     'GitHub',
-    'M10 1.6a8.4 8.4 0 00-2.7 16.4c.4.1.6-.2.6-.4v-1.5c-2.3.5-2.8-1-2.8-1-.4-1-.9-1.2-.9-1.2-.8-.5 0-.5 0-.5.8.1 1.3.9 1.3.9.7 1.3 2 .9 2.4.7.1-.5.3-.9.5-1.1-1.9-.2-3.8-.9-3.8-4.2 0-.9.3-1.7.9-2.3-.1-.2-.4-1.1.1-2.2 0 0 .7-.2 2.3.9a8 8 0 014.2 0c1.6-1.1 2.3-.9 2.3-.9.5 1.1.2 2 .1 2.2.5.6.9 1.4.9 2.3 0 3.3-2 4-3.9 4.2.3.3.6.8.6 1.6v2.3c0 .2.2.5.6.4A8.4 8.4 0 0010 1.6z',
+    '<svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>',
   ],
 };
 
 /** Buttons such as "Continue with GitHub", for the ones that are switched on. */
 export const providerButtons = (fail) =>
-  ways.providers.map((p) =>
-    h(
+  ways.providers.map((p) => {
+    const [name, sign] = PROVIDERS[p];
+    const button = h(
       'button',
-      { type: 'button', class: 'btn with-logo', onclick: () => account.signIn(p).catch(fail) },
-      h(
-        'svg',
-        { viewBox: '0 0 20 20', width: 20, height: 20, 'aria-hidden': 'true', fill: 'currentColor' },
-        h('path', { d: PROVIDERS[p][1] }),
-      ),
-      `Continue with ${PROVIDERS[p][0]}`,
-    ),
-  );
+      {
+        type: 'button',
+        class: `si-way ${p}`,
+        onclick: async () => {
+          button.disabled = true; // it takes a moment until the other page is there
+          try {
+            await account.signIn(p);
+          } catch (e) {
+            fail(e);
+            button.disabled = false;
+          }
+        },
+      },
+      h('span', { html: sign }),
+      `Continue with ${name}`,
+      lastWay() === name && h('small', {}, 'as last time'),
+    );
+    return button;
+  });
 
 /**
  * Opens the dialog. view: 'in' (sign in), 'join' (new account) or 'rescue'
@@ -158,7 +171,9 @@ export function signIn(view = 'in') {
       h(
         'p',
         {},
-        'Free, and without an email address. Everything on this site also works without an account.',
+        ways.providers.length
+          ? 'Free. Take an account that you have already, or make up a user name: then we do not even learn your email address.'
+          : 'Free, and without an email address. Everything on this site also works without an account.',
       ),
       providers(),
       form(
@@ -206,7 +221,7 @@ export function signIn(view = 'in') {
   function draw(to) {
     error.hidden = true;
     fill(dialog, close, VIEWS[to]());
-    dialog.querySelector('input, .with-logo')?.focus();
+    dialog.querySelector('.si-way, input')?.focus();
   }
 
   /** The only moment in which somebody can see the rescue key. */
@@ -255,5 +270,5 @@ export function signIn(view = 'in') {
   draw(view);
   document.body.append(dialog);
   dialog.showModal();
-  dialog.querySelector('input, .with-logo')?.focus();
+  dialog.querySelector('.si-way, input')?.focus();
 }

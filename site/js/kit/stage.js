@@ -8,6 +8,7 @@ import { L1 } from '../sim/control.js';
 import { TfBuffer } from '../engine/tf.js';
 import { quatYaw } from '../engine/util.js';
 import { jointTf, parseUrdf } from '../sim/urdf.js';
+import { floorUnder, stands } from '../sim/ground.js';
 import { findFile } from '../data/gather.js';
 import { PhysicsView } from './physicsview.js';
 import { ReachView } from './reachview.js';
@@ -336,13 +337,46 @@ export class Stage {
     this.wide = 0;
     this.want.dist = Math.min(18, Math.max(0.15, this.want.dist * k));
   }
-  // Where the drawn robot model is, and how large.
-  outline() {
-    if (!this.model) return null;
+  /**
+   * Turns the camera to the whole robot. `pad` is the free part at each edge, and `bar` the height in
+   * pixels of what lies over the lower edge of the picture, such as buttons.
+   */
+  frameModel({ pad = 0.1, bar = 0 } = {}) {
+    if (!this.model) return;
     const b = new T.Box3().setFromObject(this.model);
-    if (b.isEmpty()) return null;
-    const c = b.getCenter(new T.Vector3());
-    return { x: c.x, y: c.y, z: c.z, r: b.getSize(new T.Vector3()).length() / 2 };
+    if (b.isEmpty()) return;
+    const { yaw, pitch } = this.want;
+    const back = new T.Vector3(
+      Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      Math.cos(yaw) * Math.cos(pitch),
+    );
+    const right = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const up = back.clone().cross(right);
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(
+      (i) =>
+        new T.Vector3(b[i & 1 ? 'max' : 'min'].x, b[i & 2 ? 'max' : 'min'].y, b[i & 4 ? 'max' : 'min'].z),
+    );
+    const tan = Math.tan((this.cam.fov * Math.PI) / 360);
+    const wide = tan * this.cam.aspect;
+    // The free part of the picture, where 1 is the upper edge and -1 the lower one.
+    const low = -1 + pad + (2 * bar) / (this.canvas.clientHeight || 400);
+    const [middle, half] = [(1 - pad + low) / 2, (1 - pad - low) / 2];
+    const target = b.getCenter(new T.Vector3());
+    let dist = 1;
+    // Near corners look larger than far ones, so this closes in on the answer step by step.
+    for (let i = 0; i < 24; i++) {
+      const v = corners.map((c) => c.clone().sub(target));
+      const deep = Math.max(...v.map((c) => c.dot(back)));
+      dist = Math.max(dist, deep + 0.05);
+      const xs = v.map((c) => c.dot(right) / ((dist - c.dot(back)) * wide));
+      const ys = v.map((c) => c.dot(up) / ((dist - c.dot(back)) * tan));
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      target.addScaledVector(right, ((x0 + x1) / 2) * dist * wide);
+      target.addScaledVector(up, ((y0 + y1) / 2 - middle) * dist * tan);
+      dist *= Math.max((x1 - x0) / 2 / (1 - pad), (y1 - y0) / 2 / half);
+    }
+    this.look({ dist: Math.min(17, Math.max(0.15, dist)), follow: false, target });
   }
   look(o) {
     this.wide = 0;
@@ -941,45 +975,36 @@ export class Stage {
     this.key.position.set(v.target.x - 2.4, 5, v.target.z + 3);
     this.key.target.position.copy(v.target);
     this.hand?.frame();
-    this.clearFloor();
+    this.clearFloor(dt);
     this.r.render(this.scene, this.cam);
   }
 
-  /**
-   * No robot stands in the floor. A robot with legs or wheels carries its first
-   * link high up, so the floor goes down to its feet. An arm is mounted on the
-   * floor: if it reaches below, the floor turns to glass.
-   */
-  clearFloor() {
+  /** No robot stands in the floor: it goes down to the feet, or turns to glass under an arm. */
+  clearFloor(dt) {
     if (!this.model || this.sys.robot || !this.floor) return;
-    const root = this.lowest([this.parsed.root]);
-    const low = this.lowest(this.linkGroups.keys());
+    const of = this.collisions ? 'collisions' : 'visuals';
+    // The places come from this very frame. The matrices of the scene would be one frame too old.
+    const at = new Map();
+    for (const [n, g] of this.linkGroups) if (g.visible) at.set(n, { t: g.position, q: g.quaternion });
     if (this.standsFor !== this.model) {
-      if (this.model.children.some((g) => g.children.some((m) => m.material.wireframe))) return; // still loading
       this.standsFor = this.model;
-      this.stands = low < Math.min(0, root) - 0.03;
+      this.stands = stands(this.parsed, at, this.pointsOf, of);
     }
-    const height = this.stands ? low : Math.min(0, root);
-    this.world.position.z = height;
-    const glass = low < height - 0.012 ? 0.28 : 1;
+    const { height, sunk } = floorUnder(this.parsed, at, this.pointsOf, { on: this.stands, of });
+    const way = height - this.world.position.z;
+    this.world.position.z += Math.abs(way) < 0.02 ? way : way * Math.min(1, dt * 9);
+    const glass = sunk ? 0.28 : 1;
     for (const { material } of this.floor) {
-      material.opacity += (glass - material.opacity) * 0.15;
-      material.transparent = material.opacity < 0.99;
-      material.depthWrite = !material.transparent;
+      material.opacity += (glass - material.opacity) * Math.min(1, dt * 7);
+      const clear = material.opacity < 0.99;
+      if (material.transparent === clear) continue;
+      material.transparent = clear;
+      material.depthWrite = !clear;
+      material.needsUpdate = true; // otherwise three.js goes on drawing it as before
     }
   }
-  /** The height of the lowest corner of some links, in metres. */
-  lowest(names) {
-    const box = new T.Box3();
-    let low = Infinity;
-    for (const name of names)
-      for (const mesh of this.linkGroups.get(name)?.children || []) {
-        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-        low = Math.min(low, box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld).min.y);
-      }
-    return low;
-  }
-
+  /** The corners of a shape file, or nothing while it is on its way. */
+  pointsOf = (file) => this.meshOf(file)?.attributes.position.array;
   // Rings on the floor: gates, goals and places that count.
   markFloor() {
     if (this.rings) {
