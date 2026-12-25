@@ -3354,11 +3354,17 @@ i[class^="t-"] {
 .curve-picks select {
   width: 100%;
   min-height: 38px;
-  padding: 6px 12px;
+  padding: 6px 34px;
   border: 0;
-  border-left: 7px solid var(--dot);
   border-radius: 9px;
-  background: var(--raise);
+  /* The dot has the colour of the curve. Safari shows it only without its own look, so the
+     arrow is drawn here, too. */
+  appearance: none;
+  background:
+    radial-gradient(circle at 18px 50%, var(--dot) 5.5px, transparent 6.2px),
+    linear-gradient(45deg, transparent 50%, currentcolor 50%) calc(100% - 20px) 50% / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentcolor 50%) calc(100% - 14px) 50% / 6px 6px no-repeat,
+    var(--raise);
   color: inherit;
   font: 600 15px/1.2 var(--body);
 }
