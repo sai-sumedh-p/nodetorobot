@@ -1,6 +1,7 @@
 site/vendor
 site/learn
 site/js/engine/msgdefs.js
+site/js/engine/rosdepdb.js
 *.md
 *.html
 helpful-files

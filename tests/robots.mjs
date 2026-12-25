@@ -54,6 +54,16 @@ same('yaml: text over lines', parseYaml('run: |\n  if x:\n    y  # stays\n\n  z\
   next: 1,
 });
 same('yaml: folded text', parseYaml('a: >-\n  one\n  two\n\n  three\n'), { a: 'one two\nthree' });
+same('yaml: a file that begins with a directive', parseYaml('%YAML 1.1\n# a list\n---\na: 1\n'), { a: 1 });
+same('yaml: plain text over two lines', parseYaml('a: one two\n  three\nb: 2\n'), {
+  a: 'one two three',
+  b: 2,
+});
+await throws(
+  'yaml: a map below a value',
+  () => parseYaml('a: 1\n  b: 2\n'),
+  /mapping values are not allowed here/,
+);
 await throws('yaml: unknown alias', () => parseYaml('a: *b\n'), /undefined alias 'b'/);
 
 // ---- shape files ----

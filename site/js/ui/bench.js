@@ -18,6 +18,7 @@ import { ALL_IDS, TRACKS, partName, trackOf, skin } from '../content/tracks.js';
 import { code, goalOf, minutesOf, nickOf, titleOf } from '../content/levels.js';
 import { level } from '../content/index.js';
 import { decode } from '../content/errors.js';
+import { short, strayed } from '../core/folders.js';
 import { TrialPane } from './trialpane.js';
 import { CONCEPTS, conceptsOf } from '../content/concepts.js';
 import { go } from '../core/go.js';
@@ -448,7 +449,18 @@ class Bench {
           'reset',
           () => this.confirmReset(),
         ),
-        b('Report a problem', 'flag', () => this.report()),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'icon-btn wordy',
+            title: 'Report a problem',
+            'aria-label': 'Report a problem',
+            onclick: () => this.report(),
+          },
+          icon('flag'),
+          h('span', {}, 'Report'),
+        ),
         mute,
         theme,
       ),
@@ -612,6 +624,7 @@ class Bench {
                       path: () => this.views.get('files')?.view.open,
                     })
                   : new Files(el, sys, {
+                      all: this.def.family === 'workspace',
                       onSave: () => {
                         this.touched = true;
                       },
@@ -787,7 +800,8 @@ class Bench {
       ),
     );
   }
-  async runIn(n, cmd) {
+  /** Types a command into terminal n. x: the entry of the lesson, to find the folder it belongs into. */
+  async runIn(n, cmd, x = null) {
     while (this.S.ttys.length < n) await this.S.addTerm();
     const t = this.S.ttys[n - 1];
     this.active = t;
@@ -799,6 +813,20 @@ class Bench {
       );
       this.terms.get(t).ui?.focus();
       return;
+    }
+    const way = x && this.S.wayTo(x, t);
+    if (way) {
+      const from = short(t.shell.cwd, t.shell.fs.home);
+      t.submit(way);
+      for (let i = 0; i < 60 && t.busy; i++)
+        await new Promise((r) => {
+          setTimeout(r, 20);
+        });
+      this.advise(
+        'Another folder',
+        `You were in ${from}. This command is for ${way.slice(3)}, so the button went there first.`,
+        way,
+      );
     }
     t.submit(cmd);
     this.terms.get(t).ui?.focus();
@@ -941,7 +969,16 @@ class Bench {
       list.append(el);
       this.renderStep(i);
     });
-    L.append(list, (this.coachBox = h('div', { class: 'coach', hidden: true, role: 'status' })));
+    L.append(
+      list,
+      (this.coachBox = h('div', { class: 'coach', hidden: true, role: 'status' })),
+      h(
+        'button',
+        { type: 'button', class: 'report-it', onclick: () => this.report() },
+        icon('flag', 16),
+        h('span', {}, 'Stuck, or something is wrong? Report it'),
+      ),
+    );
   }
 
   // Explanations that belong to a level. They open beside it, so that nobody loses the place.
@@ -1057,7 +1094,7 @@ class Bench {
       ),
       h(
         'button',
-        { type: 'button', class: 'mini go', onclick: () => this.runIn(x.t, x.c) },
+        { type: 'button', class: 'mini go', onclick: () => this.runIn(x.t, x.c, x) },
         icon('play', 14),
         'Run',
       ),
@@ -1323,12 +1360,48 @@ class Bench {
   coach(e) {
     if (!this.coachBox || !this.S.ttys.includes(e.tty) || e.told || !e.out) return;
     if (e.code === 130) return;
+    // The drill typed this command itself. Its message is the riddle.
+    if (e.line === this.def.begin && !this.began) {
+      this.began = true;
+      e.told = true;
+      return;
+    }
+    if (this.astray(e)) return;
     const d = decode(e.out.slice(-3000));
     if (!d || (this.boss && (e.code === null || e.code === 0))) return;
     e.told = true;
     if (this.decoded === d.id && performance.now() - this.decodedAt < 15000) return;
     this.decoded = d.id;
     this.decodedAt = performance.now();
+    this.advise('About that message', d.why, d.fix, d.note);
+  }
+  /** A file was not found. If it is only in another folder, this says where. */
+  astray(e) {
+    const { shell, stack } = e.tty;
+    if (!e.code || stack.length || !/No such file or directory/.test(e.out)) return false;
+    const seq = this.S.step?.seq || [];
+    const first = seq.map((x) => this.S.places?.get(x)).find(Boolean);
+    const x = strayed(e.out.slice(-1200), { fs: shell.fs, cwd: shell.cwd, first });
+    if (!x) return false;
+    if (x.there) {
+      this.advise(
+        'Another folder',
+        `${x.name} is not in this folder. You are in ${x.here}, and it is in ${x.there}. Go there first:`,
+        `cd ${x.there}`,
+      );
+    } else if (/^\s*(sudo )?rm\b/.test(e.line)) {
+      this.advise(
+        'Nothing to delete',
+        `Nothing is called ${x.name} any more. If you deleted it before, this part is done. What is still there?`,
+        'ls',
+      );
+    } else return false;
+    e.told = true;
+    return true;
+  }
+  /** Shows something in the box below the lesson: a title, why, and a command that helps. */
+  advise(title, why, fix, note) {
+    if (!this.coachBox) return;
     this.coachBox.hidden = false;
     fill(
       this.coachBox,
@@ -1344,10 +1417,10 @@ class Bench {
         },
         icon('x', 17),
       ),
-      h('h3', {}, icon('wrench', 18), 'About that message'),
-      h('p', {}, d.why),
-      h('p', { class: 'coach-fix' }, h('code', {}, d.fix)),
-      d.note && h('p', {}, d.note),
+      h('h3', {}, icon('wrench', 18), title),
+      h('p', {}, why),
+      h('p', { class: 'coach-fix' }, h('code', {}, fix)),
+      note && h('p', {}, note),
     );
   }
 

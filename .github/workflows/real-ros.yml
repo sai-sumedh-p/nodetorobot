@@ -5,7 +5,13 @@ name: Real ROS 2
 on:
   workflow_dispatch:
     inputs:
-      part: { description: What to test, type: choice, options: [all, exam, commands, compare], default: all }
+      part:
+        {
+          description: What to test,
+          type: choice,
+          options: [all, exam, commands, compare, workspaces, home],
+          default: all,
+        }
 permissions: { contents: read }
 jobs:
   exam:
@@ -67,3 +73,42 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'compare-${{ matrix.distro }}', path: out/ }
+  workspaces:
+    if: inputs.part == 'all' || inputs.part == 'workspaces'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy, lyrical]
+        part: [1, 2, 3]
+    name: Broken workspaces on ${{ matrix.distro }}, ${{ matrix.part }} of 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node tests/real/workspaces.mjs out
+      - name: Repair them on the real ROS 2
+        run: docker run --rm -e PART=${{ matrix.part }}/3 -v "$PWD:/w" -w /w osrf/ros:${{ matrix.distro }}-desktop bash tests/real/workspaces.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'workspaces-${{ matrix.distro }}-${{ matrix.part }}', path: out/ }
+  home:
+    if: inputs.part == 'all' || inputs.part == 'home'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [py, cpp, tracks]
+        distro: [lyrical, jazzy]
+    name: Downloads on a fresh computer, ${{ matrix.what }} for ${{ matrix.distro }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node tests/real/home.mjs out/home ${{ matrix.what }} ${{ matrix.distro }}
+      - run: bash tests/real/home.sh "$PWD/out/home" ${{ matrix.what }} ${{ matrix.distro }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'home-${{ matrix.what }}-${{ matrix.distro }}', path: 'out/home-*.txt' }

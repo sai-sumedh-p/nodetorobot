@@ -128,7 +128,18 @@ function needs(modules) {
 
 // ---- files that stay as they are ----
 
-for (const f of ['fonts', 'vendor', 'pics', 'badges', 'icon.svg', 'og.jpg', '_headers'])
+for (const f of [
+  'fonts',
+  'vendor',
+  'pics',
+  'badges',
+  'icon.svg',
+  'favicon.ico',
+  'icon-192.png',
+  'apple-touch-icon.png',
+  'og.jpg',
+  '_headers',
+])
   await cp(new URL(f, site), at(f), { recursive: true }).catch((e) => {
     if (e.code !== 'ENOENT') throw e;
   });

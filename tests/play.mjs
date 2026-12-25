@@ -19,7 +19,15 @@ export async function loadLevel(id) {
   return combine(text, logic);
 }
 
-export async function play(id, def, { log = false, fake = null, record = null, after = null } = {}) {
+/**
+ * lost: before every step, each terminal goes to another folder, as a curious learner does. The Run
+ * buttons have to find the way back.
+ */
+export async function play(
+  id,
+  def,
+  { log = false, fake = null, record = null, after = null, lost = false } = {},
+) {
   const host = def.py ? await pythonHost() : null;
   const problems = [];
   const faults = [];
@@ -111,6 +119,13 @@ export async function play(id, def, { log = false, fake = null, record = null, a
         if (!before.has(k)) problems.push(`step ${i + 1}, goal ${k + 1} can be reached by printing text`);
       t.hangup();
     }
+    if (lost)
+      for (const t of S.ttys)
+        if (!t.busy && !t.stack.length) {
+          t.submit('cd /tmp');
+          await settle(20);
+          await run(120);
+        }
     const acts = [...step.seq];
     const last = [];
     for (const a of acts) {
@@ -140,6 +155,16 @@ export async function play(id, def, { log = false, fake = null, record = null, a
         if (t.busy) {
           problems.push(`step ${i + 1}: terminal ${a.t} was still busy with '${t.title}'`);
           break;
+        }
+        const way = S.wayTo(a, t);
+        if (way && !lost && !(a.t > (def.terms || 1)))
+          problems.push(
+            `step ${i + 1}: '${a.c}' is meant for ${way.slice(3)}, but the terminal is in ${t.shell.cwd}`,
+          );
+        if (way) {
+          t.submit(way);
+          await settle(20);
+          await run(60);
         }
         t.submit(a.c);
         await settle(30);

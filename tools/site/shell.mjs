@@ -70,6 +70,14 @@ const script = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
  * }
  * assets: { css, js }        addresses of the packed files
  */
+const READ = [
+  ['/guides/ros2-roadmap', 'ROS 2 roadmap'],
+  ['/guides/ros2-without-ubuntu', 'ROS 2 without Ubuntu'],
+  ['/programs', 'Example programs'],
+  ['/errors', 'Error messages'],
+  ['/guides/ros2-interview-questions', 'Interview questions'],
+  ['/guides/ros2-course-plan', 'Course plan'],
+];
 export function shell(page, assets) {
   const d = parse(indexHtml);
   const url = urlOf(page.path);
@@ -131,8 +139,14 @@ export function shell(page, assets) {
     '@graph': facts,
   });
 
+  // Pages that only the finished site has. Without a link from somewhere, search engines hardly value them.
+  d.querySelector('.foot nav').insertAdjacentHTML(
+    'afterend',
+    `<p class="foot-read"><b>To read</b>${READ.map(([to, name]) => `<a href="${to}">${name}</a>`).join('')}</p>`,
+  );
+
   for (const l of d.querySelectorAll('link[rel="stylesheet"]')) l.remove();
-  d.querySelector('link[rel="icon"]').insertAdjacentHTML(
+  d.querySelector('link[rel="apple-touch-icon"]').insertAdjacentHTML(
     'afterend',
     `\n<link rel="stylesheet" href="${assets.css}">`,
   );

@@ -601,18 +601,29 @@ export class Tty {
 
 export const crlf = (s) => s.replace(/\r?\n/g, '\r\n');
 
+/** Names in columns, as `ls` prints them: as many columns as fit, and each one only as wide as it must be. */
 export function columns(items, width, paint = (s) => s) {
   if (!items.length) return '';
-  const w = Math.max(...items.map((s) => s.length)) + 2;
-  const nc = Math.max(1, Math.floor(width / w));
-  const nr = Math.ceil(items.length / nc);
+  let rows = items.length;
+  let widths = [0];
+  for (let nc = Math.min(items.length, Math.max(1, Math.floor(width / 3))); nc > 1; nc--) {
+    const nr = Math.ceil(items.length / nc);
+    const w = Array.from({ length: Math.ceil(items.length / nr) }, (_, c) =>
+      Math.max(3, ...items.slice(c * nr, (c + 1) * nr).map((s) => s.length + 2)),
+    );
+    w[w.length - 1] -= 2; // nothing stands behind the last column
+    if (w.length === nc && w.reduce((a, b) => a + b, 0) < width) {
+      [rows, widths] = [nr, w];
+      break;
+    }
+  }
   let s = '';
-  for (let r = 0; r < nr; r++) {
+  for (let r = 0; r < rows; r++) {
     let line = '';
-    for (let c = 0; c < nc; c++) {
-      const it = items[c * nr + r];
+    for (let c = 0; c < widths.length; c++) {
+      const it = items[c * rows + r];
       if (it !== undefined)
-        line += paint(it) + ((c + 1) * nr + r < items.length ? ' '.repeat(w - it.length) : '');
+        line += paint(it) + ((c + 1) * rows + r < items.length ? ' '.repeat(widths[c] - it.length) : '');
     }
     s += `${line}\n`;
   }

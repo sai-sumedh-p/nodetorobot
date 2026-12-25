@@ -223,12 +223,13 @@ Your node now looks like any other. Every tool you know works on it.
 
 Make the beacon faster: five times a second. Change the timer, then build and start it again.
 
-> To avoid building after every small change, use `colcon build --symlink-install`. It installs links to your files instead of copies.
+> To avoid building after every small change, use `colcon build --symlink-install`. It installs links to your files instead of copies. After the first build with links, source the workspace once more in each open terminal. Otherwise Python still looks for the copies, and says *No package metadata was found*.
 
 @do Make /beacon run at 5 Hz.
 @solve stop 1
 @solve sub ~/ros2_ws/src/kit_py/kit_py/beacon.py create_timer(0.5, => create_timer(0.2,
 @key 1 colcon build --symlink-install
+@key 1 source install/setup.bash
 @key 1 ros2 run kit_py beacon
 @solve wait 1500
 @hint Five times a second is every 0.2 seconds.

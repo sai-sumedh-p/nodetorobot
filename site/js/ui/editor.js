@@ -5,16 +5,19 @@ import { basename, dirname } from '../engine/vfs.js';
 
 let cm = null;
 const load = () => (cm ??= import('../../vendor/codemirror.js'));
+// Files that would only be in the way. Whoever repairs a workspace sees more of them.
+const LESS = /\/(\.ros|\.git)(\/|$)|\.(pgm|mcap)$|\/test\/test_(copyright|flake8|pep257)\.py$/;
 const SKIP =
   /\/(build|log|\.ros|\.git)(\/|$)|\/install(\/|$)|\.(pgm|mcap)$|\/\.bashrc$|\/resource\/\w+$|\/test\/test_(copyright|flake8|pep257)\.py$/;
 
 export class Files {
-  constructor(el, sys, { onSave, onPick } = {}) {
+  constructor(el, sys, { onSave, onPick, all = false } = {}) {
     this.el = el;
     this.sys = sys;
     this.fs = sys.fs;
     this.onSave = onSave;
     this.onPick = onPick;
+    this.all = all;
     this.open = null;
     this.tree = h('div', { class: 'files-tree', role: 'tree', 'aria-label': 'Files' });
     this.name = h('bdi', { dir: 'ltr' });
@@ -85,7 +88,11 @@ export class Files {
     const { el } = this;
     const rows = [];
     this.fs.walk(this.fs.home, (p, n, d) => {
-      if (d && SKIP.test(p)) return false;
+      if (d && this.all && n.c && /\/(build|install|log)$/.test(p)) {
+        rows.push([p, true, d]); // the folder is there, but nobody edits files in it
+        return false;
+      }
+      if (d && (this.all ? LESS : SKIP).test(p)) return false;
       if (d && basename(p) !== '.keep') rows.push([p, !!n.c, d]);
       return true;
     });

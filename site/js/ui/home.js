@@ -56,6 +56,7 @@ export function draw() {
   what();
   doors();
   shelf();
+  building();
   measured();
   tickets();
   fill($('#maker'), makerCard());
@@ -593,6 +594,30 @@ function measured() {
     `A simulation that answers wrongly teaches mistakes. So the same ${commands} commands went to this site and to the real ROS 2, and a program compared the answers line by line. Every square is one command.`;
 }
 
+/** A build without an error, and a program that is not found. The drill behind it is the same case. */
+function building() {
+  const at = () => h('i', {}, 'kit@laptop:~/ros2_ws$ ');
+  fill(
+    $('#building'),
+    h(
+      'pre',
+      { tabindex: 0, role: 'region', 'aria-label': 'Example of a terminal' },
+      at(),
+      'colcon build\n',
+      'Starting >>> kit_lights\nFinished <<< kit_lights [1.02s]\n\nSummary: 1 package finished [1.31s]\n',
+      at(),
+      'ros2 run kit_lights beacon\n',
+      h('b', {}, "Package 'kit_lights' not found"),
+    ),
+    h(
+      'p',
+      {},
+      h('span', {}, 'No error, and no program. Why?'),
+      h('a', { class: 'btn', href: '#drill-source-2' }, 'Find out'),
+    ),
+  );
+}
+
 function tickets() {
   fill(
     $('#tickets'),
@@ -632,6 +657,10 @@ export const FAQ = [
   [
     'Which version of ROS 2 do I learn?',
     'Lyrical Luth, the long-term release supported until May 2031. The commands also work on Jazzy Jalisco. Where the two differ, the lesson says so. Your college has Humble, or even ROS 1? [This list](#exam) shows what is different there.',
+  ],
+  [
+    'Do I learn colcon, package.xml and CMake, too?',
+    'Yes, with your own hands. In tracks 5 and 6 you make packages, write `package.xml`, `setup.py` and `CMakeLists.txt`, build them with `colcon`, and source the result. Then there are [twelve kinds of broken workspaces](#drills/workspaces) to repair: a package that is not found, a program that is out of date, a build that fails on one computer only, a library that `rosdep` has to bring.\n\nThe `colcon` in the browser is part of the simulation, but it really reads your files. We broke and repaired the same workspaces with the real ROS 2, to compare. And at the end you take your workspace home and build it there once more.',
   ],
   [
     'Am I ready for a job after this?',

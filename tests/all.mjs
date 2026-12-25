@@ -11,7 +11,8 @@ const T = (name, file, ...args) => ({ name, file: `tests/${file}.mjs`, args });
 const ALL = [
   T('levels m', 'levels', 'm'),
   T('levels x', 'levels', 'x'),
-  T('drills', 'drills'),
+  T('drills robots', 'drills', 'robots'),
+  T('drills workspaces', 'drills', 'workspaces'),
   T('challenges 1', 'challenges', 'chaos', 'explore', 'courier'),
   T('challenges 2', 'challenges', 'race', 'stop', 'estimate', 'radio'),
   T('challenges 3', 'challenges', 'hunt', 'formation', 'balance', 'walk', 'pick'),
@@ -30,6 +31,7 @@ const ALL = [
   T('git', 'git'),
   T('xacro', 'xacro'),
   T('account', 'account'),
+  T('feedback', 'feedback'),
   T('plays', 'plays'),
   T('course', 'course'),
   T('choose', 'choose'),

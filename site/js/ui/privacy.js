@@ -69,6 +69,18 @@ function accounts() {
   ];
 }
 
+function reports() {
+  return [
+    h('h2', {}, 'If you report a problem'),
+    p(
+      'Nothing is sent before you press “Send”. The window shows what goes with your text: the page, the name of your browser, the size of the window, and the last lines of the terminal in the level. If you want an answer, you can add an address, and it is used only for that.',
+    ),
+    p(
+      'Only the people who run this site can read reports. They are deleted after one year at the latest. If you want yours deleted earlier, tell us its number. So that nobody can send thousands, a fingerprint of your network address is kept for one day, not the address itself.',
+    ),
+  ];
+}
+
 function between() {
   const host = !isNear() && CONFIG.host?.name;
   return [
@@ -104,7 +116,7 @@ export async function privacy(root) {
         'p',
         { class: 'lede' },
         available
-          ? 'Without an account, what you do here stays in your browser. With an account, we keep your progress under a name that you choose. No cookies, no tracking, no advertising.'
+          ? 'Without an account, what you do here stays in your browser. With an account, we keep your progress under a name that you choose. If you report a problem, we keep your report. No cookies, no tracking, no advertising.'
           : 'What you do here stays in your browser. There are no accounts, no cookies, no tracking and no advertising.',
       ),
       h('h2', {}, 'What stays in your browser'),
@@ -114,6 +126,7 @@ export async function privacy(root) {
         ', or by deleting the data of this website in the settings of your browser.',
       ),
       available && accounts(),
+      available && reports(),
       between(),
       h('h2', {}, 'Who to ask'),
       p(
@@ -128,7 +141,7 @@ export async function privacy(root) {
         h(
           'p',
           { class: 'fine' },
-          `This page describes the website ${new URL(home).hostname}. Last changed on 25 December 2026.`,
+          `This page describes the website ${new URL(home).hostname}. Last changed on 26 December 2026.`,
         ),
     ),
   );

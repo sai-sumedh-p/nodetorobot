@@ -10,6 +10,7 @@ import { bin, builtins } from './coreutils.js';
 import { aptOf } from './sysutils.js';
 import './git.js';
 import { Interrupt } from './proc.js';
+import { developPath } from './startscript.js';
 
 export const DISTRO = 'lyrical';
 export const PREFIX = `/opt/ros/${DISTRO}`;
@@ -29,7 +30,8 @@ export class Machine extends Emitter {
     Object.assign(this.bin, bin);
     this.builtins = builtins;
     this.pkgs = new Map();
-    this.missing = new Set(['laptop:cowsay', 'robot:cowsay']); // programs that apt can install
+    // What apt can install and nobody has yet: programs, and modules of Python (py:name).
+    this.missing = new Set(['laptop', 'robot'].flatMap((h) => [`${h}:cowsay`, `${h}:py:serial`]));
     this.aptOf = aptOf;
     this.web = new Map(); // what curl finds
     this.net = { up: true };
@@ -167,7 +169,7 @@ export class Machine extends Emitter {
     if (!m) {
       const one = /^(.*\/install\/[^/]+)\/share\/([^/]+)\/(?:local_setup|package)\.bash$/.exec(path);
       if (one) {
-        this.addPrefix(sh.env, one[1]);
+        this.addPrefix(sh.env, one[1], sh.fs);
         return 0;
       }
       return /\.(zsh|ps1|fish)$/.test(path)
@@ -177,7 +179,7 @@ export class Machine extends Emitter {
     const inst = `${m[1]}/install`;
     if (!path.includes('local_')) this.sourceRos(sh.env);
     for (const n of sh.fs.ls(inst))
-      if (sh.fs.exists(`${inst}/${n}/share/ament_index`)) this.addPrefix(sh.env, `${inst}/${n}`);
+      if (sh.fs.exists(`${inst}/${n}/share/ament_index`)) this.addPrefix(sh.env, `${inst}/${n}`, sh.fs);
     this.emit('sourced', { path: inst, sh });
     return 0;
   }
@@ -193,12 +195,14 @@ export class Machine extends Emitter {
     if (!env.PATH.includes(`${PREFIX}/bin`)) env.PATH = `${PREFIX}/bin:${env.PATH}`;
   }
 
-  addPrefix(env, prefix) {
+  addPrefix(env, prefix, fs = null) {
     const all = this.prefixes(env).filter((x) => x !== prefix);
     env.AMENT_PREFIX_PATH = (prefix === PREFIX ? [...all, prefix] : [prefix, ...all]).join(':');
     const site = `${prefix}/lib/${PYVER}/site-packages`;
-    const py = (env.PYTHONPATH || '').split(':').filter((x) => x && x !== site);
-    env.PYTHONPATH = (prefix === PREFIX ? [...py, site] : [site, ...py]).join(':');
+    const linked = fs && developPath(fs, prefix, prefix.split('/').pop());
+    const mine = linked ? [linked, site] : [site];
+    const py = (env.PYTHONPATH || '').split(':').filter((x) => x && !mine.includes(x));
+    env.PYTHONPATH = (prefix === PREFIX ? [...py, site] : [...mine, ...py]).join(':');
   }
 
   netOf(p) {

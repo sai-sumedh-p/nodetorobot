@@ -7,7 +7,7 @@ import { ALL_IDS, TRACKS } from '../content/tracks.js';
 import { LEVELS, code } from '../content/levels.js';
 import { CONCEPTS, GROUPS } from '../content/concepts.js';
 import { TOOLS } from '../content/tools.js';
-import { KINDS } from '../content/drills.js';
+import { FAULTS, WORKSPACES } from '../content/drills.js';
 import { COMMANDS, GLOSSARY } from '../content/commands.js';
 import { ERRORS, decodeAll } from '../content/errors.js';
 import { MAN } from '../content/man.js';
@@ -90,8 +90,15 @@ export async function index() {
   for (const c of (await challenges()).values())
     add('Challenge', c.title, c.goal, `#challenge-${c.id}`, c.what, 1);
   for (const [k, [t, x]] of Object.entries(TASKS)) add('Exam program', t, x, `#exam-${k}`, EXAM[k], 2);
-  for (const [k, v] of Object.entries(KINDS))
-    add('Broken robot', v.title, v.area, `#drill-${k}-7`, 'drill fault', 0);
+  for (const [k, v] of Object.entries(FAULTS))
+    add(
+      WORKSPACES[k] ? 'Broken workspace' : 'Broken robot',
+      v.title,
+      v.line?.replaceAll('`', '') || v.area,
+      `#drill-${k}-7`,
+      WORKSPACES[k] ? 'drill fault colcon build package workspace' : 'drill fault',
+      0,
+    );
   for (const [t, , cmds] of COMMANDS)
     for (const [c, w, ex] of cmds)
       add(

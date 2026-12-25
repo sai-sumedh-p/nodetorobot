@@ -173,5 +173,64 @@ check(
   'the rescue key goes with the account',
   (await db.query('select count(*)::int as n from private.rescue')).rows[0].n === 0,
 );
+// ---- reports: anybody can send one, only the owner can read them ----
+const OWNER = '00000000-0000-4000-8000-00000000000c';
+await db.exec(`insert into auth.users values ('${OWNER}', 'c@example.com')`);
+const sent = await server(
+  "select public.report_keep('/levels/1-2', 'It does not go on.', 'x@example.com', 'Terminal: ...') as id",
+);
+check('the server function keeps a report', Number(sent.rows?.[0]?.id) === 1, sent.error);
+await server("select public.report_keep('/', 'A wrong word.', '', '')");
+check(
+  'a very long one is cut, not refused',
+  !(await server("select public.report_keep('/', repeat('x', 9000), '', repeat('y', 20000))")).error,
+);
+check(
+  'an empty one is refused',
+  /reports_text_check/.test((await server("select public.report_keep('/', '', '', '')")).error || ''),
+);
+for (const [who, name] of [
+  [A, 'signed in'],
+  [null, 'not signed in'],
+])
+  for (const q of [
+    "select public.report_keep('/', 'spam', '', '')",
+    "insert into public.reports (text) values ('spam')",
+    'delete from public.reports',
+    'select * from private.owners',
+    `insert into private.owners values ('${A}')`,
+  ]) {
+    const r = await as(who, q);
+    check(`${name}: ${q.slice(0, 44)}`, /permission denied/.test(r.error || ''), r.error || 'it worked');
+  }
+check(
+  'without signing in, nobody reads reports',
+  /permission denied/.test((await as(null, 'select * from public.reports')).error || ''),
+);
+check('another person reads none of them', (await as(A, 'select * from public.reports')).rows?.length === 0);
+check('and cannot change them', (await as(A, "update public.reports set state = 'done'")).n === 0);
+await db.exec(`insert into private.owners values ('${OWNER}')`);
+check('the owner reads all of them', (await as(OWNER, 'select * from public.reports')).rows?.length === 3);
+check(
+  'the owner ticks one off',
+  (await as(OWNER, "update public.reports set state = 'done' where id = 1")).n === 1,
+);
+check(
+  'but does not change what somebody wrote',
+  /permission denied/.test((await as(OWNER, "update public.reports set text = 'nice site'")).error || ''),
+);
+const waiting = await as(null, 'select public.reports_waiting() as n');
+check('the timer gets the number of new ones, and nothing else', waiting.rows?.[0]?.n === 2, waiting.error);
+check(
+  'only the timer',
+  /permission denied/.test((await as(A, 'select public.reports_waiting()')).error || ''),
+);
+await db.exec("update public.reports set at = now() - interval '2 years' where id = 1");
+await server("select public.report_keep('/', 'new', '', '')");
+check(
+  'after a year they are gone',
+  (await as(OWNER, 'select * from public.reports where id = 1')).rows?.length === 0,
+);
+
 console.log(bad ? `${bad} problems` : 'The database rules hold');
 process.exit(bad ? 1 : 0);

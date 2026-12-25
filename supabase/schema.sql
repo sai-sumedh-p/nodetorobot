@@ -126,3 +126,68 @@ revoke all on function public.account_by_key(text, text) from public, anon, auth
 grant execute on function public.account_knock(text, text, integer, integer) to service_role;
 grant execute on function public.account_keep_key(uuid, text) to service_role;
 grant execute on function public.account_by_key(text, text) to service_role;
+
+-- "Report a problem". Reports come in through the server function "report"
+-- (supabase/functions/report). Only the owner of the site can read them, and
+-- they are deleted after a year.
+create table if not exists public.reports (
+  id     bigint generated always as identity primary key,
+  at     timestamptz not null default now(),
+  state  text not null default 'new' check (state in ('new', 'done')),
+  page   text not null default '' check (char_length(page) <= 300),
+  text   text not null check (char_length(text) between 1 and 4000),
+  answer text not null default '' check (char_length(answer) <= 200),
+  facts  text not null default '' check (char_length(facts) <= 9000)
+);
+comment on column public.reports.answer is 'How the visitor wants to be reached, if at all';
+comment on column public.reports.facts is 'Page, browser and terminal, as the visitor saw it before sending';
+alter table public.reports enable row level security;
+revoke all on table public.reports from anon, authenticated;
+grant select on table public.reports to authenticated;
+grant update (state) on table public.reports to authenticated;
+
+-- Who owns the site. A row is added by hand, in the SQL Editor:
+--   insert into private.owners select id from auth.users where email = '...';
+create table if not exists private.owners (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+alter table private.owners enable row level security;
+revoke all on private.owners from public, anon, authenticated;
+create or replace function private.is_owner() returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.owners where user_id = (select auth.uid()));
+$$;
+revoke all on function private.is_owner() from public, anon;
+grant execute on function private.is_owner() to authenticated;
+drop policy if exists "the owner reads"     on public.reports;
+drop policy if exists "the owner ticks off" on public.reports;
+create policy "the owner reads"     on public.reports for select to authenticated using ((select private.is_owner()));
+create policy "the owner ticks off" on public.reports for update to authenticated using ((select private.is_owner())) with check ((select private.is_owner()));
+
+-- Keeps one report. Only the server function may call it.
+create or replace function public.report_keep(p_page text, p_text text, p_answer text, p_facts text)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare
+  number bigint;
+begin
+  delete from public.reports where at < now() - interval '1 year';
+  insert into public.reports (page, text, answer, facts)
+    values (left(p_page, 300), left(p_text, 4000), left(p_answer, 200), left(p_facts, 9000))
+    returning id into number;
+  return number;
+end $$;
+revoke all on function public.report_keep(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.report_keep(text, text, text, text) to service_role;
+
+-- How many reports nobody has read yet: only the number, for a timer that
+-- tells the owner once a day. It says nothing about what is in them.
+create or replace function private.waiting() returns integer language sql stable security definer set search_path = '' as $$
+  select count(*)::integer from public.reports where state = 'new';
+$$;
+revoke all on function private.waiting() from public;
+grant usage on schema private to anon;
+grant execute on function private.waiting() to anon;
+create or replace function public.reports_waiting() returns integer language sql stable security invoker set search_path = '' as $$
+  select private.waiting();
+$$;
+revoke all on function public.reports_waiting() from public, authenticated;
+grant execute on function public.reports_waiting() to anon;

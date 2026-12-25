@@ -5,7 +5,7 @@ import { copy, h, icon, toast } from './dom.js';
 import { ALL_IDS } from '../content/tracks.js';
 import { CONCEPT_IDS, CONCEPTS } from '../content/concepts.js';
 import { TOOLS } from '../content/tools.js';
-import { KIND_IDS } from '../content/drills.js';
+import { FAULT_IDS } from '../content/drills.js';
 import { CHALLENGE_IDS } from '../content/challenges.js';
 import { COURSES } from '../content/courses.js';
 import { CONFIG } from '../../config.js';
@@ -39,7 +39,7 @@ export async function teach(root) {
     all: 'All',
     level: 'Levels',
     concept: 'Explanations',
-    drill: 'Broken robots',
+    drill: 'Broken robots and workspaces',
     challenge: 'Challenges',
     exam: 'Lab exam',
     tool: 'Tools',
@@ -47,7 +47,7 @@ export async function teach(root) {
   const all = [
     ...ALL_IDS.map((i) => ['level', i]),
     ...CONCEPT_IDS.map((i) => ['concept', `concepts/${i}`]),
-    ...KIND_IDS.map((i) => ['drill', `drill-${i}`]),
+    ...FAULT_IDS.map((i) => ['drill', `drill-${i}`]),
     ...CHALLENGE_IDS.map((i) => ['challenge', `challenge-${i}`]),
     ...TASK_IDS.map((i) => ['exam', `exam-${i}`]),
     ...Object.keys(CODES).map((i) => ['exam', `exam/code/${i}`]),

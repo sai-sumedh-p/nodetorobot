@@ -329,7 +329,10 @@ rosdep install --from-paths src --ignore-src -y
 @try 1 pip install requests
 Ubuntu protects its own Python. This message is not a bug.
 @see !externally-managed-environment
-@try 1 mkdir -p ~/ros2_ws/src && cd ~/ros2_ws && rosdep install --from-paths src --ignore-src -y
+@try 1 mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src && ros2 pkg create kit_talk --dependencies rclcpp std_msgs && cd ~/ros2_ws
+A package that needs two others. They stand in its `package.xml`.
+@see going to create a new package
+@try 1 rosdep install --from-paths src --ignore-src -y
 Let rosdep check the workspace. (Nothing is really installed in this demo.)
 @see All required rosdeps installed
 @try 1 ros2 pkg prefix slam_toolbox

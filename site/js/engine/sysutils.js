@@ -372,17 +372,33 @@ Object.assign(bin, {
     return code;
   },
   async timeout(p) {
-    const s = parseFloat(p.argv[1]);
+    const a = p.argv.slice(1);
+    let how = 'SIGTERM';
+    while (/^-/.test(a[0] || '')) {
+      const [o, v] = a.shift().split('=');
+      if (o === '-s' || o === '--signal') how = `SIG${(v || a.shift() || '').replace(/^SIG/, '')}`;
+      else if (/^-s./.test(o)) how = `SIG${o.slice(2).replace(/^SIG/, '')}`;
+      else if (o === '-k' || o === '--kill-after') v ?? a.shift();
+    }
+    const s = parseFloat(a[0]) * ({ m: 60, h: 3600 }[a[0]?.slice(-1)] || 1);
+    if (!a[1] || !(s >= 0)) {
+      p.err(
+        a[1]
+          ? `timeout: invalid time interval ‘${a[0]}’\n`
+          : "timeout: missing operand\nTry 'timeout --help' for more information.\n",
+      );
+      return 125;
+    }
     let over = false;
     const sh = p.shell.fork();
-    const run = sub(p, p.argv.slice(2), {}, sh);
+    const run = sub(p, a.slice(1), {}, sh);
     p.onSignal = (sig) => {
       for (const q of sh.fg?.procs || []) q.signal(sig);
       return !!sh.fg?.procs.length;
     };
     const kill = p.sys.sched.after(s * 1000, () => {
       over = true;
-      for (const q of sh.fg?.procs || []) q.signal('SIGTERM');
+      for (const q of sh.fg?.procs || []) q.signal(how);
     });
     const c = await p.wait(run);
     p.sys.sched.cancel(kill);
@@ -553,14 +569,15 @@ Object.assign(bin, {
       return 100;
     }
     p.line(
-      'Reading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done',
+      'Reading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\nSolving dependencies... Done',
     );
     await p.sleep(300);
     const fresh = [];
     for (const n of names) {
       const m = /^ros-(lyrical|jazzy)-(.+)$/.exec(n);
       if (
-        m ? m[1] !== 'lyrical' || !sys.pkgs.get(m[2].replace(/-/g, '_')) : !APT[n] && !/^python3-/.test(n)
+        !APT[n] &&
+        (m ? m[1] !== 'lyrical' || !sys.pkgs.get(m[2].replace(/-/g, '_')) : !/^python3-/.test(n))
       ) {
         p.err(`E: Unable to locate package ${n}\n`);
         return 100;
@@ -583,8 +600,13 @@ Object.assign(bin, {
       p.line('0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.');
       return 0;
     }
+    const also = fresh.flatMap((n) => APT[n].also || []).filter((n) => !fresh.includes(n) && miss(n));
+    const all = [...also, ...fresh];
+    const suggests = all.map((n) => APT[n].suggests).filter(Boolean);
+    const bytes = all.reduce((sum, n) => sum + (APT[n].s || 0), 0);
+    const disk = all.reduce((sum, n) => sum + (APT[n].i || 0), 0);
     p.line(
-      `The following NEW packages will be installed:\n  ${fresh.join(' ')}\n0 upgraded, ${fresh.length} newly installed, 0 to remove and 0 not upgraded.`,
+      `${also.length ? `The following additional packages will be installed:\n  ${also.join(' ')}\n` : ''}${suggests.length ? `Suggested packages:\n  ${suggests.join(' ')}\n` : ''}The following NEW packages will be installed:\n  ${[...all].sort().join(' ')}\n0 upgraded, ${all.length} newly installed, 0 to remove and 0 not upgraded.${bytes ? `\nNeed to get ${kB(bytes)} of archives.\nAfter this operation, ${kB(disk * 1024)} of additional disk space will be used.` : ''}`,
     );
     if (!r.some((x) => /^-y|--yes/.test(x)) && p.tty && !p.stdin) {
       p.out('Continue? [Y/n] ');
@@ -594,15 +616,28 @@ Object.assign(bin, {
         return 1;
       }
     }
-    for (const n of fresh) {
-      p.line(`Get:1 http://archive.ubuntu.com/ubuntu resolute/universe amd64 ${n} amd64 ${APT[n].v}`);
-      await p.sleep(450);
+    let nr = 0;
+    for (const n of all) {
+      const k = APT[n];
+      const from = n.startsWith('ros-')
+        ? 'http://packages.ros.org/ros2/ubuntu resolute/main'
+        : `http://archive.ubuntu.com/ubuntu resolute/${k.main ? 'main' : 'universe'}`;
+      p.line(`Get:${++nr} ${from} amd64 ${n} ${k.all ? 'all' : 'amd64'} ${k.v}${k.s ? ` [${kB(k.s)}]` : ''}`);
+      await p.sleep(250);
+    }
+    if (bytes) p.line(`Fetched ${kB(bytes)} in 1s (${kB(bytes)}/s)`);
+    for (const n of all) {
+      const k = APT[n];
       p.line(
-        `Selecting previously unselected package ${n}.\nUnpacking ${n} (${APT[n].v}) ...\nSetting up ${n} (${APT[n].v}) ...`,
+        `Selecting previously unselected package ${n}.\n${n === all[0] ? '(Reading database ... 120616 files and directories currently installed.)\n' : ''}Preparing to unpack .../${n}_${k.v.replace(/^\d+:/, '')}_${k.all ? 'all' : 'amd64'}.deb ...\nUnpacking ${n} (${k.v}) ...`,
       );
+      await p.sleep(200);
+    }
+    for (const n of all) {
+      p.line(`Setting up ${n} (${APT[n].v}) ...`);
       sys.missing?.delete(`${p.host}:${binOf(n)}`);
       APT[n].on?.(sys, p.host);
-      await p.sleep(250);
+      await p.sleep(200);
     }
     return 0;
   },
@@ -618,39 +653,12 @@ Object.assign(bin, {
     return 2;
   },
   async rosdep(p) {
-    if (p.argv[1] === '--version') {
-      p.line('0.26.0');
-      return 0;
-    }
-    if (p.argv[1] === 'check') {
-      await p.sleep(300);
-      p.line('All system dependencies have been satisfied');
-      return 0;
-    }
-    if (p.argv[1] === 'install') {
-      await p.sleep(300);
-      p.line('#All required rosdeps installed successfully');
-      return 0;
-    }
-    if (p.argv[1] === 'update') {
-      await p.sleep(300);
-      p.line('updated cache in /home/kit/.ros/rosdep/sources.cache');
-      return 0;
-    }
-    if (p.argv[1] === 'init') {
-      if (!root(p)) {
-        p.err(
-          'ERROR: cannot create /etc/ros/rosdep/sources.list.d:\n\t[Errno 13] Permission denied\nPlease run with sudo\n',
-        );
-        return 1;
-      }
-      p.line(
-        'Wrote /etc/ros/rosdep/sources.list.d/20-default.list\nRecommended: please run\n\n\trosdep update\n',
-      );
-      return 0;
-    }
-    p.line('usage: rosdep install --from-paths src --ignore-src -r -y');
-    return 0;
+    const { rosdep } = await import('./rosdep.js');
+    return rosdep(p, {
+      root: root(p),
+      miss: (n) => (APT[n] ? !!p.sys.missing?.has(`${p.host}:${binOf(n)}`) : null),
+      run: (argv) => p.wait(sub(p, argv, {}, p.shell.fork())),
+    });
   },
   async pip(p) {
     if (p.argv[1] !== 'install') {
@@ -1187,25 +1195,126 @@ bin.bash = bin.sh = async (p) => {
   return code;
 };
 
+// v: version. s: size of the file in bytes, i: size on the disk in kB, all: for every kind of
+// processor, main: from the part of Ubuntu that Canonical looks after, also: what comes with it.
+// The numbers are those of Ubuntu 26.04 and packages.ros.org.
 const APT = {
-  tree: { v: '2.2.1-1', d: 'shows directories as a tree' },
-  htop: { v: '3.4.1-5', d: 'interactive process viewer' },
-  git: { v: '1:2.51.0-1ubuntu1', d: 'fast, scalable, distributed revision control system' },
-  nano: { v: '8.6-1', d: 'small, friendly text editor' },
-  vim: { v: '2:9.1.1829-1', d: 'Vi IMproved, an enhanced vi editor' },
-  curl: { v: '8.18.0-1', d: 'command line tool for transferring data with URL syntax' },
-  cowsay: { v: '3.8.4-1', d: 'a cow that says what you tell it' },
-  'build-essential': { v: '12.12ubuntu2', d: 'compiler and tools for building software', bin: 'g++' },
+  tree: { v: '2.3.1-1', d: 'displays an indented directory tree, in color', s: 53550, i: 122 },
+  htop: {
+    v: '3.4.1-5build2',
+    d: 'interactive processes viewer',
+    s: 176702,
+    i: 440,
+    main: true,
+    suggests: 'lm-sensors lsof strace',
+  },
+  git: {
+    v: '1:2.53.0-1ubuntu1',
+    d: 'fast, scalable, distributed revision control system',
+    s: 4227374,
+    i: 25264,
+    main: true,
+  },
+  nano: {
+    v: '8.7.1-1',
+    d: 'small, friendly text editor inspired by Pico',
+    s: 296444,
+    i: 884,
+    main: true,
+    suggests: 'hunspell',
+  },
+  vim: {
+    v: '2:9.1.2141-1ubuntu4',
+    d: 'Vi IMproved - enhanced vi editor',
+    s: 2066960,
+    i: 4566,
+    main: true,
+    suggests: 'ctags vim-doc vim-scripts',
+  },
+  curl: {
+    v: '8.18.0-1ubuntu2',
+    d: 'command line tool for transferring data with URL syntax',
+    s: 271898,
+    i: 509,
+    main: true,
+  },
+  cowsay: {
+    v: '3.03+dfsg2-8build1',
+    d: 'configurable talking cow',
+    s: 18100,
+    i: 87,
+    all: true,
+    suggests: 'filters cowsay-off',
+  },
+  'build-essential': {
+    v: '12.12ubuntu2',
+    d: 'Informational list of build-essential packages',
+    bin: 'g++',
+    s: 5256,
+    i: 18,
+    main: true,
+  },
   'python3-colcon-common-extensions': {
     v: '0.3.0-100',
     d: 'colcon with its usual extensions',
     bin: 'colcon',
+    all: true,
   },
-  'python3-rosdep': { v: '0.26.0-1', d: 'installs the system packages a ROS package needs', bin: 'rosdep' },
-  'openssh-server': { v: '1:10.2p1-2', d: 'lets others log in to this computer', bin: 'sshd' },
-  usbutils: { v: '1:018-1', d: 'lists USB devices', bin: 'lsusb' },
+  'python3-rosdep': {
+    v: '0.27.0-1',
+    d: 'installs the system packages a ROS package needs',
+    bin: 'rosdep',
+    all: true,
+  },
+  'openssh-server': {
+    v: '1:10.2p1-2ubuntu3',
+    d: 'secure shell (SSH) server, for secure access from remote machines',
+    bin: 'sshd',
+    s: 621858,
+    i: 2827,
+    main: true,
+    suggests: 'molly-guard monkeysphere ssh-askpass ufw',
+  },
+  usbutils: {
+    v: '1:019-1',
+    d: 'Linux USB utilities',
+    bin: 'lsusb',
+    s: 83944,
+    i: 306,
+    main: true,
+    suggests: 'usbutils-py',
+  },
+  'python3-serial': {
+    v: '3.5-2build1',
+    d: 'pyserial - module encapsulating access for the serial port',
+    bin: 'py:serial',
+    s: 78850,
+    i: 458,
+    all: true,
+    main: true,
+    suggests: 'python3-wxgtk3.0 | python3-wxgtk',
+  },
+  'python3-transforms3d': {
+    v: '0.4.2+ds-1build1',
+    d: 'code to convert between various geometric transformations',
+    bin: 'py:transforms3d',
+    s: 1359264,
+    i: 1521,
+    all: true,
+  },
+  'ros-lyrical-tf-transformations': {
+    v: '1.1.1-3resolute.20261210.182521',
+    d: 'turns quaternions into angles and back, in Python',
+    bin: 'py:tf_transformations',
+    s: 25200,
+    i: 120,
+    also: ['python3-transforms3d'],
+  },
 };
 const binOf = (n) => APT[n]?.bin || n;
+/** Sizes as apt writes them: 78.8 kB, 1384 kB, 4227 kB. */
+const kB = (n) =>
+  n >= 1e6 ? `${(n / 1e3).toFixed(0)} kB` : n >= 1e3 ? `${(n / 1e3).toPrecision(3)} kB` : `${n} B`;
 export const aptOf = (cmd) => Object.keys(APT).find((n) => binOf(n) === cmd) || cmd;
 
 // ---- systemd ----

@@ -3,7 +3,7 @@
 // the data inside. A signature shows if the file was changed afterwards.
 import { TRACKS, trackNo } from '../content/tracks.js';
 import { code, titleOf } from '../content/levels.js';
-import { KINDS } from '../content/drills.js';
+import { FAULTS } from '../content/drills.js';
 import { CHALLENGE_IDS, challenges } from '../content/challenges.js';
 import { clean, stable } from './merge.js';
 import { BEFORE, KNEW, OPEN, SUS, cleanSurvey, susScore } from './survey.js';
@@ -81,7 +81,7 @@ function cleanWork(w) {
 const cleanSolved = (l) =>
   (Array.isArray(l) ? l : [])
     .slice(-40)
-    .filter((x) => /^drill-[a-z]+-\d{1,3}p?$/.test(x?.id) && KINDS[x.id.split('-')[1]])
+    .filter((x) => /^drill-[a-z]+-\d{1,3}p?$/.test(x?.id) && FAULTS[x.id.split('-')[1]])
     .map((x) => ({
       id: x.id,
       ms: num(x.ms),
@@ -234,10 +234,10 @@ export async function reportPage(r, site) {
     })
     .join('');
   const fixed = r.solved.length
-    ? `<table><tr><th>Robot</th><th>Time</th><th>Hints</th><th>When</th></tr>${r.solved
+    ? `<table><tr><th>What was broken</th><th>Time</th><th>Hints</th><th>When</th></tr>${r.solved
         .map((s) => {
           const [, k, i] = s.id.split('-');
-          return `<tr><td>${esc(KINDS[k].title)} <small>no. ${i}</small></td><td>${clock(s.ms)}</td><td>${s.clean ? 'none' : 'used'}</td><td>${esc(day(s.at))}</td></tr>`;
+          return `<tr><td>${esc(FAULTS[k].title)} <small>no. ${i}</small></td><td>${clock(s.ms)}</td><td>${s.clean ? 'none' : 'used'}</td><td>${esc(day(s.at))}</td></tr>`;
         })
         .join('')}</table>`
     : '';

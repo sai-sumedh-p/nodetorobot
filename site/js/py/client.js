@@ -6,6 +6,7 @@ import { makeLifecycle } from '../engine/packages.js';
 import { Lockstep } from '../engine/sched.js';
 import { LOST } from '../core/download.js';
 import { asset } from '../core/where.js';
+import { notFound, startOf } from '../engine/startscript.js';
 
 // Runs CPython in a worker and restarts it if it stops answering.
 export class WorkerLink {
@@ -286,7 +287,6 @@ export class PyClient {
     for (const d of (env.PYTHONPATH || '').split(':')) {
       if (!d || !p.fs.isDir(d)) continue;
       paths.push(d);
-      for (const f of p.fs.ls(d)) if (f.endsWith('.egg-link')) paths.push(p.fs.read(`${d}/${f}`).trim());
     }
     return {
       pid: p.pid,
@@ -297,6 +297,9 @@ export class PyClient {
       ros,
       packages: pk,
       prefixes: sys.prefixes(env),
+      lacks: [...sys.missing]
+        .filter((x) => x.startsWith(`${p.host}:py:`))
+        .map((x) => x.slice(p.host.length + 4)),
     };
   }
 
@@ -329,6 +332,13 @@ export class PyClient {
       source: path ? p.fs.read(path) : '',
       rosargs: { remaps: ra.remaps, params, level: ra.level ? LEVELS[ra.level] || 20 : null },
     };
+    // A program of a package is started by a script that looks up its function first.
+    const start = path && startOf(p.fs, m.source, m.paths);
+    if (start && !start.module) {
+      p.err(notFound(path, start.spec, start.name));
+      return 1;
+    }
+    if (start) m.start = { ...start, path };
     if (!m.source.includes('numpy'))
       for (const d of m.paths)
         for (const f of d.startsWith('/home') ? p.fs.files(d) : [])

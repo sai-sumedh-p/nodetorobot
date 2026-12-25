@@ -1,6 +1,7 @@
 // node tests/levels.mjs [ids or track letters]   Plays levels in parallel.
 // Every level is played twice: once properly, and once trying to pass each step
-// by only printing the right commands and output. The second way must fail.
+// by only printing the right commands and output. The second way must fail. A third time, the learner
+// has gone to another folder before every step, and only the Run buttons help.
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
@@ -17,6 +18,10 @@ if (process.env.PLAY) {
       if (!r.problems.length) {
         const again = await play(id, await loadLevel(id), { fake });
         r.problems = again.problems.map((x) => `when faking: ${x}`);
+      }
+      if (!r.problems.length) {
+        const third = await play(id, await loadLevel(id), { lost: true });
+        r.problems = third.problems.map((x) => `when lost in another folder: ${x}`);
       }
     } catch (e) {
       r = { id, problems: [e.stack] };

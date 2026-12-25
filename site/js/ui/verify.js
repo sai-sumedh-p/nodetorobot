@@ -3,7 +3,7 @@
 import { fill, h, icon, paint } from './dom.js';
 import { TRACKS, trackNo } from '../content/tracks.js';
 import { BOSSES, code, titleOf } from '../content/levels.js';
-import { KINDS } from '../content/drills.js';
+import { FAULTS } from '../content/drills.js';
 import { challenge, challenges } from '../content/challenges.js';
 import { MEDALS, show } from '../core/trial.js';
 import { clock, readReport } from '../core/report.js';
@@ -402,7 +402,7 @@ export async function verify(root) {
                 h(
                   'tr',
                   {},
-                  ['Robot', 'Number', 'Time', 'Hints', 'When', 'What was typed'].map((t) =>
+                  ['What was broken', 'Number', 'Time', 'Hints', 'When', 'What was typed'].map((t) =>
                     h('th', { scope: 'col' }, t),
                   ),
                 ),
@@ -418,7 +418,7 @@ export async function verify(root) {
                     return h(
                       'tr',
                       {},
-                      h('td', {}, KINDS[k].title),
+                      h('td', {}, FAULTS[k].title),
                       h('td', {}, h('a', { href: `#${s.id}` }, i)),
                       h('td', {}, clock(s.ms)),
                       h('td', {}, s.clean ? 'none' : 'used'),

@@ -38,6 +38,7 @@ const PAGES = {
   teach: ['For teachers and clubs', () => import('./ui/teach.js').then((m) => m.teach)],
   verify: ['Check a report', () => import('./ui/verify.js').then((m) => m.verify)],
   survey: ['How was it?', () => import('./ui/survey.js').then((m) => m.survey)],
+  reports: ['Reports', () => import('./ui/reports.js').then((m) => m.reports)],
   about: ['About this site', () => import('./ui/about.js').then((m) => m.about)],
   privacy: ['Privacy', () => import('./ui/privacy.js').then((m) => m.privacy)],
   film: ['The film', () => import('./ui/film.js').then((m) => m.film)],

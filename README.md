@@ -63,7 +63,7 @@ Nine complete lab programs that were written on the site ran in all three real v
 
 - **One deterministic scheduler** holds virtual time. The same commands give the same result on every computer, so tests play a level in milliseconds and a broken robot is broken in the same way for everybody.
 - **Python and C++ are real.** CPython (Pyodide) and Clang run in web workers. Blocking calls such as `rclpy.spin()` are suspended, not faked.
-- **No server runs anything.** The site is a folder of files. An account is optional and needs no e-mail address.
+- **No server runs anything.** The site is a folder of files. An account is optional, and with a user name it needs no e-mail address.
 - **The front page starts with 57 kB**, and every page is complete HTML before any program runs.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the decisions.

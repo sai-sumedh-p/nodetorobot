@@ -106,6 +106,10 @@ export const account = {
     tell({ user: null, synced: null, error: null });
   },
   sync: () => sync(),
+  // The reports of visitors. The database gives them only to the owner of the site.
+  reports: async () =>
+    check(await db.from('reports').select('*').order('id', { ascending: false }).limit(200)),
+  tick: async (id, state) => check(await db.from('reports').update({ state }).eq('id', id)),
 };
 const tell = (x) => {
   Object.assign(account, x);

@@ -19,7 +19,7 @@ const FIXED = {
     'A free ROS 2 course in the browser: 12 tracks with 70 levels, from the first Linux command to Nav2, MoveIt 2 and real robots. You type real commands, and a robot answers.',
   ],
   concepts: [
-    'ROS 2 tutorials, explained simply',
+    'ROS 2 tutorials: interactive, and explained simply',
     'All ideas of ROS 2 in plain English, from nodes and topics to navigation and robot arms, with pictures, commands and code that you can try on the page.',
   ],
   practice: [
@@ -28,7 +28,7 @@ const FIXED = {
   ],
   drills: [
     'ROS 2 debugging practice: find the fault',
-    'A robot is broken, and nobody tells you why. Find the fault with ros2 topic, node, param and tf2 commands. A new one every day.',
+    'Broken robots, and broken workspaces: find the fault with ros2 topic, node, param and tf2 commands, or repair what colcon, package.xml, CMake and rosdep complain about.',
   ],
   sandbox: [
     'ROS 2 simulator online: try ROS 2 in the browser',
@@ -63,10 +63,11 @@ const FIXED = {
   course: ['A course', 'A course that a teacher has put together.'],
   verify: ['Check a report', 'Teachers check here what students hand in.'],
   survey: ['How was it?', 'A few questions about NodeToRobot.'],
+  reports: ['Reports', 'What visitors have reported, for the owner of the site.'],
 };
 
 /** Pages that are only about the person who looks at them. Nobody should find them with a search. */
-export const PERSONAL = new Set(['progress', 'course', 'verify', 'survey']);
+export const PERSONAL = new Set(['progress', 'course', 'verify', 'survey', 'reports']);
 
 /** Returns { title, about } for the name of a page (see routes.js), or null. */
 export function metaOf(name) {

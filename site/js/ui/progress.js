@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { PART_COUNT, TRACKS, skin, trackNo } from '../content/tracks.js';
 import { BOSSES, code, titleOf } from '../content/levels.js';
-import { KIND_IDS } from '../content/drills.js';
+import { FAULT_IDS } from '../content/drills.js';
 import { store } from '../core/store.js';
 import { challenges } from '../content/challenges.js';
 import { show } from '../core/trial.js';
@@ -29,7 +29,7 @@ export async function progress(root, where) {
     [`${fit.size} of ${PART_COUNT}`, 'levels done'],
     [`${bosses} of ${BOSSES.length}`, 'broken robots repaired'],
     [String(clean), clean === 1 ? 'level without a hint' : 'levels without a hint'],
-    [`${kinds} of ${KIND_IDS.length}`, 'kinds of faults fixed'],
+    [`${kinds} of ${FAULT_IDS.length}`, 'kinds of faults fixed'],
     [`${won.length} of ${list.length}`, 'challenges with a medal'],
     [String(streak), streak === 1 ? 'day in a row' : 'days in a row'],
   ];
@@ -344,7 +344,7 @@ async function certificate(box, name, s) {
     [`${s.fit.size} of ${PART_COUNT}`, 'levels'],
     [`${s.bosses} of ${BOSSES.length}`, 'broken robots repaired as bosses'],
     [String(s.clean), 'levels finished without a hint'],
-    [String(s.faults), `faults fixed in drills, ${s.kinds} of ${KIND_IDS.length} kinds`],
+    [String(s.faults), `faults fixed in drills, ${s.kinds} of ${FAULT_IDS.length} kinds`],
   ];
   rows.forEach(([n, t], i) => {
     const y = 520 + i * 84;

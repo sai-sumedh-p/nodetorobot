@@ -45,6 +45,21 @@ for (const t of TRACKS)
     for (const s of sheet.split(/^## /m).slice(1))
       if (!/Only on the website/.test(s) && /kit_(sim|bringup|navigation|reach|physics)|ssh robot/.test(s))
         fail(`${id}: ${s.split('\n')[0]} needs the website, but does not say so`);
+    // Whoever copies a solution into the workspace has to be able to build it (level 5.7 once was not).
+    const pkgs = new Set(
+      r.files
+        .map((f) => /\/(solutions\/[^/]+\/ros2_ws\/src\/([^/]+))\//.exec(f.name)?.slice(1, 3).join(' '))
+        .filter(Boolean),
+    );
+    for (const x of pkgs) {
+      const [dir, pkg] = x.split(' ');
+      const level = dir.replace('solutions', 'levels');
+      const has = (f) => get(`${dir}/${f}`) !== undefined || get(`${level}/${f}`) !== undefined;
+      const need = has('setup.py')
+        ? ['package.xml', 'setup.cfg', `resource/${pkg}`, `${pkg}/__init__.py`]
+        : ['package.xml', 'CMakeLists.txt'];
+      for (const f of need) if (!has(f)) fail(`${id}: ${dir} has no ${f}, so it cannot be built`);
+    }
     if (distro === 'jazzy' && /lyrical|turtlesim_msgs/i.test(sheet))
       fail(`${id}: speaks of Lyrical: ${/.{30}(lyrical|turtlesim_msgs).{20}/i.exec(sheet)?.[0]}`);
     for (const d of ['levels', 'solutions'])

@@ -1,6 +1,7 @@
-// "Report a problem": gathers what helps to repair it. Nothing is sent from
-// here. The person copies the text, or opens it on GitHub or in a mail.
-import { copy, h, icon } from './dom.js';
+// "Report a problem": gathers what helps to repair it. The person sees all of it before anything is
+// sent. The report goes to the owner of the site (supabase/functions/report), and nobody else can read
+// it. Without that server, for example in a copy of the site, it can be copied or opened on GitHub.
+import { copy, fill, h } from './dom.js';
 import { CONFIG } from '../../config.js';
 import { faults } from '../core/notes.js';
 
@@ -30,98 +31,155 @@ const browser = () => {
               : 'an unknown system';
   return `${name.replace(/(\d+)\.[\d.]+/, '$1')} on ${os}`;
 };
+const S = CONFIG.supabase;
+/** Sends a report and returns its number. */
+async function deliver(report) {
+  const r = await fetch(`${S.url}/functions/v1/report`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', apikey: S.key },
+    body: JSON.stringify(report),
+  });
+  const answer = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(answer.message || 'The report could not be sent.');
+  return answer.number;
+}
 
 // about: where the person is, for example a level and its step.
 // screen: the last lines of the terminal.
 export function feedback({ about = '', screen = '' } = {}) {
-  const facts = () =>
-    [
-      `Page: ${document.title.replace(' · NodeToRobot', '')} (${location.pathname}${location.hash})${about ? `, ${about}` : ''}`,
-      `Browser: ${browser()}, window ${innerWidth} × ${innerHeight}`,
-      ...(faults.length ? ['Faults of the page:', ...faults.slice(-4).map((f) => `  ${f}`)] : []),
-      ...(screen
-        ? [
-            'Terminal:',
-            ...screen
-              .split('\n')
-              .slice(-24)
-              .map((l) => `  ${l}`),
-          ]
-        : []),
-    ]
-      .join('\n')
-      .replace(/\/home\/[^/\s]+(?=\/)/g, (m) => (m === '/home/kit' ? m : '/home/...'));
+  const page = `${document.title.replace(' · NodeToRobot', '')} (${location.pathname}${location.hash})${about ? `, ${about}` : ''}`;
+  const facts = [
+    `Page: ${page}`,
+    `Browser: ${browser()}, window ${innerWidth} × ${innerHeight}`,
+    ...(faults.length ? ['Faults of the page:', ...faults.slice(-4).map((f) => `  ${f}`)] : []),
+    ...(screen
+      ? [
+          'Terminal:',
+          ...screen
+            .split('\n')
+            .slice(-24)
+            .map((l) => `  ${l}`),
+        ]
+      : []),
+  ]
+    .join('\n')
+    .replace(/\/home\/[^/\s]+(?=\/)/g, (m) => (m === '/home/kit' ? m : '/home/...'));
   const box = h('textarea', {
     rows: 5,
+    maxlength: 4000,
     placeholder: 'What did you do? What happened? What did you expect?',
     'aria-label': 'What is wrong',
   });
-  const added = h('pre', { tabindex: 0 }, facts());
-  const done = h(
-    'p',
-    { class: 'fine', role: 'status' },
-    'Nothing is sent by itself. You decide where this text goes.',
-  );
-  const text = () => `${box.value.trim() || '(nothing written)'}\n\n${added.textContent}`;
+  const back = h('input', {
+    type: 'text',
+    id: 'report-back',
+    maxlength: 200,
+    autocomplete: 'email',
+    placeholder: 'An e-mail address, or leave it empty',
+  });
+  const note = h('p', { class: 'fine', role: 'status' });
+  const text = () => `${box.value.trim() || '(nothing written)'}\n\n${facts}`;
   const title = () => (box.value.trim().split('\n')[0] || 'A problem').slice(0, 70);
-  const go = (url) => {
-    const a = h('a', { href: url, target: '_blank', rel: 'noopener' });
-    a.click();
+  const say = (t, bad = false) => {
+    note.textContent = t;
+    note.classList.toggle('bad', bad);
   };
-  const mail = /@/.test(CONFIG.contact || '') && !/^https?:/.test(CONFIG.contact);
+  const send = h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn',
+      onclick: async () => {
+        if (box.value.trim().length < 3) {
+          say('Please write in a few words what is wrong.', true);
+          box.focus();
+          return;
+        }
+        send.disabled = true;
+        send.textContent = 'Sending…';
+        try {
+          const number = await deliver({ text: box.value, page, facts, answer: back.value });
+          thanks(number);
+        } catch (e) {
+          say(
+            /fetch|network|load failed/i.test(e.message)
+              ? 'There is no connection. Your text is still here: try again, or copy it.'
+              : e.message,
+            true,
+          );
+          send.disabled = false;
+          send.textContent = 'Send';
+        }
+      },
+    },
+    'Send',
+  );
+  const close = (label, kind = 'btn ghost') =>
+    h('button', { type: 'button', class: kind, onclick: () => d.close() }, label);
+  const github =
+    CONFIG.source &&
+    h(
+      'a',
+      {
+        href: `${CONFIG.source.replace(/\/$/, '')}/issues/new`,
+        target: '_blank',
+        rel: 'noopener',
+        onclick: (e) => {
+          e.currentTarget.href = `${CONFIG.source.replace(/\/$/, '')}/issues/new?title=${encodeURIComponent(title())}&body=${encodeURIComponent(text().slice(0, 5500))}`;
+        },
+      },
+      S ? 'open it on GitHub' : 'Open it on GitHub',
+    );
+  const copying = h(
+    'button',
+    {
+      type: 'button',
+      class: S ? 'linklike' : 'btn',
+      onclick: () => {
+        copy(text());
+        say('Copied.');
+      },
+    },
+    S ? 'copy the text' : 'Copy the text',
+  );
   const d = h(
     'dialog',
     { class: 'sheet feedback', 'aria-label': 'Report a problem' },
     h('h2', {}, 'Report a problem'),
-    h('p', {}, 'A wrong sentence counts, too. The shorter the way to repeat it, the faster it is repaired.'),
+    h('p', {}, 'A wrong sentence counts, too. Write it as you would say it.'),
     box,
-    h('details', {}, h('summary', {}, 'This is added to your text'), added),
-    h(
-      'div',
-      { class: 'row' },
-      CONFIG.source &&
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn',
-            onclick: () =>
-              go(
-                `${CONFIG.source.replace(/\/$/, '')}/issues/new?title=${encodeURIComponent(title())}&body=${encodeURIComponent(text().slice(0, 5500))}`,
-              ),
-          },
-          'Open it on GitHub',
-        ),
-      mail &&
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn',
-            onclick: () =>
-              go(
-                `mailto:${CONFIG.contact}?subject=${encodeURIComponent(`NodeToRobot: ${title()}`)}&body=${encodeURIComponent(text().slice(0, 1700))}`,
-              ),
-          },
-          'Write a mail',
-        ),
+    S &&
+      h('label', { class: 'report-back', for: 'report-back' }, h('span', {}, 'Do you want an answer?'), back),
+    h('details', {}, h('summary', {}, 'This is sent with it'), h('pre', { tabindex: 0 }, facts)),
+    h('div', { class: 'row' }, S && send, !S && github, !S && copying, close('Close')),
+    note,
+    S &&
       h(
-        'button',
-        {
-          type: 'button',
-          class: CONFIG.source || mail ? 'btn ghost' : 'btn',
-          onclick: () => {
-            copy(text());
-            done.textContent = 'Copied. Paste it into a message to the person who gave you this site.';
-          },
-        },
-        icon('copy', 18),
-        'Copy the text',
+        'p',
+        { class: 'fine' },
+        'Only the people who run this site can read it. You can also ',
+        github,
+        ' or ',
+        copying,
+        '.',
       ),
-      h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'Close'),
-    ),
-    done,
   );
+  function thanks(number) {
+    fill(
+      d,
+      h('h2', {}, 'It has arrived'),
+      h('p', {}, `Thank you. It is report number ${number}, and a person will read it.`),
+      h(
+        'p',
+        {},
+        back.value.trim()
+          ? `The answer goes to ${back.value.trim()}.`
+          : 'You did not ask for an answer, so you will not get one. Look here again in some days.',
+      ),
+      h('div', { class: 'row' }, close('Close', 'btn')),
+    );
+    d.querySelector('.btn').focus();
+  }
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => {
     if (e.target === d) d.close();

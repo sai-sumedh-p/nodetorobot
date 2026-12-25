@@ -58,6 +58,8 @@ class Parser {
       .forEach((raw, i) => {
         const s = stripComment(raw);
         if (s.trim() === '' || s.trim() === '---' || s.trim() === '...') return;
+        // Before the first line there may be directives, such as %YAML 1.1.
+        if (!this.lines.length && raw.startsWith('%')) return;
         this.lines.push({ ind: s.length - s.trimStart().length, s: s.trim(), n: i + 1 });
       });
     this.i = 0;
@@ -181,7 +183,14 @@ class Parser {
       const key = unquote(ks[0]);
       const v = this.named(ks[1], (rest) => {
         if (/^[|>][-+\d]*$/.test(rest)) return this.scalarText(rest, l, ind);
-        if (rest !== '') return this.value(this.flowText(rest), l);
+        if (rest !== '') {
+          let all = this.flowText(rest);
+          // Plain text may go on in the next lines, if they are further to the right.
+          if (!/^[[{"'&*!]/.test(rest))
+            for (let nx; (nx = this.lines[this.i]) && nx.ind > ind && !keySplit(nx.s); this.i++)
+              all += ` ${nx.s}`;
+          return this.value(all, l);
+        }
         const nx = this.lines[this.i];
         return nx && (nx.ind > ind || (nx.ind === ind && nx.s.startsWith('- '))) ? this.block(nx.ind) : null;
       });

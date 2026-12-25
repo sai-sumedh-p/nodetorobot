@@ -15,7 +15,7 @@ const { CONCEPTS } = await import('../site/js/content/concepts.js');
 const { ALL_IDS } = await import('../site/js/content/tracks.js');
 const { TOOLS } = await import('../site/js/content/tools.js');
 const { CHALLENGE_IDS } = await import('../site/js/content/challenges.js');
-const { KINDS } = await import('../site/js/content/drills.js');
+const { FAULTS } = await import('../site/js/content/drills.js');
 const { TASK_IDS } = await import('../site/js/content/examlist.js');
 const main = await readFile(new URL('../site/js/main.js', import.meta.url), 'utf8');
 let bad = 0;
@@ -51,7 +51,7 @@ for (const x of list) {
             : a.startsWith('exam-')
               ? TASK_IDS.includes(a.slice(5))
               : a.startsWith('drill-')
-                ? Boolean(KINDS[a.split('-')[1]])
+                ? Boolean(FAULTS[a.split('-')[1]])
                 : pages.has(a) || ALL_IDS.includes(a);
   if (!ok) fail(`${x.kind} '${x.title}' leads to ${x.href}`);
   if (!x.title || !x.text || /undefined(?! reference| symbol)|\[object/.test(x.title + x.text))

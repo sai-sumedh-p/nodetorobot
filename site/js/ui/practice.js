@@ -1,7 +1,7 @@
 // Everything to do besides the levels: today's fault, challenges with a
 // measured score, all fault drills, and the sandbox.
 import { h, md } from './dom.js';
-import { KIND_IDS, drill, todays } from '../content/drills.js';
+import { FAULT_IDS, KIND_IDS, WORKSPACE_IDS, drill, todays } from '../content/drills.js';
 import { AREAS, challenges } from '../content/challenges.js';
 import { store } from '../core/store.js';
 import { show } from '../core/trial.js';
@@ -52,7 +52,7 @@ export async function practice(root) {
               h('a', { class: 'btn big ghost', href: '#drills' }, `All ${KIND_IDS.length} kinds of faults`),
             ),
             kinds
-              ? h('p', { class: 'fine' }, `You have repaired ${kinds} of ${KIND_IDS.length} kinds.`)
+              ? h('p', { class: 'fine' }, `You have repaired ${kinds} of ${FAULT_IDS.length} kinds.`)
               : null,
           ),
           h(
@@ -66,6 +66,20 @@ export async function practice(root) {
             h('div', { html: md(d.report) }),
           ),
         ),
+      ),
+      h(
+        'section',
+        { class: 'wrap pr-exam' },
+        h(
+          'div',
+          {},
+          h('h2', {}, 'It does not even build?'),
+          h('p', {
+            class: 'lede',
+            html: `${WORKSPACE_IDS.length === 12 ? 'Twelve' : WORKSPACE_IDS.length} kinds of broken workspaces: a package that is not found, a program that is out of date, a build that fails on one computer only. With <code>colcon</code>, <code>package.xml</code>, CMake and <code>rosdep</code>.`,
+          }),
+        ),
+        h('a', { class: 'btn big', href: '#drills/workspaces' }, 'Repair one'),
       ),
       h(
         'section',

@@ -1,10 +1,12 @@
 // Fault drills: broken robots made to order. Every kind draws its details
-// from a seed, so the same fault never looks quite the same twice.
+// from a seed, so the same fault never looks quite the same twice. The broken
+// workspaces, a family of their own, are in workspaces.js.
 import { rng } from '../engine/util.js';
 import { NAV2_PARAMS } from '../sim/nav2.js';
 import { CONTROLLERS } from '../sim/control.js';
 import { scanError } from './d.js';
 import { near } from './kit.js';
+import { WORKSPACES, WORKSPACE_IDS, workspace } from './workspaces.js';
 
 const TW = 'geometry_msgs/msg/Twist';
 const robot = async (s, world = 'room') => {
@@ -980,6 +982,10 @@ export const KINDS = {
   },
 };
 export const KIND_IDS = Object.keys(KINDS);
+/** Robots and workspaces together. */
+export const FAULTS = { ...KINDS, ...WORKSPACES };
+export const FAULT_IDS = [...KIND_IDS, ...WORKSPACE_IDS];
+export { WORKSPACES, WORKSPACE_IDS };
 
 export const today = () => {
   const d = new Date();
@@ -989,10 +995,12 @@ export const todays = () => {
   const n = today();
   return `${KIND_IDS[Math.floor(rng(n * 7919)() * KIND_IDS.length)]}-${n % 1000}`;
 };
+/** Another fault than `not`, and of the same family: after a workspace comes a workspace. */
 export const anyFault = (not) => {
   const r = rng(Math.floor(performance.now() * 1000) % 1e9 || 1);
+  const from = WORKSPACES[not] ? WORKSPACE_IDS : KIND_IDS;
   let k;
-  do k = r.pick(KIND_IDS);
+  do k = r.pick(from);
   while (k === not);
   return `${k}-${r.int(1, 999)}`;
 };
@@ -1002,9 +1010,11 @@ export const anyFault = (not) => {
 // know what the picture is good for.
 export async function drill(id) {
   const [kind, seed] = (id === 'today' ? todays() : id).split('-');
-  const K = KINDS[kind];
+  const K = FAULTS[kind];
   if (!K) throw new Error('there is no such fault');
-  const d = K.make(rng((parseInt(seed, 10) || 1) * 104729 + 11));
+  const r = rng((parseInt(seed, 10) || 1) * 104729 + 11);
+  r.no = parseInt(seed, 10) || 1;
+  const d = WORKSPACES[kind] ? workspace(K.make(r)) : K.make(r);
   return {
     kind,
     title: K.title,

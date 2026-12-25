@@ -13,6 +13,38 @@ export class CMakeError extends Error {
       .join('\n')}\n\n`;
   }
 }
+/** Breaks a text into lines as CMake does: 75 letters, and two spaces between sentences. */
+export function wrap(text) {
+  const out = [];
+  let line = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const two = line.endsWith('.');
+    if (line && word.length < 75 - line.length - (two ? 1 : 0)) line += `${two ? '  ' : ' '}${word}`;
+    else {
+      if (line) out.push(line);
+      line = word;
+    }
+  }
+  return [...out, line].join('\n');
+}
+/** What find_package says when there is no such package. */
+const noSuch = (n) =>
+  [
+    wrap(
+      `By not providing "Find${n}.cmake" in CMAKE_MODULE_PATH this project has asked CMake to find a package configuration file provided by "${n}", but CMake did not find one.`,
+    ),
+    wrap(`Could not find a package configuration file provided by "${n}" with any of the following names:`),
+    `  ${n}Config.cmake\n  ${n.toLowerCase()}-config.cmake`,
+    wrap(
+      `Add the installation prefix of "${n}" to CMAKE_PREFIX_PATH or set "${n}_DIR" to a directory containing one of the above files. If "${n}" provides a separate development package or SDK, be sure it has been installed.`,
+    ),
+  ].join('\n\n');
+export const notFound = (n, line) => new CMakeError(noSuch(n), line, 'find_package').text;
+/** The line of the first command with this name. */
+export const lineOf = (src, cmd) => {
+  const i = src.search(new RegExp(`^\\s*${cmd}\\s*\\(`, 'm'));
+  return i < 0 ? 0 : src.slice(0, i).split('\n').length + (/^\n*/.exec(src.slice(i))?.[0].length || 0);
+};
 class Parse extends Error {
   constructor(msg, line) {
     super(msg);
@@ -440,10 +472,7 @@ export function cmake(src, { name, dir, has, isFile, isDir, exports: other = () 
         break;
       case 'find_package':
         if (!has(w[0])) {
-          if (w.includes('REQUIRED'))
-            fail(
-              `By not providing "Find${w[0]}.cmake" in CMAKE_MODULE_PATH this project has\nasked CMake to find a package configuration file provided by "${w[0]}", but\nCMake did not find one.\n\nCould not find a package configuration file provided by "${w[0]}" with any\nof the following names:\n\n  ${w[0]}Config.cmake\n  ${w[0].toLowerCase()}-config.cmake\n\nAdd the installation prefix of "${w[0]}" to CMAKE_PREFIX_PATH or set\n"${w[0]}_DIR" to a directory containing one of the above files.`,
-            );
+          if (w.includes('REQUIRED')) fail(noSuch(w[0]));
           V[`${w[0]}_FOUND`] = '0';
         } else {
           out.found.push(w[0]);

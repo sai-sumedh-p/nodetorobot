@@ -11,7 +11,9 @@ const mask = (s) =>
     .replace(/\bpid \[\d+\]/g, 'pid [P]')
     .replace(/GID: [\w.]+/g, 'GID: G')
     .replace(/goal accepted with ID: \w+/gi, 'Goal accepted with ID: I')
-    .replace(/\[\d+\.\d+s\]/g, '[S]')
+    // colcon 0.21 counts from the wrong clock in its own error messages: [-1798229774429109760.000s]
+    .replace(/\[-?\d+\.\d+s\]/g, '[S]')
+    .replace(/\[\d+\.\d+s, exited/g, '[S, exited')
     .replace(/^\[\d+\.\d+s\]/gm, '[S]')
     .replace(/\/opt\/ros\/(humble|jazzy|lyrical)/g, '/opt/ros/D')
     .replace(/0x[0-9a-f]+/g, '0xA')
@@ -29,8 +31,28 @@ const joinUsage = (s) => s.replace(/^usage: .*(?:\n {8,}.*)+/gm, (u) => u.replac
  * about the signal come in any order, sometimes in the middle of a line.
  */
 const SIGNAL = /signal_handler\(|^\[ros2run\]: (Received signal|\[INFO)|^ ?Received signal|^ ?Interrupt$/;
-const lines = (s) =>
-  mask(joinUsage(s))
+/** ls fills the space between its columns with tabs or with blanks. On the screen it is the same. */
+const untab = (s) =>
+  s.replace(/^[^\n]*\t[^\n]*$/gm, (l) => {
+    let out = '';
+    for (const c of l) out += c === '\t' ? ' '.repeat(8 - (out.length % 8)) : c;
+    return out;
+  });
+/** Packages that are built at the same time finish in any order: sorted, for both sides. */
+const anyOrder = (l) => {
+  const out = [];
+  for (let i = 0; i < l.length;) {
+    let j = i;
+    while (/^(Starting >>>|Finished <<<) /.test(l[j] || '')) j++;
+    if (j > i) out.push(...l.slice(i, j).sort());
+    else out.push(l[j++]);
+    i = j;
+  }
+  return out;
+};
+const lines = (s) => anyOrder(linesOf(s));
+const linesOf = (s) =>
+  mask(joinUsage(untab(s)))
     .split('\n')
     .map((l) => l.trimEnd())
     .filter((l) => l !== '' && !/^(\^C|Terminated|\[ros2run\]: Interrupt)/.test(l) && !SIGNAL.test(l));

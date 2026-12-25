@@ -4,7 +4,7 @@
 import { ALL_IDS } from '../content/tracks.js';
 import { CONCEPT_IDS } from '../content/concepts.js';
 import { TOOLS } from '../content/tools.js';
-import { KIND_IDS } from '../content/drills.js';
+import { FAULT_IDS } from '../content/drills.js';
 import { CHALLENGE_IDS } from '../content/challenges.js';
 import { CODES, TASK_IDS } from '../content/examlist.js';
 
@@ -26,7 +26,7 @@ const known = new Set([
   ...ALL_IDS,
   ...CONCEPT_IDS.map((x) => `concepts/${x}`),
   ...TOOLS.map((t) => `tools/${t[0]}`),
-  ...KIND_IDS.map((k) => `drill-${k}`),
+  ...FAULT_IDS.map((k) => `drill-${k}`),
   ...CHALLENGE_IDS.map((k) => `challenge-${k}`),
   ...TASK_IDS.map((k) => `exam-${k}`),
   ...Object.keys(CODES).map((k) => `exam/code/${k}`),

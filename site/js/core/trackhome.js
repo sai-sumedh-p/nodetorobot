@@ -48,18 +48,20 @@ const REAL = {
 };
 const plain = (s) => s.replace(/\*\*/g, '').trim();
 
-// The beginning of a level: its files, what runs in the background, and
-// whether it needs something that only the website has.
+// The beginning of a level: its files, what runs in the background, whether it needs something that
+// only the website has, and the packages that `ros2 pkg create` makes in it.
 async function begin(id, def) {
   let sys;
   const S = new Session({ id: `home-${id}`, def, makeSys: (o) => (sys = createMachine(o)) });
   try {
     await S.start();
-    const files = {};
-    for (const [p, v] of Object.entries(workFiles(sys.fs))) {
-      const n = p.replace(`${sys.fs.home}/`, '');
-      if (!/^\.|\.keep$/.test(n)) files[n] = typeof v === 'string' ? v : v.d;
-    }
+    const now = () =>
+      Object.fromEntries(
+        Object.entries(workFiles(sys.fs))
+          .map(([p, v]) => [p.replace(`${sys.fs.home}/`, ''), typeof v === 'string' ? v : v.d])
+          .filter(([n]) => !/^\.|\.keep$/.test(n)),
+      );
+    const files = now();
     const back = [...(S.ctx.s.hidden || []).map((t) => [0, t]), ...S.ttys.map((t, i) => [i + 1, t])].flatMap(
       ([n, t]) => t.log.filter((e) => e.line).map((e) => ({ t: n, c: e.line })),
     );
@@ -67,10 +69,18 @@ async function begin(id, def) {
       .flatMap((s) => s.seq || [])
       .filter((x) => x.c)
       .map((x) => x.c);
+    const made = {};
+    for (const c of cmds) {
+      const make = /\bros2 pkg create\b[^&;|]*/.exec(c)?.[0];
+      if (!make) continue;
+      await S.ctx.background(`mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src && ${make}`, { wait: 1500 });
+    }
+    for (const [n, t] of Object.entries(now())) if (!(n in files)) made[n] = t;
     const site = [...sys.pkgs.keys()].filter((n) => /^kit_/.test(n));
     const uses = new RegExp(`\\b(${site.join('|')})\\b|\\bssh robot\\b`);
     return {
       files,
+      made,
       back,
       only:
         Boolean(S.ctx.robot || S.ctx.arm || def.robot) ||
@@ -107,7 +117,7 @@ export async function trackHome(id, { distro = 'lyrical', pc = 'linux', site = '
     const lid = `${id}${i + 1}`;
     const n = code(lid);
     const def = await get(lid);
-    const { files, back, only } = await begin(lid, def);
+    const { files, made, back, only } = await begin(lid, def);
     const names = Object.keys(files);
     const sols = def.steps.flatMap((s) => s.seq || []).filter((x) => x.put);
     any += names.length;
@@ -117,6 +127,13 @@ export async function trackHome(id, { distro = 'lyrical', pc = 'linux', site = '
       const old = out.find((x) => x.name === `${name}/${f}`);
       if (old) old.data = s.text;
       else put(f, s.text, /\.sh$/.test(f));
+    }
+    // A solution for a new package is a whole package, so it can be built as it is.
+    const mine = new Set(sols.map((s) => /^~\/(ros2_ws\/src\/[^/]+\/)/.exec(s.put)?.[1]).filter(Boolean));
+    for (const [f, data] of Object.entries(made)) {
+      const path = `solutions/${n}/${f}`;
+      if ([...mine].some((d) => f.startsWith(d)) && !out.some((x) => x.name === `${name}/${path}`))
+        put(path, data);
     }
     const own = names.some((f) => f.startsWith('ros2_ws/src/'));
     const L = [`## ${n} ${titleOf(lid)}`, '', goalOf(lid), ''];

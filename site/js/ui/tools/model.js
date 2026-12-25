@@ -202,8 +202,8 @@ export default async function model(root, given, actions) {
     view.layerBar.append(h('div', { class: 'seg' }, collisions));
     view.layerBar
       .querySelector('[data-view="follow"]')
-      .replaceWith(h('button', { type: 'button', onclick: () => cur && fit(cur) }, 'Fit'));
-    if (cur) fit(cur);
+      .replaceWith(h('button', { type: 'button', onclick: fit }, 'Fit'));
+    fit();
   };
   drop(root, take);
   let t = 0;
@@ -479,7 +479,9 @@ export default async function model(root, given, actions) {
         shape(p).then(() => {
           n++;
           say();
-          if (my === turn && view.stage) view.stage.urdfDirty = true;
+          if (my !== turn || !view.stage) return;
+          view.stage.urdfDirty = true;
+          fit();
         }),
       ),
     );
@@ -487,7 +489,7 @@ export default async function model(root, given, actions) {
     tell('');
     paint();
     if (view.stage) view.stage.urdfDirty = true;
-    fit(m);
+    fit();
   }
 
   const pos = new Map();
@@ -745,7 +747,7 @@ export default async function model(root, given, actions) {
     tree.replaceChildren(h('ul', { class: 'tree' }, li(m.root)));
     side.mark('check', n.error + n.warn || '', n.error ? 'error' : 'warn');
     if (fresh) pick(null);
-    if (fresh) fit(m);
+    if (fresh) fit();
   }
   /** One joint: its name, its value, and a slider. */
   function slider(j) {
@@ -821,42 +823,11 @@ export default async function model(root, given, actions) {
       ? (at.get(j.mimic.joint) || 0) * Number(j.mimic.multiplier ?? 1) + Number(j.mimic.offset ?? 0)
       : at.get(j.name) || 0;
 
-  // Puts the camera so far away that the whole model is visible.
-  function fit(m) {
-    const s = view.stage;
-    if (!s) return;
-    let r = 0.15;
-    const at = (l) => {
-      let d = 0;
-      for (let n = l, i = 0; n !== m.root && i < 40; i++) {
-        const j = m.joints.find((x) => x.child === n);
-        if (!j) break;
-        d += Math.hypot(j.origin.t.x, j.origin.t.y, j.origin.t.z);
-        n = j.parent;
-      }
-      return d;
-    };
-    for (const l of m.links.values())
-      for (const v of l.visuals) {
-        const z = v.shape;
-        const e =
-          z.type === 'box'
-            ? Math.max(...z.size)
-            : z.type === 'mesh'
-              ? Math.max(
-                  ...(sizes.get(findFile(sizes.keys(), z.file)) || [0.05]).map(
-                    (x, i) => x * Math.abs(z.scale[i]),
-                  ),
-                )
-              : Math.max(2 * (z.r || 0), z.h || 0);
-        r = Math.max(r, at(l.name) + Math.hypot(v.origin.t.x, v.origin.t.y, v.origin.t.z) + e / 2);
-      }
-    s.look({ dist: Math.min(17, r * 2.5), follow: false });
-    s.want.target.set(0, r * 0.35, 0);
-    aimAt = performance.now() + 450;
-  }
-  // A moment later, when every part stands in its place, the camera takes the real outline.
+  /** Shows the whole robot, as soon as it is drawn. */
   let aimAt = 0;
+  function fit() {
+    aimAt = performance.now() + 60;
+  }
   let last = 0;
   const d = drive(sys, {
     onFrame: (dt) => {

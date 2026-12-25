@@ -3,7 +3,7 @@ import { h, icon, toast } from './dom.js';
 import { minutesOf, code, titleOf, LEVELS, isBoss } from '../content/levels.js';
 import { CONCEPTS } from '../content/concepts.js';
 import { TOOLS } from '../content/tools.js';
-import { KINDS } from '../content/drills.js';
+import { FAULTS, WORKSPACES } from '../content/drills.js';
 import { challenges } from '../content/challenges.js';
 import { trackOf } from '../content/tracks.js';
 import { CODES, TASKS } from '../content/examlist.js';
@@ -74,8 +74,8 @@ export async function describe(it) {
   if (it.startsWith('drill-')) {
     const [, k, n] = it.split('-');
     return {
-      kind: 'Broken robot',
-      title: `${KINDS[k].title}${/p$/.test(n || '') ? ' (without the picture of the messages)' : ''}`,
+      kind: WORKSPACES[k] ? 'Broken workspace' : 'Broken robot',
+      title: `${FAULTS[k].title}${/p$/.test(n || '') ? ' (without the picture of the messages)' : ''}`,
       href: `#drill-${k}-${n || 1 + ((new Date().getDate() * 37) % 998)}`,
       min: 10,
       done: n ? !!(d.solved || []).some((s) => s.id === it) : !!d.drills[k]?.n,

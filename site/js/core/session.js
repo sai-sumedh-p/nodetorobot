@@ -2,6 +2,7 @@
 // It has no user interface, so the same code runs in the page and in tests.
 import { Emitter, quatRpy, quatYaw } from '../engine/util.js';
 import { TfBuffer } from '../engine/tf.js';
+import { anywhere, foldersOf, short } from './folders.js';
 
 export class Session extends Emitter {
   constructor({ id, def, makeSys }) {
@@ -37,6 +38,8 @@ export class Session extends Emitter {
     await def.setup?.(this.ctx);
     if (files) this.sys.fs.import(files);
     for (let i = 0; i < (def.terms || 1); i++) await this.addTerm();
+    // For every command of the lesson, the folder it is written for.
+    this.places = foldersOf(def.steps, this.ttys[0].shell.cwd, this.sys.fs.home);
     await def.ready?.(this.ctx);
     this.mark();
     this.emit('started');
@@ -60,6 +63,17 @@ export class Session extends Emitter {
     t.hangup();
     this.ttys = this.ttys.filter((x) => x !== t);
     this.emit('terms');
+  }
+
+  /**
+   * What a learner has to type before a command of the lesson, if the terminal is in another folder:
+   * "cd ~", or null if everything is right.
+   */
+  wayTo(x, t) {
+    const want = this.places?.get(x);
+    const { fs, cwd } = t.shell;
+    if (!want || want === cwd || t.stack.length || anywhere(x.c) || !fs.isDir(want)) return null;
+    return `cd ${short(want, fs.home)}`;
   }
 
   mark() {

@@ -1,12 +1,14 @@
 // `ros2 pkg create` and `colcon`: workspaces that really have to be built and
 // sourced, with the errors people meet in practice.
-import { cmake } from './cmake.js';
+import { cmake, lineOf, notFound } from './cmake.js';
 import { Proc, runProgram } from './proc.js';
 import { friendly, PYVER } from './machine.js';
 import { FsError, basename, dirname } from './vfs.js';
 import { kid, kids, parseXml } from './xml.js';
 import { TypeError2 } from './types.js';
 import { cmp } from './graph.js';
+import { badMessageName, noSuchFile, notInGroup } from './rosidl.js';
+import { eggInfo, linkedPackage, startScript } from './startscript.js';
 
 const LICENSES = [
   'Apache-2.0',
@@ -275,6 +277,7 @@ export async function colcon(p) {
     else if (rest[i] === '--symlink-install') o.symlink = true;
     else if (rest[i] === '--verbose') o.verbose = true;
     else if (rest[i] === '--all') o.all = true;
+    else if (rest[i] === '--continue-on-error') o.goOn = true;
     else if (rest[i] === '--cmake-args') {
       o.cmake = [];
       while (rest[i + 1] && (rest[i + 1].startsWith('-D') || !rest[i + 1].startsWith('--')))
@@ -289,7 +292,6 @@ export async function colcon(p) {
         '--pytest-args',
         '--ctest-args',
         '--return-code-on-test-failure',
-        '--continue-on-error',
         '--merge-install',
       ].includes(rest[i])
     )
@@ -304,18 +306,28 @@ export async function colcon(p) {
     `WARNING: Package name "${n}" does not follow the naming conventions. It should start with a lower case letter and only contain lower case letters, digits, underscores, and dashes.`;
   for (const x of pk) if (!/^[a-z][a-z0-9_-]*$/.test(x.name)) p.err(`${odd(x.name)}\n`);
   if (verb === 'list') {
-    pk.forEach((x) => p.line(`${x.name}\t${x.rel}\t(ros.${x.type})`));
+    pk.forEach((x) => p.line(`${x.name}\t${x.rel}\t(${x.plain ? '' : 'ros.'}${x.type})`));
     return 0;
   }
   if (verb === 'graph') {
-    pk.forEach((x, i) =>
+    // A row and a column for every package: "+" is the package itself, "*" a package that needs
+    // it, "." one that needs it only by way of others.
+    const by = new Map(pk.map((x) => [x.name, x]));
+    const needs = (x, name, seen = new Set()) =>
+      x.deps.some((d) => {
+        if (d === name) return true;
+        if (!by.has(d) || seen.has(d)) return false;
+        seen.add(d);
+        return needs(by.get(d), name, seen);
+      });
+    const w = Math.max(0, ...pk.map((x) => x.name.length)) + 2;
+    for (const x of pk)
       p.line(
-        `${x.name.padEnd(24)}${' '.repeat(i)}+${pk
-          .slice(i + 1)
-          .map((y) => (y.deps.includes(x.name) ? '*' : ' '))
-          .join('')}`,
-      ),
-    );
+        x.name.padEnd(w) +
+          pk
+            .map((y) => (y === x ? '+' : y.deps.includes(x.name) ? '*' : needs(y, x.name) ? '.' : ' '))
+            .join(''),
+      );
     return 0;
   }
   if (verb === 'test-result') return testResult(p, o);
@@ -353,43 +365,58 @@ export async function colcon(p) {
   if (verb === 'build')
     for (const d of ['build', 'install', 'log']) {
       p.fs.mkdir(`${p.cwd}/${d}`, { parents: true });
-      if (d !== 'install') p.fs.write(`${p.cwd}/${d}/COLCON_IGNORE`, '');
+      p.fs.write(`${p.cwd}/${d}/COLCON_IGNORE`, '');
     }
   let done = 0;
   const failed = [];
   const noisy = [];
   const testFail = [];
+  // Packages that do not need each other are built at the same time. One that fails stops all others.
+  const left = [...pk];
+  const running = [];
   const aborted = [];
-  for (const x of pk) {
-    if (failed.length) {
-      aborted.push(x.name);
-      continue;
+  const waits = (x) =>
+    x.deps.some((d) => d !== x.name && left.concat(running.map((j) => j.x)).some((y) => y.name === d));
+  while (left.length || running.length) {
+    for (const x of [...left]) {
+      if (running.length >= 8 || waits(x)) continue;
+      left.splice(left.indexOf(x), 1);
+      p.line(`Starting >>> ${x.name}`);
+      const wrong = verb === 'build' ? configure(p, x, o).fail : null;
+      const ms = wrong ? 520 : 420 + 60 * x.name.length + (!PYTHON.has(x.type) && verb === 'build' ? 700 : 0);
+      running.push({ x, wrong, from: p.sys.sched.now, until: p.sys.sched.now + ms });
     }
-    const t1 = p.sys.sched.now;
-    p.line(`Starting >>> ${x.name}`);
+    if (!running.length) break; // packages that need each other in a circle
+    running.sort((a, b) => a.until - b.until);
+    const j = running.shift();
+    const { x } = j;
+    await p.sleep(Math.max(0, j.until - p.sys.sched.now));
     let r;
     try {
-      r = verb === 'build' ? await buildOne(p, x, o) : await testOne(p, x);
+      r = j.wrong ? { fail: j.wrong } : verb === 'build' ? await buildOne(p, x, o) : await testOne(p, x);
     } catch (e) {
       if (e instanceof FsError) r = { fail: `${e.message}: ${e.path}` };
       else throw e;
     }
     if (!/^[a-z][a-z0-9_-]*$/.test(x.name)) r.stderr = [r.stderr, odd(x.name)].filter(Boolean).join('\n');
-    await p.sleep(420 + 60 * x.name.length);
     if (r.stderr || r.fail) {
       noisy.push(x.name);
       p.err(`--- stderr: ${x.name}\n${(r.stderr || r.fail).replace(/\n*$/, '')}\n---\n`);
     }
     if (r.fail) {
       failed.push(x.name);
-      p.line(`\x1b[31mFailed   <<< ${x.name} [${secs(t1)}, exited with code ${r.code || 1}]\x1b[0m`);
-    } else {
-      done++;
-      if (r.testFail) testFail.push(x.name);
-      p.line(`Finished <<< ${x.name} [${secs(t1)}]${r.testFail ? '\t[ with test failures ]' : ''}`);
+      p.line(`\x1b[31mFailed   <<< ${x.name} [${secs(j.from)}, exited with code ${r.code || 1}]\x1b[0m`);
+      if (o.goOn) continue;
+      for (const y of running.splice(0)) {
+        aborted.push(y.x.name);
+        p.line(`Aborted  <<< ${y.x.name} [${secs(y.from)}]`);
+      }
+      break;
     }
+    done++;
+    if (r.testFail) testFail.push(x.name);
+    p.line(`Finished <<< ${x.name} [${secs(j.from)}]${r.testFail ? '\t[ with test failures ]' : ''}`);
   }
-  aborted.forEach((n) => p.line(`Aborted  <<< ${n} [0.00s]`));
   if (verb === 'build') writeSetup(p, done || pk.length ? p.cwd : null);
   p.line(`\nSummary: ${done} package${done === 1 ? '' : 's'} finished [${secs(t0)}]`);
   if (failed.length)
@@ -402,8 +429,32 @@ export async function colcon(p) {
     p.line(
       `  ${testFail.length} package${testFail.length > 1 ? 's' : ''} had test failures: ${testFail.join(' ')}`,
     );
+  if (left.length) p.line(`  ${left.length} package${left.length > 1 ? 's' : ''} not processed`);
   p.sys.emit('colcon', { verb, ok: !failed.length, names: pk.map((x) => x.name), cwd: p.cwd });
   return failed.length ? 1 : 0;
+}
+
+const PYTHON = new Set(['ament_python', 'python']);
+/**
+ * A folder without package.xml is no package of ROS. colcon takes it all the same if it has a
+ * setup.py or a CMakeLists.txt, as an ordinary project of Python or CMake.
+ */
+function plain(p, path) {
+  const at = { path, rel: path.slice(p.cwd.length + 1) || '.', plain: true, xml: { children: [] } };
+  if (p.fs.isFile(`${path}/setup.py`)) {
+    const text = p.fs.read(`${path}/setup.py`);
+    const name =
+      /\bname\s*=\s*['"]([\w.-]+)['"]/.exec(text) || /\bpackage_name\s*=\s*['"]([\w.-]+)['"]/.exec(text);
+    if (/\bsetup\s*\(/.test(text))
+      return { ...at, name: name?.[1] || basename(path), type: 'python', deps: [] };
+  }
+  if (p.fs.isFile(`${path}/CMakeLists.txt`)) {
+    const text = p.fs.read(`${path}/CMakeLists.txt`).replace(/#.*/g, '');
+    const name = /\bproject\s*\(\s*([\w.-]+)/i.exec(text)?.[1] || basename(path);
+    const deps = [...text.matchAll(/\bfind_package\s*\(\s*([\w.-]+)/gi)].map((m) => m[1]);
+    return { ...at, name, type: 'cmake', deps: deps.filter((d) => d !== name) };
+  }
+  return null;
 }
 
 function discover(p) {
@@ -412,7 +463,11 @@ function discover(p) {
     if (!n.c) return true;
     if (d && (p.fs.exists(`${path}/COLCON_IGNORE`) || basename(path).startsWith('.'))) return false;
     if (d === 1 && ['build', 'install', 'log'].includes(basename(path))) return false;
-    if (!p.fs.isFile(`${path}/package.xml`)) return true;
+    if (!p.fs.isFile(`${path}/package.xml`)) {
+      const x = plain(p, path);
+      if (x) found.push(x);
+      return !x;
+    }
     try {
       const x = parseXml(p.fs.read(`${path}/package.xml`));
       const type = kid(kid(x, 'export') || { children: [] }, 'build_type')?.text.trim() || 'ament_cmake';
@@ -454,6 +509,7 @@ function discover(p) {
     out.push(x);
   };
   found.sort((a, b) => (a.name < b.name ? -1 : 1)).forEach(visit);
+  for (const x of found) x.all = found;
   return out;
 }
 
@@ -469,7 +525,7 @@ const put = (p, f, t, exec) => {
 async function buildOne(p, x, o) {
   const inst = `${p.cwd}/install/${x.name}`;
   p.fs.mkdir(`${p.cwd}/build/${x.name}`, { parents: true });
-  if (x.type === 'ament_python') return buildPython(p, x, inst, o);
+  if (PYTHON.has(x.type)) return buildPython(p, x, inst, o);
   return buildCmake(p, x, inst, o);
 }
 
@@ -478,8 +534,9 @@ async function buildPython(p, x, inst, o) {
   const r = await p.wait(p.sys.py.setup(x.path, p));
   if (r.error) return { fail: r.error };
   const s = r.setup;
-  if (!p.fs.isFile(`${x.path}/setup.cfg`) || !p.fs.read(`${x.path}/setup.cfg`).includes(`lib/${x.name}`))
-    x.noLib = true;
+  // setup.cfg says where the commands go. Without it they land in bin, where ros2 run does not look.
+  const cfg = p.fs.isFile(`${x.path}/setup.cfg`) ? p.fs.read(`${x.path}/setup.cfg`) : '';
+  const scripts = /^\s*install[-_]scripts\s*=\s*\$base\/(\S+)/m.exec(cfg)?.[1] || 'bin';
   clear(p, inst);
   const site = `${inst}/lib/${PYVER}/site-packages`;
   p.fs.mkdir(site, { parents: true });
@@ -487,8 +544,7 @@ async function buildPython(p, x, inst, o) {
     if (o.symlink) p.fs.link(from, to);
     else put(p, to, p.fs.read(from), p.fs.node(from).x);
   };
-  if (o.symlink) p.fs.write(`${site}/${x.name}.egg-link`, `${x.path}\n`);
-  else
+  if (!o.symlink)
     for (const pk of s.packages)
       for (const f of p.fs.ls(`${x.path}/${pk.replace(/\./g, '/')}`)) {
         const from = `${x.path}/${pk.replace(/\./g, '/')}/${f}`;
@@ -502,23 +558,51 @@ async function buildPython(p, x, inst, o) {
       place(from, `${inst}/${dir}/${basename(f)}`);
     }
   }
+  const entries = [];
   for (const e of s.scripts) {
-    const m = /^\s*([\w.-]+)\s*=\s*([\w.]+)\s*(?::\s*(\w+))?\s*$/.exec(e);
+    const m = /^\s*([\w.-]+)\s*=\s*([\w.]+)\s*(?::\s*([\w.]+))?\s*$/.exec(e);
     if (!m || !m[3])
       return {
         fail: `error in ${x.name} setup command: ("EntryPoint must be in 'name=module:attrs [extras]' format", '${e}')`,
       };
-    put(
-      p,
-      `${inst}/${x.noLib ? 'bin' : `lib/${x.name}`}/${m[1]}`,
-      `#!/usr/bin/python3\n# console_scripts entry point: ${x.name} ${m[1]}\nimport sys\nfrom ${m[2]} import ${m[3]}\n\nif __name__ == '__main__':\n    sys.exit(${m[3]}())\n`,
-      true,
-    );
+    entries.push([m[1], `${m[2]}:${m[3]}`]);
+  }
+  const build = `${p.cwd}/build/${x.name}`;
+  if (p.fs.exists(build)) p.fs.rm(build, { recursive: true });
+  p.fs.mkdir(build, { parents: true });
+  if (o.symlink)
+    linkedPackage({
+      base: p.cwd,
+      src: x.path,
+      pkg: x.name,
+      version: s.version,
+      entries,
+      packages: [...new Set(s.packages.map((n) => n.split('.')[0]))],
+      scripts,
+      link: (from, to) => p.fs.exists(from) && p.fs.link(from, to),
+      put: (f, text, exec) => put(p, f, text, exec),
+    });
+  else {
+    for (const [n] of entries) put(p, `${inst}/${scripts}/${n}`, startScript(x.name, s.version, n), true);
+    for (const [f, text] of Object.entries(eggInfo(x.name, s.version, entries))) put(p, `${site}/${f}`, text);
   }
   hooks(p, x, inst);
   return { stderr: r.warn };
 }
 
+/**
+ * All packages that package.xml names, directly or through another package of the workspace. For the
+ * build of a package, colcon makes only these visible.
+ */
+function names(x, seen = new Set()) {
+  for (const d of x.deps)
+    if (!seen.has(d)) {
+      seen.add(d);
+      const y = x.all?.find((z) => z.name === d);
+      if (y) names(y, seen);
+    }
+  return seen;
+}
 const own = (p, x) => (n) =>
   [
     'ament_cmake',
@@ -533,7 +617,7 @@ const own = (p, x) => (n) =>
     'Threads',
   ].includes(n) ||
   !!p.sys.findPackage(p.env, n, p.fs) ||
-  (n !== x.name && p.fs.exists(`${p.cwd}/install/${n}/share/${n}`)) ||
+  (n !== x.name && names(x).has(n) && p.fs.exists(`${p.cwd}/install/${n}/share/${n}`)) ||
   CPP_ONLY.has(n);
 const CPP_ONLY = new Set([
   'rclcpp',
@@ -558,7 +642,9 @@ const BRINGS = {
   tf2: ['geometry_msgs', 'builtin_interfaces', 'std_msgs'],
 };
 
-async function buildCmake(p, x, inst, o) {
+/** Reads CMakeLists.txt as CMake does before it compiles anything. Changes nothing on the disk. */
+function configure(p, x, o) {
+  if (PYTHON.has(x.type)) return {};
   const f = `${x.path}/CMakeLists.txt`;
   if (!p.fs.isFile(f))
     return {
@@ -566,7 +652,7 @@ async function buildCmake(p, x, inst, o) {
     };
   if (!(p.env.AMENT_PREFIX_PATH || '').includes('/opt/ros'))
     return {
-      fail: 'CMake Error at CMakeLists.txt:9 (find_package):\n  By not providing "Findament_cmake.cmake" in CMAKE_MODULE_PATH this project\n  has asked CMake to find a package configuration file provided by\n  "ament_cmake", but CMake did not find one.\n\n  Have you sourced your ROS 2 installation?',
+      fail: notFound('ament_cmake', lineOf(p.fs.read(f), 'find_package')),
     };
   let c;
   try {
@@ -589,29 +675,40 @@ async function buildCmake(p, x, inst, o) {
     if (!e.text) throw e;
     return { fail: `${e.text}` };
   }
-  if (!c.done) return { fail: 'CMake Error: ament_package() must be called at the end of CMakeLists.txt' };
+  if (x.plain && c.done)
+    return { fail: `CMake Error: File ${f.replace(/CMakeLists\.txt$/, 'package.xml')} does not exist.` };
+  if (!c.done && !x.plain)
+    return { fail: 'CMake Error: ament_package() must be called at the end of CMakeLists.txt' };
   if (c.mismatch)
     c.warnings += `CMake Warning: the project is called '${c.mismatch}' in CMakeLists.txt, but '${x.name}' in package.xml.\n`;
+  if (
+    c.interfaces &&
+    !kids(x.xml, 'member_of_group').some((k) => k.text.trim() === 'rosidl_interface_packages')
+  )
+    return {
+      fail: notInGroup(p, x),
+    };
+  return { c };
+}
+async function buildCmake(p, x, inst, o) {
+  const { fail, c } = configure(p, x, o);
+  if (fail) return { fail };
   clear(p, inst);
   let stderr = c.warnings;
   if (c.interfaces) {
-    if (!kids(x.xml, 'member_of_group').some((k) => k.text.trim() === 'rosidl_interface_packages'))
-      return {
-        fail: `CMake Error at /opt/ros/lyrical/share/rosidl_cmake/cmake/rosidl_generate_interfaces.cmake:\n  Packages installing interfaces must include\n  '<member_of_group>rosidl_interface_packages</member_of_group>' in their\n  package.xml`,
-      };
-    const names = c.interfaces.files;
+    const list = c.interfaces.files;
     const allowed = [x.name, 'builtin_interfaces', ...c.interfaces.deps];
-    for (const n of names) {
+    for (const n of list) {
       const path = `${x.path}/${n}`;
       if (!p.fs.isFile(path))
         return {
-          fail: `CMake Error at /opt/ros/lyrical/share/rosidl_cmake/cmake/rosidl_generate_interfaces.cmake:\n  rosidl_generate_interfaces() the passed file\n  '${n}' doesn't exist relative to the\n  CMAKE_CURRENT_SOURCE_DIR '${x.path}'`,
+          fail: noSuchFile(p, x, n),
         };
       const [dir, file] = n.split('/');
       const name = file.replace(/\.\w+$/, '');
       if (!/^[A-Z][A-Za-z0-9]*$/.test(name))
         return {
-          fail: `'${name}' is an invalid message name. It should have the pattern '^[A-Z][A-Za-z0-9]*$'`,
+          fail: badMessageName(p, x, name),
         };
       const full = `${x.name}/${dir}/${name}`;
       const text = p.fs.read(path);
@@ -625,7 +722,7 @@ async function buildCmake(p, x, inst, o) {
               throw new TypeError2(
                 `Unknown package '${own2[0]}' while generating '${full}'. Add it to DEPENDENCIES in rosidl_generate_interfaces().`,
               );
-            if (own2.length === 3 && !p.sys.types.has(fl.type) && !names.includes(`msg/${own2[2]}.msg`))
+            if (own2.length === 3 && !p.sys.types.has(fl.type) && !list.includes(`msg/${own2[2]}.msg`))
               throw new TypeError2(`Failed to find interface '${fl.type}' used by '${full}'`);
           }
         }
@@ -793,11 +890,18 @@ function writeSetup(p, dir) {
 async function testOne(p, x) {
   if (!p.fs.isDir(`${p.cwd}/install/${x.name}`))
     return { fail: `Package '${x.name}' has not been built yet. Run colcon build first.` };
-  if (x.type !== 'ament_python') return gtests(p, x);
+  if (!PYTHON.has(x.type)) return gtests(p, x);
+  // colcon takes pytest only if setup.py asks for it. Otherwise it is unittest, which finds no such tests.
+  const setup = p.fs.isFile(`${x.path}/setup.py`) ? p.fs.read(`${x.path}/setup.py`) : '';
+  if (!/(tests_require|extras_require)[^)]*pytest/.test(setup))
+    return {
+      fail: `\n${'-'.repeat(70)}\nRan 0 tests in 0.000s\n\nNO TESTS RAN`,
+      code: 5,
+    };
   const files = p.fs.isDir(`${x.path}/test`)
     ? p.fs.ls(`${x.path}/test`).filter((f) => /^test_.*\.py$/.test(f))
     : [];
-  if (x.type !== 'ament_python' || !files.length) {
+  if (!files.length) {
     p.sys.testResults = { ...p.sys.testResults, [x.name]: [] };
     return {};
   }

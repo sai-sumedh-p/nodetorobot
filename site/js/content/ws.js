@@ -1,5 +1,7 @@
 // Ready-made workspaces for the coding levels, already built, so a level can
 // open in the editor without waiting for Python.
+import { eggInfo, linkedPackage, startScript } from '../engine/startscript.js';
+
 const PYV = 'python3.14';
 export const WS = '/home/kit/ros2_ws';
 export const setupPy = (name, entries, data = '') => `from glob import glob
@@ -23,9 +25,14 @@ ${data}    ],
     maintainer_email='kit@todo.todo',
     description='Nodes for Kit',
     license='Apache-2.0',
+    extras_require={
+        'test': [
+            'pytest',
+        ],
+    },
     entry_points={
         'console_scripts': [
-${entries.map(([n, m]) => `            '${n} = ${name}.${m}:main',\n`).join('')}        ],
+${entries.map(([n, m, f = 'main']) => `            '${n} = ${name}.${m}:${f}',\n`).join('')}        ],
     },
 )
 `;
@@ -44,14 +51,20 @@ ${deps.map((d) => `  <depend>${d}</depend>\n`).join('')}
 </package>
 `;
 
-// files: { 'beacon.py': code }. entries: [['beacon', 'beacon']]. launch: { name: text }.
-export function pyPackage(
+// files: { 'beacon.py': code }. entries: [[command, file, function or 'main']]. launch: { name: text }.
+// linked: built with `colcon build --symlink-install`, as learners do from level 5.2 on.
+export function pyPackage(s, name, { built = true, linked = true, ...more } = {}) {
+  pySource(s, name, more);
+  if (built) pyInstall(s, name, { ...more, linked });
+}
+/** The files that somebody wrote. */
+export function pySource(
   s,
   name,
-  { files = {}, entries = [], deps, launch = {}, data = '', built = true, tests = {}, config = {} } = {},
+  { files = {}, entries = [], deps, launch = {}, data = '', tests = {}, config = {}, dir = `${WS}/src` } = {},
 ) {
-  const src = `${WS}/src/${name}`;
-  const w = (p, t, o) => s.write(p, t, o);
+  const src = `${dir}/${name}`;
+  const w = (p, t) => s.write(p, t);
   w(`${src}/package.xml`, packageXmlPy(name, deps));
   w(`${src}/setup.py`, setupPy(name, entries, data));
   w(
@@ -64,31 +77,50 @@ export function pyPackage(
   for (const [f, t] of Object.entries(launch)) w(`${src}/launch/${f}`, t);
   for (const [f, t] of Object.entries(config)) w(`${src}/config/${f}`, t);
   for (const [f, t] of Object.entries(tests)) w(`${src}/test/${f}`, t);
-  if (!built) return;
-  const inst = `${WS}/install/${name}`;
-  const site = `${inst}/lib/${PYV}/site-packages/${name}`;
-  w(`${site}/__init__.py`, '');
-  for (const [f, t] of Object.entries(files)) w(`${site}/${f}`, t);
-  for (const [n, m] of entries)
-    w(
-      `${inst}/lib/${name}/${n}`,
-      `#!/usr/bin/python3\n# console_scripts entry point: ${name} ${n}\nimport sys\nfrom ${name}.${m} import main\n\nif __name__ == '__main__':\n    sys.exit(main())\n`,
-      { exec: true },
-    );
-  w(`${inst}/share/ament_index/resource_index/packages/${name}`, '');
-  w(`${inst}/share/${name}/package.xml`, packageXmlPy(name, deps));
-  w(`${inst}/share/${name}/package.bash`, '# environment hook\n');
-  if (data.includes('launch'))
-    for (const [f, t] of Object.entries(launch)) w(`${inst}/share/${name}/launch/${f}`, t);
-  if (data.includes('config'))
-    for (const [f, t] of Object.entries(config)) w(`${inst}/share/${name}/config/${f}`, t);
-  finishWs(s);
 }
-export function finishWs(s) {
+/** What `colcon build` makes of them, in the folder `base`. */
+export function pyInstall(
+  s,
+  name,
+  { files = {}, entries = [], deps, launch = {}, data = '', config = {}, base = WS, linked = false } = {},
+) {
+  const w = (p, t, o) => s.write(p, t, o);
+  const inst = `${base}/install/${name}`;
+  const src = `${WS}/src/${name}`;
+  const lines = entries.map(([n, m, f = 'main']) => [n, `${name}.${m}:${f}`]);
+  if (linked)
+    linkedPackage({
+      base,
+      src,
+      pkg: name,
+      version: '0.0.0',
+      entries: lines,
+      packages: [name],
+      scripts: `lib/${name}`,
+      link: (from, to) => s.fs.link(from, to),
+      put: (p, t, exec) => w(p, t, { exec }),
+    });
+  else {
+    const site = `${inst}/lib/${PYV}/site-packages`;
+    w(`${site}/${name}/__init__.py`, '');
+    for (const [f, t] of Object.entries(files)) w(`${site}/${name}/${f}`, t);
+    for (const [n] of entries) w(`${inst}/lib/${name}/${n}`, startScript(name, '0.0.0', n), { exec: true });
+    for (const [f, t] of Object.entries(eggInfo(name, '0.0.0', lines))) w(`${site}/${f}`, t);
+  }
+  const put = (from, to, t) => (linked ? s.fs.link(`${src}/${from}`, to) : w(to, t));
+  w(`${inst}/share/ament_index/resource_index/packages/${name}`, '');
+  w(`${inst}/share/${name}/package.bash`, '# environment hook\n');
+  put('package.xml', `${inst}/share/${name}/package.xml`, packageXmlPy(name, deps));
+  if (data.includes('launch'))
+    for (const [f, t] of Object.entries(launch)) put(`launch/${f}`, `${inst}/share/${name}/launch/${f}`, t);
+  if (data.includes('config'))
+    for (const [f, t] of Object.entries(config)) put(`config/${f}`, `${inst}/share/${name}/config/${f}`, t);
+  finishWs(s, base);
+}
+export function finishWs(s, base = WS) {
   for (const f of ['setup.bash', 'local_setup.bash'])
-    s.write(`${WS}/install/${f}`, '# generated by colcon: adds this workspace to your environment\n');
-  s.write(`${WS}/build/COLCON_IGNORE`, '');
-  s.write(`${WS}/log/COLCON_IGNORE`, '');
+    s.write(`${base}/install/${f}`, '# generated by colcon: adds this workspace to your environment\n');
+  for (const d of ['build', 'install', 'log']) s.write(`${base}/${d}/COLCON_IGNORE`, '');
 }
 // New terminals open in the workspace with everything sourced.
 export function rc(s, { overlay = true, cd = true } = {}) {
@@ -98,7 +130,11 @@ export function rc(s, { overlay = true, cd = true } = {}) {
   );
 }
 // Interfaces as if colcon had built them.
-export function ifacePackage(s, name, defs, { deps = [] } = {}) {
+export function ifacePackage(s, name, defs, more = {}) {
+  ifaceSource(s, name, defs, more);
+  ifaceInstall(s, name, defs);
+}
+export function ifaceSource(s, name, defs, { deps = [] } = {}) {
   const src = `${WS}/src/${name}`;
   const list = Object.keys(defs);
   s.write(
@@ -109,15 +145,17 @@ export function ifacePackage(s, name, defs, { deps = [] } = {}) {
     `${src}/CMakeLists.txt`,
     `cmake_minimum_required(VERSION 3.20)\nproject(${name})\n\nfind_package(ament_cmake REQUIRED)\nfind_package(rosidl_default_generators REQUIRED)\n${deps.map((d) => `find_package(${d} REQUIRED)\n`).join('')}\nrosidl_generate_interfaces(\${PROJECT_NAME}\n${list.map((f) => `  "${f}"\n`).join('')}${deps.length ? `  DEPENDENCIES ${deps.join(' ')}\n` : ''})\n\nament_package()\n`,
   );
+  for (const [f, t] of Object.entries(defs)) s.write(`${src}/${f}`, t);
+}
+export function ifaceInstall(s, name, defs) {
   const inst = `${WS}/install/${name}`;
   for (const [f, t] of Object.entries(defs)) {
-    s.write(`${src}/${f}`, t);
     s.write(`${inst}/share/${name}/${f}`, t);
     const [dir, file] = f.split('/');
     s.sys.types.register(`${name}/${dir}/${file.replace(/\.\w+$/, '')}`, t);
   }
   s.write(`${inst}/share/ament_index/resource_index/packages/${name}`, '');
-  s.write(`${inst}/share/${name}/package.xml`, s.file(`${src}/package.xml`));
+  s.write(`${inst}/share/${name}/package.xml`, s.file(`${WS}/src/${name}/package.xml`));
   finishWs(s);
 }
 

@@ -1,12 +1,30 @@
-// node tests/drills.mjs   Plays every kind of fault with several seeds.
+// node tests/drills.mjs [robots|workspaces|KIND] [SEED]   Plays every kind of fault with several seeds.
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { play } from './play.mjs';
-import { KINDS, drill } from '../site/js/content/drills.js';
+import { FAULTS, KIND_IDS, WORKSPACE_IDS, drill } from '../site/js/content/drills.js';
 
-const seeds = process.argv[2] ? [Number(process.argv[2])] : [1, 2, 3, 4, 5, 6];
+// C++ programs need a switch of Node.
+if (!process.execArgv.includes('--experimental-wasm-jspi') && typeof WebAssembly.Suspending !== 'function')
+  process.exit(
+    spawnSync(
+      process.execPath,
+      ['--experimental-wasm-jspi', '--no-warnings', fileURLToPath(import.meta.url), ...process.argv.slice(2)],
+      { stdio: 'inherit' },
+    ).status,
+  );
+
+const words = process.argv.slice(2);
+const seed = Number(words.find((w) => /^\d+$/.test(w)));
+const seeds = seed ? [seed] : [1, 2, 3, 4, 5, 6];
+const named = words.filter((w) => !/^\d+$/.test(w));
+const kinds = named.length
+  ? named.flatMap((w) => ({ robots: KIND_IDS, workspaces: WORKSPACE_IDS })[w] || [w])
+  : [...KIND_IDS, ...WORKSPACE_IDS];
 let bad = 0;
 let n = 0;
 const t0 = performance.now();
-for (const k of Object.keys(KINDS)) {
+for (const k of kinds) {
   const out = [];
   for (const s of seeds) {
     n++;
@@ -26,7 +44,7 @@ for (const k of Object.keys(KINDS)) {
       out.push(`  seed ${s}: ${r.problems.join('\n    ')}`);
     }
   }
-  console.log(`${out.length ? 'FAIL' : 'ok  '} ${k.padEnd(9)} ${KINDS[k].title}`);
+  console.log(`${out.length ? 'FAIL' : 'ok  '} ${k.padEnd(9)} ${FAULTS[k].title}`);
   out.slice(0, 2).forEach((x) => console.log(x));
 }
 console.log(`\n${n - bad} of ${n} drills pass (${((performance.now() - t0) / 1000).toFixed(1)} s)`);

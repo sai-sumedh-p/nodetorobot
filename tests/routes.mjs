@@ -2,7 +2,7 @@
 // back to the same page. Links that people have shared must never break.
 import { CHALLENGE_IDS } from '../site/js/content/challenges.js';
 import { CONCEPTS } from '../site/js/content/concepts.js';
-import { KIND_IDS } from '../site/js/content/drills.js';
+import { FAULT_IDS } from '../site/js/content/drills.js';
 import { TASK_IDS } from '../site/js/content/examlist.js';
 import { TOOLS } from '../site/js/content/tools.js';
 import { ALL_IDS } from '../site/js/content/tracks.js';
@@ -21,7 +21,7 @@ const back = (path) => {
 };
 
 const fixed =
-  'start check levels concepts practice drills sandbox tools reference exam progress course teach verify survey about privacy film'.split(
+  'start check levels concepts practice drills sandbox tools reference exam progress course teach verify survey reports about privacy film'.split(
     ' ',
   );
 const names = [
@@ -29,7 +29,7 @@ const names = [
   ...ALL_IDS,
   ...[...CONCEPTS.keys()].map((c) => `concepts/${c}`),
   ...TOOLS.map(([t]) => `tools/${t}`),
-  ...KIND_IDS.flatMap((k) => [`drill-${k}`, `drill-${k}-17`, `drill-${k}-17p`]),
+  ...FAULT_IDS.flatMap((k) => [`drill-${k}`, `drill-${k}-17`, `drill-${k}-17p`]),
   ...CHALLENGE_IDS.map((c) => `challenge-${c}`),
   ...TASK_IDS.map((t) => `exam-${t}`),
   'tools/model/so101',
@@ -37,6 +37,7 @@ const names = [
   'exam/2026-12-30',
   'progress/keep',
   'about/who',
+  'drills/workspaces',
   'c1/2',
 ];
 const seen = new Map();

@@ -47,7 +47,7 @@ bundles it with esbuild and writes a complete HTML file for every page, so that 
 engines and people with slow connections see the text at once.
 
 **Accounts are optional.** Progress stays in the browser. Whoever wants it on two computers makes an
-account with a user name and a password. We never ask for an e-mail address. The rules
+account with a user name and a password. With a user name we never learn an e-mail address. The rules
 in `supabase/schema.sql` let everybody see only the own row, and `tests/database.mjs` tries to
 break them.
 

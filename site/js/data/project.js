@@ -120,7 +120,7 @@ export function makeProject(o) {
     );
     add(
       `${name}/setup.py`,
-      `from setuptools import find_packages, setup\n\npackage_name = '${name}'\n\nsetup(\n    name=package_name,\n    version='0.1.0',\n    packages=find_packages(exclude=['test']),\n    data_files=[\n        ('share/ament_index/resource_index/packages', ['resource/' + package_name]),\n        ('share/' + package_name, ['package.xml']),\n    ],\n    install_requires=['setuptools'],\n    zip_safe=True,\n    maintainer='${who}',\n    maintainer_email='${mail}',\n    description='The base driver',\n    license='Apache-2.0',\n    entry_points={\n        'console_scripts': [\n            'base = ${name}.base:main',\n        ],\n    },\n)\n`,
+      `from setuptools import find_packages, setup\n\npackage_name = '${name}'\n\nsetup(\n    name=package_name,\n    version='0.1.0',\n    packages=find_packages(exclude=['test']),\n    data_files=[\n        ('share/ament_index/resource_index/packages', ['resource/' + package_name]),\n        ('share/' + package_name, ['package.xml']),\n    ],\n    install_requires=['setuptools'],\n    zip_safe=True,\n    maintainer='${who}',\n    maintainer_email='${mail}',\n    description='The base driver',\n    license='Apache-2.0',\n    extras_require={\n        'test': [\n            'pytest',\n        ],\n    },\n    entry_points={\n        'console_scripts': [\n            'base = ${name}.base:main',\n        ],\n    },\n)\n`,
     );
     add(
       `${name}/setup.cfg`,

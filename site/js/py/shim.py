@@ -166,6 +166,8 @@ class Process:
         self.rosargs = m['rosargs']
         self.packages = m.get('packages') or {}
         self.prefixes = m.get('prefixes') or []
+        self.start = m.get('start')    # the start script of a package: spec, name, module, attr, path
+        self.lacks = set(m.get('lacks') or [])    # modules that are not installed on this computer
         self.tasks = []
         self.alive = True
         self.mods = {}
@@ -206,9 +208,9 @@ def enter(proc):
         sys.modules.update(proc.mods)
         sys.argv = proc.argv
         os.environ = proc.environ
-        if not proc.ros:
-            for k in [k for k in sys.modules if k.split('.')[0] in ROS_MODS]:
-                _hidden[k] = sys.modules.pop(k)
+        away = proc.lacks if proc.ros else proc.lacks | ROS_MODS
+        for k in [k for k in sys.modules if k.split('.')[0] in away]:
+            _hidden[k] = sys.modules.pop(k)
         if proc.cwd != _cwd:
             try:
                 os.chdir(proc.cwd)
@@ -302,10 +304,39 @@ def format_exc(e, seen=None):
         text = format_exc(cause, seen)
         text += '\nThe above exception was the direct cause of the following exception:\n\n' if e.__cause__ else '\nDuring handling of the above exception, another exception occurred:\n\n'
     frames = [f for f in traceback.extract_tb(e.__traceback__) if not f.filename.startswith((HOME, '<frozen')) and '/python3' not in f.filename.replace('/site-packages', '') or '/home/' in f.filename]
-    if frames and not (isinstance(e, SyntaxError) and not frames):
-        text += 'Traceback (most recent call last):\n' + ''.join(traceback.StackSummary.from_list(frames).format(colorize=False))
+    begin = ''
+    if frames and cur is not None and cur.start and frames[0].filename == cur.start['path']:
+        begin, frames, e = through_script(cur.start, frames, e)
+    if begin or frames:
+        text += 'Traceback (most recent call last):\n' + begin + ''.join(traceback.StackSummary.from_list(frames).format(colorize=False))
     text += ''.join(traceback.format_exception_only(type(e), e, colorize=False))
     return text
+
+
+def through_script(s, frames, e):
+    """The start script of a package looks its function up with importlib. These are the lines of a real computer."""
+    call = f"load_entry_point('{s['spec']}', 'console_scripts', '{s['name']}')"
+
+    def at(file, line, where, code='', marks=''):
+        return f'  File "{file}", line {line}, in {where}\n' + (f'    {code}\n' if code else '') + (f'    {marks}\n' if marks else '')
+
+    def script(marks):
+        return at(s['path'], 33, '<module>', f'sys.exit({call}())', ' ' * 9 + marks)
+    if frames[0].lineno != 2:    # the function was found, and something went wrong in it
+        return script('~' * len(call) + '^^'), frames[1:], e
+    lib = '/usr/lib/python3.14/importlib'
+    begin = script('~' * 16 + '^' * (len(call) - 16)) + at(s['path'], 25, 'importlib_load_entry_point', 'return next(matches).load()', ' ' * 7 + '~' * 18 + '^^')
+    if len(frames) == 1 and isinstance(e, ImportError) and not isinstance(e, ModuleNotFoundError):
+        begin += at(f'{lib}/metadata/__init__.py', 181, 'load', 'return functools.reduce(getattr, attrs, module)', ' ' * 7 + '~' * 16 + '^' * 24)
+        return begin, [], AttributeError(f"module '{s['module']}' has no attribute '{s['attr']}'")
+    boot = '<frozen importlib._bootstrap>'
+    begin += at(f'{lib}/metadata/__init__.py', 179, 'load', "module = import_module(match.group('module'))")
+    begin += at(f'{lib}/__init__.py', 88, 'import_module', 'return _bootstrap._gcd_import(name[level:], package, level)', ' ' * 7 + '~' * 22 + '^' * 30)
+    begin += at(boot, 1406, '_gcd_import') + at(boot, 1371, '_find_and_load')
+    if len(frames) == 1 and isinstance(e, ModuleNotFoundError):
+        return begin + at(boot, 1335, '_find_and_load_unlocked'), [], e
+    begin += at(boot, 1342, '_find_and_load_unlocked') + at(boot, 938, '_load_unlocked') + at('<frozen importlib._bootstrap_external>', 759, 'exec_module') + at(boot, 491, '_call_with_frames_removed')
+    return begin, frames[1:], e
 
 
 # ---- blocking calls ----
@@ -617,9 +648,9 @@ class UserFinder(importlib.abc.MetaPathFinder):
 
 
 class RosGate(importlib.abc.MetaPathFinder):
-    """Without a sourced setup file there is no rclpy, as on a real machine."""
+    """Without a sourced setup file there is no rclpy, as on a real machine. And some modules have to be installed first."""
     def find_spec(self, name, path, target=None):
-        if cur is not None and not cur.ros and name.split('.')[0] in ROS_MODS:
+        if cur is not None and (name.split('.')[0] in cur.lacks or not cur.ros and name.split('.')[0] in ROS_MODS):
             raise ModuleNotFoundError(f"No module named '{name.split('.')[0]}'", name=name)
         return None
 
@@ -872,6 +903,9 @@ def spawn(m):
         path = m.get('path')
         if m.get('code') is not None:
             src, path = m['code'], '<string>'
+        elif p.start:
+            first, *more = p.start['attr'].split('.')
+            src = f"import sys\nfrom {p.start['module']} import {first}\nif __name__ == '__main__':\n    sys.exit({'.'.join([first, *more])}())\n"
         else:
             with _open(path, encoding='utf-8') as f:
                 src = f.read()
@@ -3532,6 +3566,42 @@ def do_transform_vector3(p, ts):
     r.vector.x, r.vector.y, r.vector.z = _rot(_tf(ts)[1], (p.vector.x, p.vector.y, p.vector.z))
     r.header.frame_id = ts.header.frame_id
     return r
+#=== serial/__init__.py
+"""What pyserial says on a computer on which no serial device is plugged in."""
+FIVEBITS, SIXBITS, SEVENBITS, EIGHTBITS = 5, 6, 7, 8
+PARITY_NONE, PARITY_EVEN, PARITY_ODD = 'N', 'E', 'O'
+STOPBITS_ONE, STOPBITS_ONE_POINT_FIVE, STOPBITS_TWO = 1, 1.5, 2
+
+
+class SerialException(IOError):
+    pass
+
+
+class SerialTimeoutException(SerialException):
+    pass
+
+
+class Serial:
+    def __init__(self, port=None, baudrate=9600, *args, timeout=None, **kw):
+        self.port, self.baudrate, self.timeout, self.is_open = port, baudrate, timeout, False
+        if port is not None:
+            self.open()
+
+    def open(self):
+        if self.port is None:
+            raise SerialException('Port must be configured before it can be used.')
+        raise SerialException(2, f"could not open port {self.port}: [Errno 2] No such file or directory: '{self.port}'")
+
+    def close(self):
+        self.is_open = False
+#=== serial/tools/__init__.py
+#=== serial/tools/list_ports.py
+def comports(include_links=False):
+    return []
+
+
+def grep(regexp, include_links=False):
+    return iter(())
 #=== tf_transformations/__init__.py
 import math
 

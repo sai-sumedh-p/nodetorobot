@@ -224,6 +224,7 @@ export default {
     open: P('beacon.py'),
     setup(s) {
       pyPackage(s, 'kit_py', {
+        linked: false, // the lesson builds with links for the first time
         files: { 'hello.py': HELLO, 'beacon.py': BEACON },
         entries: [['hello', 'hello']],
         deps: ['rclpy', 'std_msgs'],

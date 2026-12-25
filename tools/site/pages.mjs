@@ -12,7 +12,7 @@ const { LEVELS, code, hoursOf, minutesOf, titleOf } = await import('../../site/j
 const { ALL_IDS, TRACKS } = await import('../../site/js/content/tracks.js');
 const { CONCEPTS } = await import('../../site/js/content/concepts.js');
 const { ERRORS } = await import('../../site/js/content/errors.js');
-const { KINDS } = await import('../../site/js/content/drills.js');
+const { FAULTS, WORKSPACES } = await import('../../site/js/content/drills.js');
 const { TOOLS } = await import('../../site/js/content/tools.js');
 const { TOOL_TEXT } = await import('../../site/js/content/toolpages.js');
 const { TASKS, TASK_IDS, parseExam } = await import('../../site/js/content/exam.js');
@@ -36,6 +36,8 @@ const box = (title, inner) =>
 const button = (name, label) => `<a class="btn big" href="${pathOf(name)}">${esc(label)}</a>`;
 const links = (list) => `<ul class="learn-list">${list.map((x) => `<li>${x}</li>`).join('')}</ul>`;
 const wrap = (inner) => `<div class="wrap learn">${inner}</div>`;
+/** The text of a guide. Its sections come right below the title of the page, so they are of the second order. */
+const sections = (t) => md(t).replace(/<(\/?)h3\b/g, '<$1h2');
 /** Commands and files of a solution, one box for each. */
 function solution(seq) {
   const LANG = { py: 'py', xml: 'xml', urdf: 'xml', yaml: 'yaml', cpp: 'cpp', txt: 'cmake', srv: '' };
@@ -150,20 +152,25 @@ async function challenges() {
 }
 
 const drills = () =>
-  Object.entries(KINDS).map(([id, k]) => ({
-    path: `/drills/${id}`,
-    name: `drill-${id}`,
-    title: `${k.title}: a broken robot to repair | ROS 2 debugging practice`,
-    about: `${plain(k.line || k.title)} Find the fault with ros2 commands, in the browser. A new variant every time.`,
-    kind: 'lesson',
-    minutes: 10,
-    teaches: 'finding faults in ROS 2',
-    up: [['Fault drills', '/drills']],
-    bench: true,
-    body: wrap(
-      `<article><p class="con-where"><a href="/drills">All fault drills</a></p><h1>${esc(k.title)}</h1><p class="lede">${inline(k.line || '')}</p><p>The robot is started, something is wrong with it, and nobody tells you what. The terminal starts here in a moment. It needs JavaScript.</p></article>`,
-    ),
-  }));
+  Object.entries(FAULTS).map(([id, k]) => {
+    const ws = WORKSPACES[id];
+    return {
+      path: `/drills/${id}`,
+      name: `drill-${id}`,
+      title: `${k.title}: a broken ${ws ? 'workspace' : 'robot'} to repair | ROS 2 ${ws ? 'colcon' : 'debugging'} practice`,
+      about: ws
+        ? `${plain(k.line)} Repair a ROS 2 workspace in the browser, with colcon, package.xml and all that belongs to it. A new variant every time.`
+        : `${plain(k.title)} Find the fault with ros2 commands, in the browser. A new variant every time.`,
+      kind: 'lesson',
+      minutes: 10,
+      teaches: ws ? 'building ROS 2 packages with colcon' : 'finding faults in ROS 2',
+      up: [['Fault drills', '/drills']],
+      bench: true,
+      body: wrap(
+        `<article><p class="con-where"><a href="/drills">All fault drills</a></p><h1>${esc(k.title)}</h1><p class="lede">${inline(k.line || '')}</p><p>${ws ? 'The workspace is on the disk, the first command has been typed, and nobody tells you what is wrong.' : 'The robot is started, something is wrong with it, and nobody tells you what.'} The terminal starts here in a moment. It needs JavaScript.</p></article>`,
+      ),
+    };
+  });
 
 function simulator() {
   const g = GUIDES.simulator;
@@ -174,7 +181,7 @@ function simulator() {
     kind: 'tool',
     bench: true,
     body: wrap(
-      `<article><h1>${esc(g.h1)}</h1><p class="lede">${esc(g.lede)}</p><div class="prose">${md(g.md)}</div></article>`,
+      `<article><h1>${esc(g.h1)}</h1><p class="lede">${esc(g.lede)}</p><div class="prose">${sections(g.md)}</div></article>`,
     ),
   };
 }
@@ -270,7 +277,7 @@ async function benches() {
 async function guides() {
   const viva = parseViva(await text('viva.md'));
   const asked = viva.flatMap((g) => g.items);
-  const { roadmap, 'course-plan': plan } = GUIDES;
+  const { roadmap, 'course-plan': plan, ubuntu } = GUIDES;
   const steps = TRACKS.map(
     (t) =>
       `<li><h2>${esc(t.name)}</h2><p>${esc(t.line)}</p><p><b>After this:</b> ${esc(t.can)} About ${Math.max(0.5, Math.round(hoursOf(t) * 2) / 2)} hours, twice as long if everything is new. You need: ${esc(t.needs)}.</p><p><a href="${pathOf(`#${t.id}1`)}">Begin with ${code(`${t.id}1`)} ${esc(titleOf(`${t.id}1`))}</a></p></li>`,
@@ -288,11 +295,12 @@ async function guides() {
     about: g.about,
     kind,
     body: wrap(
-      `<article><h1>${esc(g.h1)}</h1><p class="lede">${esc(g.lede)}</p><p>${button(`#${g.app}`, g.button)}</p>${middle}<div class="prose">${md(g.md)}</div></article>`,
+      `<article><h1>${esc(g.h1)}</h1><p class="lede">${esc(g.lede)}</p><p>${button(`#${g.app}`, g.button)}</p>${middle}<div class="prose">${sections(g.md)}</div></article>`,
     ),
   });
   return [
     guide('/guides/ros2-roadmap', roadmap, 'course', `<ol class="learn-steps">${steps.join('')}</ol>`),
+    guide('/guides/ros2-without-ubuntu', ubuntu, 'article', ''),
     guide('/guides/ros2-course-plan', plan, 'course', `<h2>The twelve weeks</h2>${weeks.join('')}`),
     {
       path: '/guides/ros2-interview-questions',
@@ -317,7 +325,7 @@ const front = {
   path: '/',
   title: 'NodeToRobot: learn ROS 2 free in the browser',
   about:
-    'Learn ROS 2 by doing it: type real ros2 commands, write Python and C++ nodes, repair broken robots and drive a robot arm with real physics. Free, in the browser, nothing to install.',
+    'Node to Robot: learn ROS 2 by doing it, free and without installing Ubuntu. Type real ros2 commands, write Python and C++ nodes, and repair broken robots in the browser.',
   body: '',
   facts: [
     { ...SITE, alternateName: ['Node To Robot', 'NodeToRobot ROS 2'], inLanguage: 'en', publisher: PERSON },

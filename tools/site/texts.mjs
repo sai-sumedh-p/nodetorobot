@@ -72,6 +72,70 @@ If you can explain it to somebody else, and if you can repair it when it is brok
 A real computer with Ubuntu, then a small robot. The pages [install ROS 2](#concepts/install), [choose parts for a first robot](#concepts/parts) and [seventeen project ideas](#concepts/ideas) take you there.`,
   },
 
+  ubuntu: {
+    title: 'ROS 2 without Ubuntu: seven ways compared',
+    about:
+      'Learn and use ROS 2 without installing Ubuntu: in the browser, with WSL on Windows, Docker, a virtual machine, RoboStack or a computer in the cloud. What each way can do, and what it cannot.',
+    h1: 'ROS 2 without Ubuntu: seven ways',
+    lede: 'ROS 2 is at home on Ubuntu. But you do not have to begin with a second operating system. Which way is right depends on what you want to do this week.',
+    app: 'sandbox',
+    button: 'Way 1: try it now, in the browser',
+    md: `| Way | Good for | What it cannot do |
+|:--|:--|:--|
+| **1. In the browser** | learning, on any computer | no hardware, no packages from the internet, a simulation of ROS 2 |
+| **2. WSL on Windows** | everything but real-time and cameras with short delays | USB needs an extra program |
+| **3. Docker** | the same tools for a whole team | windows and USB need work, mostly on a Mac |
+| **4. A virtual machine** | a Mac, or if nothing may change on your computer | slow 3D |
+| **5. RoboStack** | RViz directly on macOS or Windows | not every package exists |
+| **6. ROS 2 directly on Windows** | software that has to run on Windows | Nav2, MoveIt and most drivers are missing |
+| **7. A second computer** | a real robot, every day | costs a small PC or a Raspberry Pi |
+
+## 1. In the browser: one minute, no installation
+
+Open the [simulator](#sandbox), and type real \`ros2\` commands. You can write nodes in Python and C++, build them with \`colcon\`, and see every message on its way. It is an interactive tutorial, not the real ROS 2: the terminal is a simulation that was [compared with the real one](#about/checked), command by command. For the first weeks this is enough, and what you learn stays true on a robot.
+
+## 2. Windows with WSL: about an hour
+
+WSL is a real Ubuntu that runs beside your normal programs. In PowerShell, as administrator:
+
+\`\`\`sh
+wsl --install Ubuntu-26.04
+\`\`\`
+
+After that, everything is as on Ubuntu, and RViz opens as a normal window. [All steps, with USB and Wi-Fi](#concepts/windows)
+
+## 3. Docker, on Linux, Windows and Mac: half an hour
+
+\`\`\`sh
+docker run -it --rm ros:lyrical
+\`\`\`
+
+You are in a small Ubuntu with ROS 2, and it is gone when you type \`exit\`. Put your code into a folder that you share with the container. [How containers work](#concepts/docker). The [project starter](#tools/container) writes the files for you.
+
+## 4. A virtual machine: two hours
+
+On a Mac, take the free program UTM, and Ubuntu **for ARM** if you have an Apple chip. RViz and turtlesim run well, Gazebo runs slowly. [ROS 2 on a Mac](#concepts/mac)
+
+## 5. RoboStack: half an hour
+
+RoboStack builds ROS 2 for conda and pixi, also for Apple chips and Windows. RViz runs without any virtual machine. Look first whether the packages that you need are there: [robostack.github.io](https://robostack.github.io).
+
+## 6. Directly on Windows: about an hour
+
+There is an official package of ROS 2 for Windows. It has the basis, but not Nav2, MoveIt and most drivers. It is made for people whose software has to run on Windows. For learning, WSL is the better way.
+
+## 7. A second computer: an afternoon
+
+An old PC with Ubuntu, or a Raspberry Pi, used from your laptop over the network. It is the most pleasant way as soon as you have a real robot, and it can become the brain of the robot later. [ROS 2 on a Raspberry Pi](#concepts/raspberry-pi)
+
+## Which one should I take?
+
+- **You want to know what ROS 2 is:** way 1, today.
+- **You have a lab course on Windows:** way 1 now, and way 2 at the weekend.
+- **You have a Mac:** way 1, then 4 or 5.
+- **You have a robot:** way 7, or Ubuntu itself. [Install ROS 2 on Ubuntu](#concepts/install)`,
+  },
+
   'course-plan': {
     title: 'ROS 2 course plan for teachers: 12 weeks, ready to use',
     about:
@@ -154,6 +218,7 @@ export const ERROR_GROUPS = {
     'ModuleNotFoundError: No module named rclpy, IndentationError, rclpy.init() has not been called, and other errors in Python nodes',
     [
       'no-module',
+      'no-metadata',
       'no-pip',
       'rclpy-ext',
       'pip-managed',
@@ -338,8 +403,8 @@ export const PROGRAMS = {
     'Spawn a turtle, change the background, record a bag and look inside: an exercise with ros2 commands only, with the solution.',
   ],
   talker: [
-    'ROS 2 publisher and subscriber in Python, complete and explained',
-    'Talker and listener with rclpy from an empty folder: the package, both programs, setup.py, building and running, and what an examiner asks about them.',
+    'ROS 2 publisher and subscriber in Python: interactive tutorial',
+    'Talker and listener with rclpy from an empty folder: the package, both programs, setup.py, building and running. Read the complete code, or write it yourself in the browser.',
   ],
   circle: [
     'Move the turtle in a circle with a ROS 2 node in Python',

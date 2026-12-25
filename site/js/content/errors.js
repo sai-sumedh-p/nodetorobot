@@ -137,12 +137,20 @@ export const ERRORS = [
     fix: 'sudo apt install python3-numpy',
   },
   {
+    id: 'no-metadata',
+    re: /PackageNotFoundError: No package metadata was found for ([\w.-]+)/,
+    say: 'PackageNotFoundError: No package metadata was found for kit-py',
+    why: 'The package was built with --symlink-install for the first time, and this terminal still looks for the copies of the build before. Source the workspace once more, then it finds the links. Every other open terminal needs it, too.',
+    fix: 'source ~/ros2_ws/install/setup.bash',
+  },
+  {
     id: 'no-module',
     rank: 1,
     re: /ModuleNotFoundError: No module named '([\w.]+)'/,
     say: "ModuleNotFoundError: No module named 'my_interfaces'",
-    why: 'Python cannot see that package from this terminal. For a ROS package: build it, then source the workspace here.',
+    why: 'Python cannot see that module from this terminal. If it is your own package: build it, then source the workspace here. If somebody else made it, it has to be installed.',
     fix: 'source ~/ros2_ws/install/setup.bash',
+    note: 'For modules of others: write the package into package.xml, then run rosdep install --from-paths src --ignore-src -r -y',
   },
   {
     id: 'no-return',
@@ -453,7 +461,7 @@ export const ERRORS = [
     id: 'cmake-find',
     re: /package configuration file provided by\s+"([\w-]+)"|Could NOT find (\w+)/,
     say: 'Could not find a package configuration file provided by "nav2_msgs"',
-    why: 'CMakeLists.txt asks for a package that this terminal does not know. It is not installed, or the workspace that has it is not sourced.',
+    why: 'CMakeLists.txt asks for a package that is not there yet. Either it is not installed, or the workspace that has it is not sourced. Or it lies in the same workspace and package.xml does not name it: then colcon does not know that it has to be built first.',
     fix: 'rosdep install --from-paths src --ignore-src -y',
   },
   {
