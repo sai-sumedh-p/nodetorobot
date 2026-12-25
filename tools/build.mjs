@@ -90,7 +90,41 @@ const assets = {
   preload: main[1].imports
     .filter((i) => i.kind === 'import-statement' && i.path.startsWith('dist'))
     .map((i) => web(i.path)),
+  /** What the program of a page loads next. Named at once, it comes in one step and not in eight. */
+  later(page) {
+    const name = page.name?.split('/')[0];
+    const first = page.path === '/' ? AT_HOME : page.bench ? AT_BENCH : [`ui/${name}.js`];
+    return needs(first).filter((f) => f !== this.js && !this.preload.includes(f));
+  },
 };
+const XTERM = ['/vendor/xterm/xterm.mjs', '/vendor/xterm/addon-fit.mjs'];
+const AT_BENCH = ['ui/bench.js', 'ui/terminal.js', 'kit/stage.js', ...XTERM];
+const AT_HOME = [
+  'ui/home.js',
+  'kit/runner.js',
+  'kit/studio.js',
+  'kit/stage.js',
+  'engine/index.js',
+  'sim/index.js',
+  'ui/terminal.js',
+  'ui/graphview.js',
+  ...XTERM,
+];
+/** These modules and everything that they cannot do without. */
+function needs(modules) {
+  const { outputs } = app.metafile;
+  const got = new Set();
+  const add = (path) => {
+    if (got.has(path)) return;
+    got.add(path);
+    for (const i of outputs[path]?.imports || []) if (i.kind === 'import-statement') add(i.path);
+  };
+  for (const m of modules) {
+    const packed = Object.keys(outputs).find((o) => outputs[o].entryPoint?.endsWith(`site/js/${m}`));
+    if (packed || m.startsWith('/vendor/')) add(packed || m);
+  }
+  return [...got].map(web);
+}
 
 // ---- files that stay as they are ----
 

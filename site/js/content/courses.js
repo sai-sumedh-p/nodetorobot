@@ -86,6 +86,54 @@ export const COURSES = [
       ],
     },
   },
+  // Two halves with the same four robots each. Group A has the picture of the messages in the
+  // first half, group B in the second one. So everybody is compared with themselves.
+  ...[
+    ['a', 'with', 'without', '', 'p'],
+    ['b', 'without', 'with', 'p', ''],
+  ].map(([group, first, second, p, q]) => ({
+    id: `study-${group}`,
+    name: `A study, group ${group.toUpperCase()}`,
+    time: '110 minutes',
+    who: `For research: does it help to see the messages? The first half is done ${first} the picture, the second ${second} it. Give half of the people group A and the others group B, by chance.`,
+    course: {
+      title: `Finding faults (group ${group.toUpperCase()})`,
+      by: '',
+      text: 'You are not being tested, the website is. Work alone. For each robot you have eight minutes. If the time is over, go on with the next one. Do not use the solution.',
+      parts: [
+        {
+          title: 'What do you know now? (7 minutes)',
+          text: 'Fifteen questions. If you do not know something, say so and do not guess.',
+          items: ['exam/before'],
+        },
+        {
+          title: 'Get to know the tools (20 minutes)',
+          text: 'Start two programs, listen to a message, and look at the picture in the tab Graph.',
+          items: ['a1', 'a2', 'a3'],
+        },
+        {
+          title: `First half: four robots ${first} the picture (32 minutes)`,
+          text: 'Eight minutes for each. Write down the time if you do not find the fault.',
+          items: ['names', 'missing', 'rival', 'promise'].map((k) => `drill-${k}-41${p}`),
+        },
+        {
+          title: `Second half: four robots ${second} the picture (32 minutes)`,
+          text: 'The same rules.',
+          items: ['promise', 'rival', 'missing', 'names'].map((k) => `drill-${k}-42${q}`),
+        },
+        {
+          title: 'And what do you know now? (7 minutes)',
+          text: 'Fifteen other questions about the same things.',
+          items: ['exam/after'],
+        },
+        {
+          title: 'How was it? (10 minutes)',
+          text: 'Answer the questions. Then save your report, with your number instead of your name, and hand in the file.',
+          items: ['survey', 'progress'],
+        },
+      ],
+    },
+  })),
   {
     id: 'exam',
     name: 'Before a lab exam',

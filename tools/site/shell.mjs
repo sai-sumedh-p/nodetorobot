@@ -139,5 +139,13 @@ export function shell(page, assets) {
   d.querySelector('script[type="module"]').setAttribute('src', assets.js);
   for (const f of assets.preload)
     d.head.insertAdjacentHTML('beforeend', `<link rel="modulepreload" href="${f}">\n`);
+  // After the text, the styles and the letters.
+  for (const f of assets.later(page))
+    d.head.insertAdjacentHTML('beforeend', `<link rel="modulepreload" href="${f}" fetchpriority="low">\n`);
+  if (page.path === '/' || page.bench)
+    d.head.insertAdjacentHTML(
+      'beforeend',
+      '<link rel="preload" as="style" href="/vendor/xterm/xterm.css" fetchpriority="low">\n',
+    );
   return `<!DOCTYPE html>\n${d.documentElement.outerHTML}\n`;
 }

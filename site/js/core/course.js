@@ -33,7 +33,7 @@ const known = new Set([
   ...PLACES,
 ]);
 export const isItem = (x) =>
-  known.has(x) || (/^drill-[a-z]+-\d{1,3}$/.test(x) && known.has(x.replace(/-\d+$/, '')));
+  known.has(x) || (/^drill-[a-z]+-\d{1,3}p?$/.test(x) && known.has(x.replace(/-\d+p?$/, '')));
 const line = (x, n) =>
   typeof x === 'string' || typeof x === 'number' ? String(x).replace(/\s+/g, ' ').trim().slice(0, n) : '';
 const text = (x, n) => (typeof x === 'string' ? x.replace(/\r/g, '').trim().slice(0, n) : '');

@@ -6,3 +6,6 @@ out/
 .claude/
 .DS_Store
 Thumbs.db
+
+# The films are in the release on GitHub, they are too large for Git.
+promo/*.mp4

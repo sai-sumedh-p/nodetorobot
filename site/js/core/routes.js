@@ -104,7 +104,7 @@ export function pathOf(name) {
   if (page in FIXED) return withRest(FIXED[page], rest);
   for (const [path, before] of FAMILIES) {
     if (!page.startsWith(before)) continue;
-    const [, id, number] = /^(.+?)(?:-(\d+))?$/.exec(page.slice(before.length));
+    const [, id, number] = /^(.+?)(?:-(\d+p?))?$/.exec(page.slice(before.length));
     return withRest(`${path}${id}`, number || rest);
   }
   return null;
@@ -129,7 +129,7 @@ export function nameAt(pathname, hash = '') {
   if (area === 'tools') return TOOL_AT[last] ? plus(`tools/${TOOL_AT[last]}`) : null;
   if (area === 'learn') return plus(`concepts/${last}`);
   for (const [at, before] of FAMILIES)
-    if (at === `/${area}/`) return /^\d+$/.test(rest) ? `${before}${last}-${rest}` : `${before}${last}`;
+    if (at === `/${area}/`) return /^\d+p?$/.test(rest) ? `${before}${last}-${rest}` : `${before}${last}`;
   return null;
 }
 

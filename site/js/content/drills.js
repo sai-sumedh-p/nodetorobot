@@ -997,17 +997,20 @@ export const anyFault = (not) => {
   return `${k}-${r.int(1, 999)}`;
 };
 
-// "names-17" -> a level definition the workbench can run.
+// "names-17" -> a level definition the workbench can run. With a p behind the number,
+// "names-17p", there is no picture of the messages. That is for studies which want to
+// know what the picture is good for.
 export async function drill(id) {
   const [kind, seed] = (id === 'today' ? todays() : id).split('-');
   const K = KINDS[kind];
   if (!K) throw new Error('there is no such fault');
-  const d = K.make(rng(Number(seed || 1) * 104729 + 11));
+  const d = K.make(rng((parseInt(seed, 10) || 1) * 104729 + 11));
   return {
     kind,
     title: K.title,
     area: K.area,
     boss: true,
+    plain: /p$/.test(seed || ''),
     ...d,
     steps: [
       {

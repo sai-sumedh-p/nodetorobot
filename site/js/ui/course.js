@@ -75,7 +75,7 @@ export async function describe(it) {
     const [, k, n] = it.split('-');
     return {
       kind: 'Broken robot',
-      title: KINDS[k].title,
+      title: `${KINDS[k].title}${/p$/.test(n || '') ? ' (without the picture of the messages)' : ''}`,
       href: `#drill-${k}-${n || 1 + ((new Date().getDate() * 37) % 998)}`,
       min: 10,
       done: n ? !!(d.solved || []).some((s) => s.id === it) : !!d.drills[k]?.n,

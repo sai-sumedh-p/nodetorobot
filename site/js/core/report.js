@@ -81,7 +81,7 @@ function cleanWork(w) {
 const cleanSolved = (l) =>
   (Array.isArray(l) ? l : [])
     .slice(-40)
-    .filter((x) => /^drill-[a-z]+-\d{1,3}$/.test(x?.id) && KINDS[x.id.split('-')[1]])
+    .filter((x) => /^drill-[a-z]+-\d{1,3}p?$/.test(x?.id) && KINDS[x.id.split('-')[1]])
     .map((x) => ({
       id: x.id,
       ms: num(x.ms),

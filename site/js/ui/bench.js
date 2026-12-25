@@ -97,7 +97,7 @@ class Bench {
   // ---- layout ----
   async open() {
     const { color } = this;
-    this.tabs = this.def.tabs || tabsFor(this.id);
+    this.tabs = (this.def.tabs || tabsFor(this.id)).filter((t) => this.may(t));
     const saved = store.files(this.id);
     this.el = h('div', {
       class: `bench${this.boss ? ' is-boss' : ''}`,
@@ -622,7 +622,15 @@ class Bench {
   get room() {
     return this.panes.clientWidth >= 720 ? 2 : 1;
   }
+  /** Some exercises do without the picture of the messages (see drill() in drills.js). */
+  may(name) {
+    return name !== 'graph' || !this.def.plain;
+  }
   show(name, keep = false, quiet = false) {
+    if (!this.may(name)) {
+      if (!quiet) toast('This robot has to be repaired without the picture of the messages.');
+      return;
+    }
     if (!this.tabs.includes(name)) this.tabs.push(name);
     if (!this.views.has(name)) this.make(name);
     if (this.shown.includes(name)) {

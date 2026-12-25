@@ -29,7 +29,7 @@ const names = [
   ...ALL_IDS,
   ...[...CONCEPTS.keys()].map((c) => `concepts/${c}`),
   ...TOOLS.map(([t]) => `tools/${t}`),
-  ...KIND_IDS.flatMap((k) => [`drill-${k}`, `drill-${k}-17`]),
+  ...KIND_IDS.flatMap((k) => [`drill-${k}`, `drill-${k}-17`, `drill-${k}-17p`]),
   ...CHALLENGE_IDS.map((c) => `challenge-${c}`),
   ...TASK_IDS.map((t) => `exam-${t}`),
   'tools/model/so101',
