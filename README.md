@@ -23,7 +23,7 @@
 ros2 launch kit_sim world.launch.py
 ```
 
-A robot appears. In the second terminal, `ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.3}}"` makes it drive. That took about a minute and 0.6 MB. The container image of ROS 2 Lyrical with its desktop tools is a download of 1.8 GB.
+A robot appears. In the second terminal, `ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.3}}"` makes it drive. That took about a minute and 0.8 MB. The container image of ROS 2 Lyrical with its desktop tools is a download of 1.8 GB.
 
 ## What is in it
 

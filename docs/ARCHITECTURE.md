@@ -11,7 +11,7 @@ ROS 2 that was written for learning. Python, C++ and the physics are the real pr
 **Simulate what a learner sees, instead of porting ROS 2.** A port exists
 ([ROS2WASM](https://arxiv.org/abs/2409.09941)) and is impressive. For teaching we wanted
 other things: a clock that can be stopped, every message visible, faults that can be
-placed on purpose and repeated exactly, and a first command after 0.6 MB instead of a
+placed on purpose and repeated exactly, and a first command after 0.8 MB instead of a
 container image of 1.8 GB. The price is that we have to prove how close the model is.
 [FIDELITY.md](FIDELITY.md) does that.
 
@@ -69,5 +69,5 @@ break them.
 ## Numbers
 
 A visit to the front page loads 15 files with 57 kB before the page is ready. The 3D models come after
-that, together 0.8 MB. The first `ros2` command needs 0.6 MB. The big programs (Python 6.5 MB, C++ 40 MB,
+that, together 0.8 MB. The first `ros2` command needs 0.8 MB. The big programs (Python 6.5 MB, C++ 40 MB,
 physics 3.4 MB) are only loaded when somebody uses them, and stay in the browser afterwards.
