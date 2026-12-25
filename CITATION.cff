@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+title: 'NodeToRobot: learning ROS 2 in the browser'
+message: 'If you use NodeToRobot in teaching or research, please cite it like this.'
+type: software
+authors:
+  - given-names: Sai Sumedh
+    family-names: P
+url: 'https://nodetorobot.github.io/'
+repository-code: 'https://github.com/sai-sumedh-p/nodetorobot'
+abstract: >-
+  A website that teaches ROS 2 with a simulated computer, real Python and C++, and real
+  physics, all of it in the browser. It generates broken robots for practising to find
+  faults. Its answers are compared with the real ROS 2 Humble, Jazzy and Lyrical.
+keywords: [ROS 2, robotics education, simulation, debugging, WebAssembly]
+license-url: 'https://github.com/sai-sumedh-p/nodetorobot/blob/main/LICENSE'
+version: 1.0.0
+date-released: '2026-12-25'

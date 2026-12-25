@@ -1,0 +1,30 @@
+name: The real ROS 2 answers differently
+description: The most useful report of all. A command, what it says here, and what it says on your computer.
+title: 'Not like ROS 2: '
+labels: [fidelity]
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: What did you type?
+      description: Everything that somebody has to type to see the same, one command in each line.
+      render: sh
+    validations: { required: true }
+  - type: textarea
+    id: here
+    attributes:
+      label: What does NodeToRobot answer?
+      render: text
+    validations: { required: true }
+  - type: textarea
+    id: real
+    attributes:
+      label: What does the real ROS 2 answer?
+      render: text
+    validations: { required: true }
+  - type: dropdown
+    id: distro
+    attributes:
+      label: Your ROS 2
+      options: [Lyrical, Kilted, Jazzy, Humble, Rolling, Another one]
+    validations: { required: true }

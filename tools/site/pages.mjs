@@ -1,0 +1,400 @@
+// All pages of the site, as { path, title, about, body, ... } (see shell.mjs).
+// The pages of the app are drawn by the app itself, so both say the same.
+import { readFile } from 'node:fs/promises';
+
+import { SITE, PERSON, urlOf } from './shell.mjs';
+import { ERROR_GROUPS, GUIDES, PROGRAMS } from './texts.mjs';
+
+const { md, inline, paint, esc, h } = await import('../../site/js/ui/dom.js');
+const { metaOf, PERSONAL } = await import('../../site/js/core/meta.js');
+const { pathOf } = await import('../../site/js/core/routes.js');
+const { LEVELS, code, hoursOf, minutesOf, titleOf } = await import('../../site/js/content/levels.js');
+const { ALL_IDS, TRACKS } = await import('../../site/js/content/tracks.js');
+const { CONCEPTS } = await import('../../site/js/content/concepts.js');
+const { ERRORS } = await import('../../site/js/content/errors.js');
+const { KINDS } = await import('../../site/js/content/drills.js');
+const { TOOLS } = await import('../../site/js/content/tools.js');
+const { TOOL_TEXT } = await import('../../site/js/content/toolpages.js');
+const { TASKS, TASK_IDS, parseExam } = await import('../../site/js/content/exam.js');
+const { parseLessons } = await import('../../site/js/content/parse.js');
+const { parseChallenges, CHALLENGE_IDS } = await import('../../site/js/content/challenges.js');
+const { parseViva } = await import('../../site/js/core/exam.js');
+const { COURSES } = await import('../../site/js/content/courses.js');
+const { describe } = await import('../../site/js/ui/course.js');
+const { FAQ } = await import('../../site/js/ui/home.js');
+
+const text = (path) => readFile(new URL(`../../site/js/content/${path}`, import.meta.url), 'utf8');
+const plain = (t) =>
+  t
+    .replace(/`/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\*+/g, '');
+const upper = (t) => t[0].toUpperCase() + t.slice(1);
+const pre = (lang, t) => `<pre><code>${paint(lang, t)}</code></pre>`;
+const box = (title, inner) =>
+  `<div class="code">${title ? `<div class="code-title">${esc(title)}</div>` : ''}${inner}</div>`;
+const button = (name, label) => `<a class="btn big" href="${pathOf(name)}">${esc(label)}</a>`;
+const links = (list) => `<ul class="learn-list">${list.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+const wrap = (inner) => `<div class="wrap learn">${inner}</div>`;
+/** Commands and files of a solution, one box for each. */
+function solution(seq) {
+  const LANG = { py: 'py', xml: 'xml', urdf: 'xml', yaml: 'yaml', cpp: 'cpp', txt: 'cmake', srv: '' };
+  const parts = [];
+  for (const x of seq) {
+    if (x.add) parts.push(`<p>Add below <code>${esc(x.from)}</code>:</p>${box(x.edit, pre('py', x.add))}`);
+    else if (x.put) parts.push(box(x.put, pre(LANG[x.put.split('.').pop()] ?? '', x.text)));
+    else if (x.c && !x.silent) {
+      const last = parts.at(-1);
+      if (last?.t === x.t) last.c.push(x.c);
+      else parts.push({ t: x.t, c: [x.c] });
+    }
+  }
+  return parts.map((x) => (typeof x === 'string' ? x : box(`Terminal ${x.t}`, pre('sh', x.c.join('\n')))));
+}
+
+// ---- pages that the app draws ----
+
+const VIEWS = {
+  start: 'start',
+  check: 'check',
+  levels: 'levels',
+  concepts: 'concepts',
+  practice: 'practice',
+  drills: 'drills',
+  tools: 'tools',
+  reference: 'reference',
+  exam: 'exam',
+  teach: 'teach',
+  about: 'about',
+  privacy: 'privacy',
+  film: 'film',
+};
+async function drawn(name) {
+  const [page, ...rest] = name.split('/');
+  const root = h('div', {});
+  const m = await import(`../../site/js/ui/${VIEWS[page]}.js`);
+  await m[page](root, rest.join('/'), () => {});
+  return root.innerHTML.replace(/ tabindex="0"/g, '');
+}
+async function appPage(name, more = {}) {
+  const { title, about } = metaOf(name);
+  return { path: pathOf(`#${name}`), name, title, about, body: await drawn(name), kind: 'list', ...more };
+}
+
+async function levels() {
+  const out = [];
+  for (const t of TRACKS) {
+    const all = parseLessons(await text(`${t.id}.md`));
+    for (const [i] of t.parts.entries()) {
+      const id = `${t.id}${i + 1}`;
+      const level = all[id];
+      const steps = level.steps.map(
+        (s) =>
+          `<section><h2>${inline(s.t)}</h2><div class="prose">${md(s.md)}</div>${s.do ? `<p><strong>Do this:</strong> ${inline(s.do)}</p>` : ''}${solution(s.seq.filter((x) => x.shown)).join('')}${s.deep ? `<div class="prose"><h3>Under the hood</h3>${md(s.deep)}</div>` : ''}</section>`,
+      );
+      const next = ALL_IDS[ALL_IDS.indexOf(id) + 1];
+      out.push({
+        path: pathOf(`#${id}`),
+        name: id,
+        ...metaOf(id),
+        kind: 'lesson',
+        minutes: minutesOf(id),
+        teaches: LEVELS[id][1],
+        up: [['Levels', '/levels']],
+        bench: true,
+        body: wrap(
+          `<article><p class="con-where"><a href="/levels">All levels</a> / ${esc(t.name)}</p><h1>${esc(titleOf(id))}</h1><p class="lede">${esc(LEVELS[id][1])}</p><p class="fine">Level ${code(id)}, about ${minutesOf(id)} minutes. The terminal starts here in a moment. It needs JavaScript.</p>${level.report ? `<div class="ticket report prose">${md(level.report)}</div>` : ''}<div class="prose">${md(level.md)}</div>${steps.join('')}${level.recap ? `<section><h2>What you know now</h2><div class="prose">${md(level.recap)}</div></section>` : ''}${next ? `<p>Next: <a href="${pathOf(`#${next}`)}">${code(next)} ${esc(titleOf(next))}</a></p>` : ''}</article>`,
+        ),
+      });
+    }
+  }
+  return out;
+}
+
+const concepts = () =>
+  Promise.all(
+    [...CONCEPTS.keys()].map((id) =>
+      appPage(`concepts/${id}`, { kind: 'article', up: [['Tutorials', '/learn']] }),
+    ),
+  );
+
+const tools = () =>
+  TOOLS.map(([id, name, line]) => ({
+    path: pathOf(`#tools/${id}`),
+    name: `tools/${id}`,
+    ...metaOf(`tools/${id}`),
+    kind: 'tool',
+    up: [['Tools', '/tools']],
+    body: `<div class="tool-app"><header class="app-head"><h1>${esc(name)}</h1><p>${esc(line)}</p></header><div class="app-body"><p class="lab-wait">The tool starts here in a moment. It needs JavaScript.</p></div></div><section class="wrap tool-about prose">${md(TOOL_TEXT[id])}</section>`,
+  }));
+
+async function challenges() {
+  const all = parseChallenges(await text('challenges.md'));
+  return CHALLENGE_IDS.map((id) => {
+    const c = all.get(id);
+    return {
+      path: pathOf(`#challenge-${id}`),
+      name: `challenge-${id}`,
+      title: `${c.title} | ROS 2 programming challenge`,
+      about: `${plain(c.goal)} A ROS 2 programming challenge in the browser with measured results. About ${c.minutes} minutes.`,
+      kind: 'lesson',
+      minutes: c.minutes,
+      teaches: plain(c.goal),
+      up: [['Practice', '/practice']],
+      bench: true,
+      body: wrap(
+        `<article><p class="con-where"><a href="/practice">All challenges</a></p><h1>${esc(c.title)}</h1><p class="lede">${inline(c.goal)}</p><div class="prose">${md(c.rules || '')}</div></article>`,
+      ),
+    };
+  });
+}
+
+const drills = () =>
+  Object.entries(KINDS).map(([id, k]) => ({
+    path: `/drills/${id}`,
+    name: `drill-${id}`,
+    title: `${k.title}: a broken robot to repair | ROS 2 debugging practice`,
+    about: `${plain(k.line || k.title)} Find the fault with ros2 commands, in the browser. A new variant every time.`,
+    kind: 'lesson',
+    minutes: 10,
+    teaches: 'finding faults in ROS 2',
+    up: [['Fault drills', '/drills']],
+    bench: true,
+    body: wrap(
+      `<article><p class="con-where"><a href="/drills">All fault drills</a></p><h1>${esc(k.title)}</h1><p class="lede">${inline(k.line || '')}</p><p>The robot is started, something is wrong with it, and nobody tells you what. The terminal starts here in a moment. It needs JavaScript.</p></article>`,
+    ),
+  }));
+
+function simulator() {
+  const g = GUIDES.simulator;
+  return {
+    path: pathOf('#sandbox'),
+    name: 'sandbox',
+    ...metaOf('sandbox'),
+    kind: 'tool',
+    bench: true,
+    body: wrap(
+      `<article><h1>${esc(g.h1)}</h1><p class="lede">${esc(g.lede)}</p><div class="prose">${md(g.md)}</div></article>`,
+    ),
+  };
+}
+
+// ---- pages of their own: one question, one page ----
+
+function errors() {
+  const byId = new Map(ERRORS.map((e) => [e.id, e]));
+  const listed = Object.values(ERROR_GROUPS).flatMap((g) => g[2]);
+  const lost = [...byId.keys()].filter((x) => !listed.includes(x));
+  const twice = listed.filter((x, i) => listed.indexOf(x) !== i || !byId.has(x));
+  if (lost.length || twice.length)
+    throw new Error(`tools/site/texts.mjs: messages without a group: ${lost}; twice or unknown: ${twice}`);
+  const pathTo = (group) => `/errors/${group.replace('errors-', '')}`;
+  const groups = Object.entries(ERROR_GROUPS);
+  const one = ({ id, say, why, fix, note }) =>
+    `<section class="learn-err" id="${id}"><h2><code>${esc(say)}</code></h2><p>${esc(why)}</p><p><strong>What helps:</strong></p>${box('', pre('sh', fix))}${note ? `<p>${esc(note)}</p>` : ''}</section>`;
+  return [
+    {
+      path: '/errors',
+      title: 'ROS 2 error messages and what to do',
+      about: `${ERRORS.length} messages that stop people most often in ROS 2, Nav2, MoveIt, colcon, C++, Python, Linux and Git: what they mean, and how to fix them.`,
+      kind: 'list',
+      body: wrap(
+        `<h1>Error messages, and what to do</h1><p class="lede">${ERRORS.length} messages in ten groups. In the <a href="/reference">error helper</a> you can paste your own message.</p>${groups.map(([n, [what, , ids]]) => `<section><h2><a href="${pathTo(n)}">${esc(upper(what))}</a></h2>${links(ids.map((id) => `<a href="${pathTo(n)}#${id}"><code>${esc(byId.get(id).say)}</code></a>`))}</section>`).join('')}`,
+      ),
+    },
+    ...groups.map(([n, [what, about, ids]]) => ({
+      path: pathTo(n),
+      title: `ROS 2 errors: ${what}`,
+      about: `${about}. ${ids.length} messages, what they mean and what helps.`,
+      kind: 'article',
+      up: [['Error messages', '/errors']],
+      body: wrap(
+        `<p class="con-where"><a href="/errors">All error messages</a></p><h1>ROS 2 errors: ${esc(what)}</h1><p class="lede">${ids.length} messages, what each one means, and what helps. Read the <b>first</b> error in your terminal, not the last one. The others often follow from it.</p>${ids.map((id) => one(byId.get(id))).join('')}<section class="learn-end"><h2>Your message is not here?</h2><p>Paste it into the <a href="/reference">error helper</a>. It knows many forms of the same message.</p>${links(groups.filter(([x]) => x !== n).map(([x, [w]]) => `<a href="${pathTo(x)}">Errors: ${esc(w)}</a>`))}</section>`,
+      ),
+    })),
+  ];
+}
+
+async function programs() {
+  const exam = parseExam(await text('exam.md'));
+  const list = (skip) =>
+    links(
+      TASK_IDS.filter((x) => x !== skip).map(
+        (x) => `<a href="/programs/${x}">${esc(TASKS[x][0])}</a> ${esc(TASKS[x][1])}`,
+      ),
+    );
+  return [
+    {
+      path: '/programs',
+      title: 'ROS 2 example programs in Python, complete and explained',
+      about:
+        'Nine complete ROS 2 programs with rclpy: publisher and subscriber, service and client, launch file, URDF, own interfaces and an action server. All of them ran on the real Humble, Jazzy and Lyrical.',
+      kind: 'list',
+      body: wrap(
+        `<h1>ROS 2 example programs</h1><p class="lede">Complete programs that work, with every command to build and run them. All of them were run on the real ROS 2 Humble, Jazzy and Lyrical.</p>${list()}`,
+      ),
+    },
+    ...TASK_IDS.map((id) => {
+      const [title, , minutes] = TASKS[id];
+      const t = exam[id];
+      return {
+        path: `/programs/${id}`,
+        title: PROGRAMS[id][0],
+        about: PROGRAMS[id][1],
+        kind: 'article',
+        up: [['Example programs', '/programs']],
+        body: wrap(
+          `<article><p class="con-where"><a href="/programs">All example programs</a></p><h1>${esc(title)}</h1><div class="ticket report prose">${md(t.report)}</div><p>${button(`#exam-${id}`, 'Write it yourself in the browser')} <span class="fine">Nothing to install. The page checks your work, and tells you what is missing. About ${minutes} minutes.</span></p><h2>The solution, step by step</h2>${solution(t.steps[0].seq).join('\n')}<h2>Questions about it</h2><div class="prose">${md(t.debrief)}</div><section class="learn-end"><h2>The other programs</h2>${list(id)}</section></article>`,
+        ),
+      };
+    }),
+  ];
+}
+
+/** Where people write these programs themselves. The pages above say more, so search engines skip these. */
+async function benches() {
+  const exam = parseExam(await text('exam.md'));
+  return TASK_IDS.map((id) => ({
+    path: pathOf(`#exam-${id}`),
+    name: `exam-${id}`,
+    title: `${TASKS[id][0]}, from an empty file`,
+    about: TASKS[id][1],
+    hidden: true,
+    bench: true,
+    body: wrap(
+      `<article><h1>${esc(TASKS[id][0])}</h1><div class="ticket report prose">${md(exam[id].report)}</div><p>The terminal starts here in a moment. It needs JavaScript. <a href="/programs/${id}">The solution as text</a></p></article>`,
+    ),
+  }));
+}
+
+async function guides() {
+  const viva = parseViva(await text('viva.md'));
+  const asked = viva.flatMap((g) => g.items);
+  const { roadmap, 'course-plan': plan } = GUIDES;
+  const steps = TRACKS.map(
+    (t) =>
+      `<li><h2>${esc(t.name)}</h2><p>${esc(t.line)}</p><p><b>After this:</b> ${esc(t.can)} About ${Math.max(0.5, Math.round(hoursOf(t) * 2) / 2)} hours, twice as long if everything is new. You need: ${esc(t.needs)}.</p><p><a href="${pathOf(`#${t.id}1`)}">Begin with ${code(`${t.id}1`)} ${esc(titleOf(`${t.id}1`))}</a></p></li>`,
+  );
+  const weeks = [];
+  for (const part of COURSES.find((c) => c.id === plan.course).course.parts) {
+    const items = await Promise.all(part.items.map(describe));
+    weeks.push(
+      `<section><h3>${esc(part.title)}</h3>${part.text ? `<p>${esc(part.text)}</p>` : ''}<ul>${items.map((i) => `<li><a href="${pathOf(i.href) || i.href}">${esc(i.title)}</a> <span class="fine">${esc(i.kind)}</span></li>`).join('')}</ul></section>`,
+    );
+  }
+  const guide = (path, g, kind, middle) => ({
+    path,
+    title: g.title,
+    about: g.about,
+    kind,
+    body: wrap(
+      `<article><h1>${esc(g.h1)}</h1><p class="lede">${esc(g.lede)}</p><p>${button(`#${g.app}`, g.button)}</p>${middle}<div class="prose">${md(g.md)}</div></article>`,
+    ),
+  });
+  return [
+    guide('/guides/ros2-roadmap', roadmap, 'course', `<ol class="learn-steps">${steps.join('')}</ol>`),
+    guide('/guides/ros2-course-plan', plan, 'course', `<h2>The twelve weeks</h2>${weeks.join('')}`),
+    {
+      path: '/guides/ros2-interview-questions',
+      title: `ROS 2 interview and viva questions with answers (${asked.length})`,
+      about: `${asked.length} questions that are asked in ROS 2 interviews and lab exams, with short answers in plain English: nodes, topics, services, actions, QoS, packages, launch, URDF, tf2, SLAM and Nav2.`,
+      kind: 'questions',
+      questions: asked.map((q) => ({
+        '@type': 'Question',
+        name: q.q,
+        acceptedAnswer: { '@type': 'Answer', text: plain(q.a) },
+      })),
+      body: wrap(
+        `<h1>ROS 2 interview and viva questions, with answers</h1><p class="lede">${asked.length} questions from interviews and lab exams. The answers are as long as you would say them aloud.</p><p>${button('#exam/viva', 'Let the page ask you, ten at a time')}</p>${links(viva.map((g) => `<a href="#viva-${g.id}">${esc(g.name)}</a> ${g.items.length} questions`))}${viva.map((g) => `<section id="viva-${g.id}"><h2>${esc(g.name)}</h2>${g.items.map((q) => `<h3>${esc(q.q)}</h3><div class="prose">${md(q.a)}</div>`).join('')}</section>`).join('')}<section class="learn-end"><h2>The practical part</h2><p><a href="/programs">Nine complete example programs</a> that are asked for again and again.</p></section>`,
+      ),
+    },
+  ];
+}
+
+// ---- the front page, and pages that nobody should find with a search ----
+
+const front = {
+  path: '/',
+  title: 'NodeToRobot: learn ROS 2 free in the browser',
+  about:
+    'Learn ROS 2 by doing it: type real ros2 commands, write Python and C++ nodes, repair broken robots and drive a robot arm with real physics. Free, in the browser, nothing to install.',
+  body: '',
+  facts: [
+    { ...SITE, alternateName: ['Node To Robot', 'NodeToRobot ROS 2'], inLanguage: 'en', publisher: PERSON },
+    PERSON,
+    {
+      '@type': 'Course',
+      name: 'ROS 2, from the first command to a working robot',
+      description: `${TRACKS.length} tracks with ${ALL_IDS.length} levels in the browser: ${TRACKS.map((t) => t.name).join(', ')}. Free, without installation.`,
+      provider: PERSON,
+      url: urlOf('/levels'),
+      inLanguage: 'en',
+      isAccessibleForFree: true,
+      educationalLevel: 'Beginner to advanced',
+      teaches: TRACKS.map((t) => t.can),
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', category: 'Free' },
+      hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'online', courseWorkload: 'PT15H' },
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: FAQ.map(([q, a]) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: plain(a) },
+      })),
+    },
+  ],
+};
+const personal = [...PERSONAL].map((name) => ({
+  path: pathOf(`#${name}`),
+  name,
+  ...metaOf(name),
+  hidden: true,
+  body: '<p class="loading">Loading…</p>',
+}));
+const missing = {
+  path: '/404',
+  title: 'This page does not exist',
+  about: 'The address leads nowhere.',
+  hidden: true,
+  body: '<div class="wrap lost"><h1>That part is not in this kit</h1><p class="lede">The link points to a page that does not exist.</p><div class="row"><a class="btn big" href="/levels">See all levels</a><a class="btn big ghost" href="/learn">See all explanations</a></div></div>',
+  // The app tries once more: it knows, for example, levels whose title has changed.
+  retry: true,
+};
+
+/** Every page, in the order of the sitemap. */
+export async function allPages() {
+  const own = [];
+  for (const name of [
+    'start',
+    'levels',
+    'concepts',
+    'practice',
+    'tools',
+    'reference',
+    'drills',
+    'check',
+    'exam',
+    'teach',
+    'about',
+    'privacy',
+  ])
+    own.push(await appPage(name));
+  own.push(await appPage('film', { kind: 'film', picture: '/pics/film/poster.jpg' }));
+  return [
+    front,
+    ...own,
+    simulator(),
+    ...tools(),
+    ...(await concepts()),
+    ...(await levels()),
+    ...drills(),
+    ...(await challenges()),
+    ...errors(),
+    ...(await programs()),
+    ...(await benches()),
+    ...(await guides()),
+    ...personal,
+    missing,
+  ];
+}

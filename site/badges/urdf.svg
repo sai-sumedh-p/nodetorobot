@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="32" viewBox="0 0 236 32" role="img" aria-label="Open in the URDF viewer">
+  <title>Open in the URDF viewer</title>
+  <rect width="236" height="32" rx="8" fill="#17181a"/>
+  <path d="M8 0h26v32H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8z" fill="#ffc21a"/>
+  <g transform="translate(5 4) scale(.375)" fill="#1a1712" stroke-linecap="round">
+    <path d="M17 47L30 34" stroke="#1a1712" stroke-width="5.5" fill="none"/><circle cx="16" cy="48" r="7.5"/>
+    <path d="M41 20v-6" stroke="#1a1712" stroke-width="4.5"/><rect x="24" y="19" width="33" height="25" rx="9"/>
+    <g fill="#ffc21a"><circle cx="34.5" cy="31.5" r="3.8"/><circle cx="46.5" cy="31.5" r="3.8"/></g>
+  </g>
+  <text x="45" y="21" fill="#f3f2ee" font-family="Verdana,'DejaVu Sans',Geneva,sans-serif" font-size="12.5" font-weight="700" textLength="180">Open in the URDF viewer</text>
+</svg>

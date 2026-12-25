@@ -1,0 +1,1596 @@
+// The workbench: lesson on one side, robot, graph, code and terminals on the other.
+import { $, copy, h, icon, inline, md, paint, sound, toast, fill } from './dom.js';
+import { createMachine } from '../engine/index.js';
+import '../sim/index.js';
+import { PyClient } from '../py/client.js';
+import { CppClient } from '../cpp/client.js';
+import { cplusplus as cpp, python as link } from '../core/links.js';
+import { handoff } from '../core/notes.js';
+import { Session } from '../core/session.js';
+import { drive } from '../core/drive.js';
+import { store } from '../core/store.js';
+import { mountTerminal } from './terminal.js';
+import { FramesView, Graph, LogView, PlotView, RobotView } from './views.js';
+import { Files } from './editor.js';
+import { StepView } from './stepview.js';
+import { GitView, ProcView, TreeView } from './sysviews.js';
+import { ALL_IDS, TRACKS, partName, trackOf, skin } from '../content/tracks.js';
+import { code, goalOf, minutesOf, nickOf, titleOf } from '../content/levels.js';
+import { level } from '../content/index.js';
+import { decode } from '../content/errors.js';
+import { TrialPane } from './trialpane.js';
+import { CONCEPTS, conceptsOf } from '../content/concepts.js';
+import { go } from '../core/go.js';
+
+const VIEWS = {
+  robot: ['Robot', 'robot'],
+  graph: ['Graph', 'graph'],
+  frames: ['Frames', 'frames'],
+  plot: ['Plot', 'plot'],
+  log: ['Log', 'log'],
+  files: ['Code', 'code'],
+  tree: ['Folders', 'folder'],
+  procs: ['Programs', 'bars'],
+  git: ['History', 'branch'],
+  steps: ['Step by step', 'play'],
+};
+const MORE = { tree: TreeView, procs: ProcView, git: GitView, steps: StepView };
+const ROS = ['robot', 'graph', 'plot', 'log', 'files', 'frames'];
+const TABS = {
+  l: ['tree', 'files'],
+  p: ['files', 'steps'],
+  a: ['robot', 'graph'],
+  b: ['robot', 'graph', 'plot', 'log'],
+  c: ['robot', 'graph', 'plot', 'log', 'files'],
+  x: ['files', 'graph', 'log'],
+};
+const tabsFor = (id) => [...((/^[a-z]\d$/.test(id) && TABS[id[0]]) || ROS)];
+const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+export async function bench(root, id, given) {
+  const mode =
+    id === 'sandbox'
+      ? 'sandbox'
+      : id.startsWith('drill')
+        ? 'drill'
+        : id.startsWith('challenge-')
+          ? 'challenge'
+          : id.startsWith('exam-')
+            ? 'exam'
+            : 'level';
+  const def =
+    given ||
+    (mode === 'level'
+      ? await level(id)
+      : mode === 'sandbox'
+        ? (await import('../content/sandbox.js')).default
+        : mode === 'challenge'
+          ? await (await import('../content/challenges.js')).challenge(id.slice(10))
+          : mode === 'exam'
+            ? await (await import('../content/exam.js')).examTask(id.slice(5))
+            : await (await import('../content/drills.js')).drill(id.slice(6)));
+  const B = new Bench(root, id, mode, def);
+  await B.open();
+  return () => B.close();
+}
+
+class Bench {
+  constructor(root, id, mode, def) {
+    this.root = root;
+    this.id = id;
+    this.mode = mode;
+    this.def = def;
+    this.views = new Map();
+    this.shown = [];
+    this.terms = new Map();
+    this.boss = mode === 'drill' || !!def.boss;
+    const r =
+      mode === 'level'
+        ? trackOf(id)
+        : TRACKS.find(
+            (x) =>
+              x.id === (mode === 'drill' ? 'b' : mode === 'challenge' ? 'm' : mode === 'exam' ? 'c' : 'a'),
+          );
+    this.color = r;
+  }
+
+  // ---- layout ----
+  async open() {
+    const { color } = this;
+    this.tabs = this.def.tabs || tabsFor(this.id);
+    const saved = store.files(this.id);
+    this.el = h('div', {
+      class: `bench${this.boss ? ' is-boss' : ''}`,
+      'data-pane': 'lesson',
+      style: skin(color),
+    });
+    this.el.bench = this;
+    this.lesson = h('section', { class: 'lesson', 'aria-label': 'Lesson', tabindex: -1 });
+    this.zone = h('div', { class: 'view-zone' });
+    this.viewTabs = h('div', { class: 'strip', role: 'toolbar', 'aria-label': 'Views' });
+    this.panes = h('div', { class: 'view-panes' });
+    this.zone.append(this.viewTabs, this.panes);
+    this.termZone = h('div', { class: 'term-zone' });
+    this.termTabs = h('div', { class: 'strip dark', role: 'toolbar', 'aria-label': 'Terminals' });
+    this.termBox = h('div', { class: 'term-grid' });
+    this.termZone.append(this.termTabs, this.termBox, this.touchKeys());
+    this.right = h('div', { class: 'bench-right' }, this.zone, this.splitter('h'), this.termZone);
+    this.el.append(
+      this.bar(),
+      h('div', { class: 'bench-main' }, this.lesson, this.splitter('v'), this.right),
+      this.mobileNav(),
+    );
+    this.root.append(this.el);
+    link.onState = (s, x) => this.loading('py', s, x);
+    cpp.onState = (s, x) => this.loading('cpp', s, x);
+    this.ro = new ResizeObserver(() => this.fitViews());
+    this.ro.observe(this.panes);
+    await this.begin(saved);
+    this.key = (e) => this.shortcut(e);
+    addEventListener('keydown', this.key);
+    this.beat = setInterval(() => this.tick(), 160);
+    this.saver = setInterval(() => this.persist(), 4000);
+  }
+
+  async begin(saved) {
+    this.judged = 0;
+    this.S = new Session({
+      id: this.id,
+      def: this.def,
+      makeSys: (o) => {
+        const sys = createMachine(o);
+        sys.py = new PyClient(sys, link);
+        sys.cpp = new CppClient(sys, cpp);
+        return sys;
+      },
+    });
+    const { S } = this;
+    S.on('term', (t) => this.addTerm(t));
+    S.on('step', (i) => this.stepDone(i));
+    S.on('finish', () => this.finish());
+    S.on('wrong', () => sound('no', store.data.set.sound));
+    S.on('tell', (t) => this.tell(t));
+    S.on('part', () => {
+      this.renderGoals();
+      sound('tick', store.data.set.sound);
+    });
+    await S.start({
+      files: saved?.files || null,
+      at: this.mode === 'level' && saved?.at && saved.at < this.def.steps.length ? saved.at : 0,
+    });
+    const { sys } = S;
+    this.sys = sys;
+    if (this.def.py) link.start().catch(() => {});
+    if (this.def.cpp && cpp.can) cpp.start().catch(() => {});
+    sys.on('done', (e) => this.coach(e));
+    sys.on('window', (w) => {
+      const v = {
+        rviz: 'robot',
+        graph: 'graph',
+        plot: 'plot',
+        log: 'log',
+        frames: 'frames',
+        joints: 'robot',
+      }[w.kind];
+      if (v) this.show(v, true);
+    });
+    sys.on('edit', () => this.show('files', true));
+    sys.on('bag', (b) => this.offerBag(b));
+    sys.on('ttyclose', () => {});
+    S.on('terms', () => this.drawTerms());
+    this.drawTabs();
+    const want = S.step?.views || this.def.views || ['robot'];
+    for (const v of want) this.show(v, true, true);
+    if (this.def.open)
+      (this.views.get('files')?.view || this.make('files')).show(this.def.open.replace('~', sys.fs.home));
+    this.d = drive(sys, {
+      onFrame: (dt) => {
+        for (const v of this.shown) this.views.get(v)?.view.frame?.(dt);
+        this.judge();
+      },
+    });
+    this.t0 = performance.now();
+    this.renderLesson();
+    this.takeRecording();
+    if (this.mode === 'level' && saved?.at)
+      this.note(
+        `Welcome back. Your files are here, and you are at step ${S.at + 1}. Programs that were running have stopped, so start them again.`,
+      );
+    setTimeout(() => {
+      this.terms.get(S.ttys[0])?.ui?.focus();
+    }, 300);
+  }
+
+  // The learner's own packages as a project for a real computer.
+  async takeHome() {
+    const { takeHome } = await import('../data/project.js');
+    const files = takeHome(this.sys.fs, {
+      name:
+        this.mode === 'sandbox'
+          ? 'my_ros2_ws'
+          : this.mode === 'exam'
+            ? 'lab_exam'
+            : `level_${code(this.id).replace('.', '_')}`,
+    });
+    if (!files) {
+      toast('There is no package in ~/ros2_ws/src yet');
+      return;
+    }
+    const { save, zip } = await import('../data/zip.js');
+    save(`${files[0].name.split('/')[0]}.zip`, zip(files), 'application/zip');
+  }
+  get hasPackages() {
+    const { fs } = this.sys;
+    const d = `${fs.home}/ros2_ws/src`;
+    return fs.isDir(d) && fs.files(d).some((p) => p.endsWith('/package.xml'));
+  }
+
+  // A recording was made: look at it, or take it along as a real file.
+  offerBag({ dir, bag }) {
+    if (!bag.msgs.length) return;
+    this.bagNote?.remove();
+    const name = dir.split('/').pop();
+    const get = async () => {
+      const { exportRecording } = await import('../data/bagfile.js');
+      return exportRecording(this.sys, bag);
+    };
+    const el = (this.bagNote = h(
+      'div',
+      { class: 'bag-note', role: 'status' },
+      h('p', {}, h('b', {}, name), ` is recorded: ${bag.msgs.length} messages.`),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'mini',
+          onclick: async () => {
+            handoff.show = { name: `${name}.mcap`, bytes: await get() };
+            el.remove();
+            go('#tools/recording');
+          },
+        },
+        'Open it in the viewer',
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'mini',
+          onclick: async () => {
+            const { save } = await import('../data/zip.js');
+            save(`${name}.mcap`, await get());
+          },
+        },
+        'Save as .mcap',
+      ),
+      h(
+        'button',
+        { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => el.remove() },
+        icon('x', 16),
+      ),
+    ));
+    this.termZone.prepend(el);
+  }
+  // Brings a file from the recording viewer into the sandbox.
+  async takeRecording() {
+    const rec = handoff.recording;
+    if (!rec || this.mode !== 'sandbox') return;
+    handoff.recording = null;
+    const { importRecording } = await import('../data/bagfile.js');
+    const { saveBag } = await import('../engine/cli2.js');
+    const dir = `${this.sys.fs.home}/${rec.name.replace(/\.(mcap|db3)$/, '').replace(/\W+/g, '_')}`;
+    if (this.sys.fs.exists(dir)) this.sys.fs.rm(dir, { recursive: true });
+    saveBag(this.sys, this.sys.fs, dir, importRecording(this.sys, rec));
+    toast('Your recording is here. Play it with ros2 bag play.');
+    this.runIn(1, `ros2 bag play ~/${dir.split('/').pop()} --clock`);
+  }
+
+  close() {
+    this.closed = true;
+    this.persist();
+    clearInterval(this.beat);
+    clearInterval(this.saver);
+    removeEventListener('keydown', this.key);
+    this.ro.disconnect();
+    this.d?.stop();
+    for (const v of this.views.values()) v.view.destroy?.();
+    for (const t of this.terms.values()) t.ui?.dispose();
+    this.S?.dispose();
+    link.onState = null;
+    cpp.onState = null;
+    this.dlg?.remove();
+  }
+  async restart() {
+    store.saveFiles(this.id, null);
+    this.d.stop();
+    for (const v of this.views.values()) {
+      v.view.destroy?.();
+      v.el.remove();
+    }
+    this.views.clear();
+    this.shown = [];
+    for (const t of this.terms.values()) {
+      t.ui?.dispose();
+      t.el.remove();
+    }
+    this.terms.clear();
+    this.S.dispose();
+    this.decoded = null;
+    await this.begin(null);
+    toast(
+      this.mode === 'challenge'
+        ? 'The original files are back'
+        : this.mode === 'exam'
+          ? 'You begin with an empty computer'
+          : 'The level starts from the beginning',
+    );
+  }
+  persist() {
+    if (!(this.def.keep || this.mode === 'sandbox') || !this.S || this.S.over) return;
+    const files = this.sys.fs.export();
+    for (const k of Object.keys(files))
+      if (
+        /\/(build|log|\.ros)\//.test(k) ||
+        k.endsWith('.mcap') ||
+        k.endsWith('.pgm') ||
+        (this.mode === 'level' && k.includes('/install/'))
+      )
+        delete files[k];
+    const key = JSON.stringify(files);
+    if (key.length > 900000 || (key === this.lastSave && this.lastAt === this.S.at)) return;
+    this.lastSave = key;
+    this.lastAt = this.S.at;
+    if (this.S.at || this.mode === 'sandbox' || this.touched)
+      store.saveFiles(this.id, { at: this.S.at, files });
+  }
+
+  bar() {
+    const b = (label, ic, on, extra = {}) =>
+      h(
+        'button',
+        { type: 'button', class: 'icon-btn', title: label, 'aria-label': label, onclick: on, ...extra },
+        icon(ic),
+      );
+    this.dots = h('ol', { class: 'dots', 'aria-hidden': 'true' });
+    this.timer = h('span', { class: 'timer' });
+    this.pyChip = h('span', { class: 'py-chip', hidden: true, role: 'status' });
+    this.playBtn = b('Pause the simulation', 'pause', () => {
+      const s = this.sys.sched;
+      s.paused = !s.paused;
+      this.playBtn.replaceChildren(icon(s.paused ? 'play' : 'pause'));
+      const t = s.paused ? 'Continue the simulation' : 'Pause the simulation';
+      this.playBtn.title = t;
+      this.playBtn.setAttribute('aria-label', t);
+    });
+    this.speedBtn = h(
+      'button',
+      {
+        type: 'button',
+        class: 'speed',
+        title: 'Simulation speed',
+        'aria-label': 'Simulation speed, 1 times',
+        onclick: () => {
+          const s = this.sys.sched;
+          s.speed = { 1: 2, 2: 4, 4: 1 }[s.speed];
+          this.speedBtn.textContent = `${s.speed}×`;
+          this.speedBtn.setAttribute('aria-label', `Simulation speed, ${s.speed} times`);
+          if (link.state === 'ready') link.w.postMessage({ t: 'speed', speed: s.speed });
+        },
+      },
+      '1×',
+    );
+    const mute = b('Sound', store.data.set.sound ? 'sound' : 'mute', () => {
+      store.set('sound', !store.data.set.sound);
+      mute.replaceChildren(icon(store.data.set.sound ? 'sound' : 'mute'));
+      sound('tick', store.data.set.sound);
+    });
+    const theme = b('Light or dark', 'theme', () => {
+      const dark =
+        getComputedStyle(document.body).colorScheme.includes('dark') &&
+        matchMedia('(prefers-color-scheme: dark)').matches;
+      const now =
+        store.data.set.theme === 'auto'
+          ? dark || matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light'
+          : store.data.set.theme;
+      store.set('theme', now === 'dark' ? 'light' : 'dark');
+    });
+    const t =
+      this.mode === 'level'
+        ? [h('span', { class: 'code-tag' }, code(this.id)), h('b', {}, titleOf(this.id))]
+        : [h('b', {}, this.mode === 'sandbox' ? 'Sandbox' : this.def.title)];
+    return h(
+      'header',
+      { class: 'bench-bar' },
+      h(
+        'a',
+        {
+          class: 'back',
+          href:
+            { drill: '#drills', challenge: '#practice', sandbox: '#practice', exam: '#exam' }[this.mode] ||
+            '#levels',
+          'aria-label':
+            {
+              drill: 'All drills',
+              challenge: 'Back to practice',
+              sandbox: 'Back to practice',
+              exam: 'Back to the lab exam',
+            }[this.mode] || 'All levels',
+        },
+        icon('left'),
+        h(
+          'span',
+          {},
+          { drill: 'Drills', challenge: 'Practice', sandbox: 'Practice', exam: 'Lab exam' }[this.mode] ||
+            'Levels',
+        ),
+      ),
+      h('div', { class: 'bench-title' }, t),
+      this.dots,
+      this.pyChip,
+      this.timer,
+      h(
+        'div',
+        { class: 'bench-tools' },
+        this.playBtn,
+        this.speedBtn,
+        this.mode === 'sandbox' &&
+          b('Save my packages as a project for my own computer', 'save', () => this.takeHome()),
+        b(
+          this.mode === 'sandbox'
+            ? 'Empty the sandbox'
+            : this.mode === 'challenge'
+              ? 'Bring back the original files'
+              : this.mode === 'exam'
+                ? 'Begin again with an empty computer'
+                : 'Restart this level',
+          'reset',
+          () => this.confirmReset(),
+        ),
+        b('Report a problem', 'flag', () => this.report()),
+        mute,
+        theme,
+      ),
+    );
+  }
+  // Where the person is, and the last lines of the terminal, go with the report.
+  report() {
+    const t = this.active;
+    const screen = (t?.log || [])
+      .slice(-3)
+      .map((e) => `$ ${e.line}\n${e.out.slice(-1500)}`)
+      .join('\n')
+      .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+      .replace(/[\x00-\x08\x0b-\x1f]/g, '');
+    const n = this.def.steps?.length;
+    import('./feedback.js').then((m) =>
+      m.feedback({
+        about: this.mode === 'level' && n ? `step ${Math.min(n, this.S.at + 1)} of ${n}` : '',
+        screen,
+      }),
+    );
+  }
+  confirmReset() {
+    const d = h(
+      'dialog',
+      { class: 'sheet' },
+      h(
+        'h2',
+        {},
+        this.mode === 'sandbox'
+          ? 'Empty the sandbox?'
+          : this.mode === 'challenge'
+            ? 'Bring back the original files?'
+            : this.mode === 'exam'
+              ? 'Begin again?'
+              : 'Start this level again?',
+      ),
+      h(
+        'p',
+        {},
+        this.mode === 'sandbox'
+          ? 'This stops every program and deletes the files you made here. It cannot be undone.'
+          : this.mode === 'exam'
+            ? 'This stops every program and deletes what you have written here.'
+            : `This stops every program and brings back the original files. Changes you made here are lost.${this.mode === 'challenge' ? ' Your medals stay.' : ''}`,
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            onclick: () => {
+              d.close();
+              this.restart();
+            },
+          },
+          this.mode === 'sandbox' ? 'Delete my files' : 'Start again',
+        ),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => d.close() }, 'Keep working'),
+      ),
+    );
+    document.body.append(d);
+    d.addEventListener('close', () => d.remove());
+    d.showModal();
+  }
+  // Says in the bar what is still on its way: Python, or the C++ compiler.
+  loading(what, s, x) {
+    const pct = (v) => `${Math.round(Math.min(1, v || 0) * 100)} %`;
+    const t =
+      what === 'py'
+        ? x > 0.995 && s !== 'failed' && s !== 'ready' && s !== 'off'
+          ? 'Python is starting'
+          : {
+              loading: `Python ${pct(x)}`,
+              runtime: `Python ${pct(x)}`,
+              modules: 'Python is starting',
+              failed: 'Python could not load',
+            }[s]
+        : { loading: `C++ compiler ${pct(x)}`, failed: 'The C++ compiler could not load' }[s];
+    const w = (this.waits ??= {});
+    if (t) w[what] = t;
+    else delete w[what];
+    const all = Object.values(w);
+    this.pyChip.hidden = !all.length;
+    const text = all.join(' · ');
+    if (this.pyChip.textContent !== text) this.pyChip.textContent = text;
+  }
+
+  splitter(dir) {
+    const v = dir === 'v';
+    const s = h('div', {
+      class: `split ${dir}`,
+      role: 'separator',
+      tabindex: 0,
+      'aria-orientation': v ? 'vertical' : 'horizontal',
+      'aria-label': v ? 'Resize the lesson' : 'Resize the terminals',
+      'aria-valuemin': v ? 22 : 16,
+      'aria-valuemax': v ? 62 : 82,
+      'aria-valuenow': v ? 36 : 57,
+    });
+    const set = (x) => {
+      const k = v ? '--lesson' : '--views';
+      const n = Math.min(v ? 62 : 82, Math.max(v ? 22 : 16, x));
+      this.el.style.setProperty(k, `${n}%`);
+      s.val = n;
+      s.setAttribute('aria-valuenow', String(Math.round(n)));
+    };
+    s.addEventListener('pointerdown', (e) => {
+      s.setPointerCapture(e.pointerId);
+      s.on = true;
+      document.body.classList.add('dragging');
+    });
+    s.addEventListener('pointermove', (e) => {
+      if (!s.on) return;
+      const b = (v ? this.el.querySelector('.bench-main') : this.right).getBoundingClientRect();
+      set(v ? ((e.clientX - b.left) / b.width) * 100 : ((e.clientY - b.top) / b.height) * 100);
+    });
+    const up = () => {
+      s.on = false;
+      document.body.classList.remove('dragging');
+    };
+    s.addEventListener('pointerup', up);
+    s.addEventListener('pointercancel', up);
+    s.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: -3, ArrowUp: -3, ArrowRight: 3, ArrowDown: 3 }[e.key];
+      if (d) {
+        e.preventDefault();
+        set((s.val ?? (v ? 35 : 56)) + d);
+      }
+    });
+    return s;
+  }
+
+  // ---- views ----
+  make(name) {
+    const el = h('div', { class: `view v-${name}`, role: 'region', 'aria-label': VIEWS[name][0] });
+    this.panes.append(el);
+    const { sys } = this;
+    const o = this.def.stage || {};
+    const view =
+      name === 'robot'
+        ? new RobotView(el, sys, o)
+        : name === 'graph'
+          ? new Graph(el, sys, {
+              onPick: (v) => this.inspect(v),
+              // Where finding the fault is the task, the picture does not give it away.
+              explain: !this.def.boss && this.mode !== 'exam',
+            })
+          : name === 'frames'
+            ? new FramesView(el, sys)
+            : name === 'plot'
+              ? new PlotView(el, sys)
+              : name === 'log'
+                ? new LogView(el, sys)
+                : MORE[name]
+                  ? new MORE[name](el, sys, {
+                      tty: () => this.active || this.S.ttys[0],
+                      path: () => this.views.get('files')?.view.open,
+                    })
+                  : new Files(el, sys, {
+                      onSave: () => {
+                        this.touched = true;
+                      },
+                    });
+    this.views.set(name, { el, view });
+    return view;
+  }
+  get room() {
+    return this.panes.clientWidth >= 720 ? 2 : 1;
+  }
+  show(name, keep = false, quiet = false) {
+    if (!this.tabs.includes(name)) this.tabs.push(name);
+    if (!this.views.has(name)) this.make(name);
+    if (this.shown.includes(name)) {
+      if (!keep && this.shown.length > 1) this.shown = this.shown.filter((x) => x !== name);
+    } else if (this.shown.length < this.room) this.shown.push(name);
+    else this.shown[this.shown.length - 1] = name;
+    this.layoutViews();
+    if (!quiet && matchMedia('(max-width: 900px)').matches && this.el.dataset.pane !== 'lesson')
+      this.pane(name === 'files' ? 'files' : 'views');
+  }
+  layoutViews() {
+    const order = this.tabs;
+    this.shown.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    if (this.shown.includes('files')) this.shown.sort((a, b) => (b === 'files') - (a === 'files'));
+    for (const [n, v] of this.views) {
+      v.el.hidden = !this.shown.includes(n);
+      v.el.style.order = this.shown.indexOf(n);
+    }
+    this.panes.dataset.n = this.shown.length;
+    this.drawTabs();
+  }
+  fitViews() {
+    if (this.shown.length > this.room) {
+      this.shown = this.shown.slice(0, this.room);
+      this.layoutViews();
+    }
+  }
+  drawTabs() {
+    this.viewTabs.replaceChildren(
+      ...this.tabs.map((n) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'tab',
+            'aria-pressed': String(this.shown.includes(n)),
+            onclick: () => this.show(n),
+          },
+          icon(VIEWS[n][1], 17),
+          VIEWS[n][0],
+        ),
+      ),
+    );
+  }
+  inspect(v) {
+    const c = v.kind === 'node' ? `ros2 node info ${v.label}` : `ros2 topic info ${v.label} --verbose`;
+    const t = this.S.ttys.find((x) => !x.busy);
+    if (t) {
+      this.runIn(this.S.ttys.indexOf(t) + 1, c);
+    } else toast('Every terminal is busy. Open another one to look at this.');
+  }
+
+  // ---- terminals ----
+  addTerm(t) {
+    const el = h('div', { class: 'term' });
+    const host = h('div', { class: 'term-host' });
+    el.append(host);
+    this.termBox.append(el);
+    const e = { el, t };
+    this.terms.set(t, e);
+    this.active = t;
+    mountTerminal(host, t, {
+      size: innerWidth < 500 ? 12.5 : 14,
+      label: `Terminal ${this.S.ttys.length}`,
+    }).then((ui) => {
+      e.ui = ui;
+      if (this.active === t && this.S?.at) ui.focus();
+    });
+    el.addEventListener('focusin', () => {
+      this.active = t;
+      this.drawTerms(true);
+    });
+    t.onClose = () => {
+      if (this.S.ttys.length < 2) return false;
+      this.closeTerm(t);
+      return true;
+    };
+    this.drawTerms();
+  }
+  closeTerm(t) {
+    const e = this.terms.get(t);
+    e.ui?.dispose();
+    e.el.remove();
+    this.terms.delete(t);
+    this.S.dropTerm(t);
+    if (this.active === t) this.active = this.S.ttys.at(-1);
+    this.drawTerms();
+  }
+  title(t) {
+    if (!t.busy) return t.shell.host === 'robot' ? 'robot' : 'ready';
+    const w = t.title.split(/\s+/);
+    return w[0] === 'ros2'
+      ? (w[1] === 'run' ? w[3] : w[1] === 'launch' ? w.at(2).split('/').pop() : `${w[1]} ${w[2] || ''}`) ||
+          w[1]
+      : w[0].split('/').pop();
+  }
+  drawTerms(light) {
+    const list = this.S?.ttys || [];
+    const split =
+      this.termBox.clientWidth >= 620 &&
+      list.length > 1 &&
+      list.length <= Math.floor(this.termBox.clientWidth / 330);
+    this.termBox.dataset.split = String(split);
+    this.termBox.style.setProperty('--n', split ? list.length : 1);
+    for (const t of list) this.terms.get(t)?.el.classList.toggle('on', split || t === this.active);
+    const key = list.map((t) => `${this.title(t)}${t.busy}${t === this.active}`).join('|') + split;
+    if (light && key === this.termKey) return;
+    this.termKey = key;
+    this.termTabs.replaceChildren(
+      ...list.map((t, i) =>
+        h(
+          'span',
+          { class: `term-tab${t === this.active ? ' on' : ''}` },
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'tab',
+              'aria-pressed': String(t === this.active),
+              title: `Terminal ${i + 1} (Alt+${i + 1})`,
+              onclick: () => {
+                this.active = t;
+                this.drawTerms();
+                this.terms.get(t).ui?.focus();
+              },
+            },
+            h('i', { class: t.busy ? 'busy' : '' }),
+            `${i + 1}`,
+            h('span', {}, this.title(t)),
+          ),
+          list.length > 1 &&
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'x',
+                'aria-label': `Close terminal ${i + 1}`,
+                onclick: () => this.closeTerm(t),
+              },
+              icon('x', 14),
+            ),
+        ),
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'tab add',
+          'aria-label': 'Open another terminal',
+          title: 'Open another terminal',
+          onclick: () => this.S.addTerm(),
+        },
+        icon('plus', 17),
+      ),
+    );
+  }
+  async runIn(n, cmd) {
+    while (this.S.ttys.length < n) await this.S.addTerm();
+    const t = this.S.ttys[n - 1];
+    this.active = t;
+    this.drawTerms();
+    this.pane('term');
+    if (t.busy) {
+      toast(
+        `Terminal ${n} is busy with ${this.title(t)}. Press Ctrl+C there first, or use another terminal.`,
+      );
+      this.terms.get(t).ui?.focus();
+      return;
+    }
+    t.submit(cmd);
+    this.terms.get(t).ui?.focus();
+  }
+  touchKeys() {
+    const k = (label, data) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          onclick: () => {
+            const u = this.terms.get(this.active);
+            this.active?.input(data);
+            u?.ui?.focus();
+          },
+        },
+        label,
+      );
+    return h(
+      'div',
+      { class: 'touch-keys', role: 'toolbar', 'aria-label': 'Terminal keys' },
+      k('Tab', '\t'),
+      k('Ctrl+C', '\x03'),
+      k('↑', '\x1b[A'),
+      k('↓', '\x1b[B'),
+      k('←', '\x1b[D'),
+      k('→', '\x1b[C'),
+      k('/', '/'),
+      k('-', '-'),
+      k('"', '"'),
+    );
+  }
+  mobileNav() {
+    const look = this.tabs.find((t) => t !== 'files');
+    const b = (p, label, ic) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          'data-to': p,
+          'aria-pressed': String(p === 'lesson'),
+          onclick: () => {
+            if (p === 'files') {
+              if (!this.shown.includes('files')) {
+                this.shown = [];
+                this.show('files', true, true);
+              }
+            } else if (p === 'views' && this.shown[0] === 'files') {
+              this.shown = [];
+              this.show(look, true, true);
+            }
+            this.pane(p);
+          },
+        },
+        icon(ic),
+        label,
+      );
+    return (this.nav = h(
+      'nav',
+      { class: 'bench-nav', 'aria-label': 'Workbench' },
+      b('lesson', 'Lesson', 'log'),
+      b('term', 'Terminal', 'term'),
+      look && b('views', ...VIEWS[look]),
+      this.tabs.includes('files') && b('files', 'Code', 'code'),
+    ));
+  }
+  pane(p) {
+    this.el.dataset.pane = p;
+    for (const x of this.nav.querySelectorAll('button'))
+      x.setAttribute('aria-pressed', String(x.dataset.to === p));
+    if (p === 'term') this.terms.get(this.active)?.ui?.refit();
+  }
+  shortcut(e) {
+    if (e.altKey && /^[1-6]$/.test(e.key)) {
+      const t = this.S.ttys[Number(e.key) - 1];
+      if (t) {
+        e.preventDefault();
+        this.active = t;
+        this.drawTerms();
+        this.terms.get(t).ui?.focus();
+      }
+    }
+  }
+
+  // ---- lesson ----
+  renderLesson() {
+    const { def, S, mode, id } = this;
+    const L = this.lesson;
+    const next = S.at;
+    this.stepEls = [];
+    this.dots.replaceChildren(
+      ...(mode === 'level' && !def.boss
+        ? def.steps.map((_, i) => h('li', { class: i < next ? 'done' : i === next ? 'now' : '' }))
+        : []),
+    );
+    const head =
+      mode === 'level'
+        ? h(
+            'header',
+            { class: 'lesson-head' },
+            h('h1', {}, titleOf(id)),
+            h('p', { class: 'goal' }, goalOf(id)),
+            h(
+              'p',
+              { class: 'meta' },
+              `“${nickOf(id)}” About ${minutesOf(id)} minutes. Your reward: the ${partName(id).toLowerCase()}.`,
+            ),
+            this.more(id),
+          )
+        : h(
+            'header',
+            { class: 'lesson-head' },
+            h('h1', {}, def.title),
+            def.goal && h('p', { class: 'goal' }, def.goal),
+          );
+    if (def.cpp && !cpp.can)
+      head.append(
+        h(
+          'p',
+          { class: 'old-browser' },
+          h('b', {}, 'Your browser cannot run the C++ programs of this level. '),
+          'It needs at least Chrome or Edge 137, Firefox 153 or Safari 27. You can read the level here, and come back with a newer browser.',
+        ),
+      );
+    L.replaceChildren(head);
+    if (def.report) L.append(h('div', { class: 'ticket report', html: md(def.report) }));
+    if (def.md) L.append(h('div', { class: 'prose', html: md(def.md) }));
+    if (mode === 'sandbox') {
+      L.append(this.recipes());
+      return;
+    }
+    if (mode === 'challenge') {
+      (this.trial = new TrialPane(this)).render(L);
+      return;
+    }
+    const list = h('ol', { class: `steps${def.boss || mode === 'drill' ? ' single' : ''}` });
+    def.steps.forEach((s, i) => {
+      const el = h('li', { class: 'step' });
+      this.stepEls.push(el);
+      list.append(el);
+      this.renderStep(i);
+    });
+    L.append(list, (this.coachBox = h('div', { class: 'coach', hidden: true, role: 'status' })));
+  }
+
+  // Explanations that belong to a level. They open beside it, so that nobody loses the place.
+  more(id) {
+    const l = conceptsOf(id)
+      .slice(0, 4)
+      .map((x) => CONCEPTS.get(x));
+    return l.length
+      ? h(
+          'p',
+          { class: 'read-more' },
+          'To read: ',
+          l.map((c, i) => [
+            i ? ', ' : '',
+            h('a', { href: `#concepts/${c.id}`, target: '_blank', rel: 'noopener' }, c.name),
+          ]),
+        )
+      : null;
+  }
+
+  renderStep(i) {
+    const { def, S } = this;
+    const s = def.steps[i];
+    const el = this.stepEls[i];
+    const state = i < S.at ? 'done' : i === S.at ? 'now' : 'later';
+    el.className = `step ${state}`;
+    const single = def.boss || this.mode === 'drill';
+    const num = single
+      ? null
+      : h(
+          'span',
+          { class: 'num', 'aria-hidden': 'true' },
+          state === 'done' ? icon('check', 18) : String(i + 1),
+        );
+    const title = single ? null : h('h2', {}, s.t);
+    if (state === 'later') {
+      el.replaceChildren(num, title);
+      return;
+    }
+    const body = h('div', { class: 'prose', html: md(s.md || '') });
+    const kids = [num, title, body];
+    const shown = s.seq.filter((x) => x.shown);
+    if (shown.length)
+      kids.push(
+        h(
+          'div',
+          { class: 'cmds' },
+          shown.map((x) => this.cmd(x)),
+        ),
+      );
+    if (s.ask) kids.push(this.ask(s, state === 'done'));
+    if (s.do)
+      kids.push(
+        h(
+          'p',
+          { class: 'do' },
+          icon(state === 'done' ? 'check' : 'right', 18),
+          h('span', { html: inline(s.do) }),
+        ),
+      );
+    if (s.goals?.length) kids.push((this.goalList = h('ul', { class: 'goals' })));
+    if (state === 'now' && !s.ask) kids.push(this.help(s));
+    if (s.deep)
+      kids.push(
+        h(
+          'details',
+          { class: 'deep' },
+          h('summary', {}, icon('layers', 18), 'Under the hood'),
+          h('div', { class: 'prose', html: md(s.deep) }),
+        ),
+      );
+    el.replaceChildren(...kids.filter(Boolean));
+    if (s.goals?.length) {
+      if (state === 'now') this.renderGoals();
+      else
+        this.goalList.replaceChildren(
+          ...s.goals.map((g) =>
+            h(
+              'li',
+              { class: 'ok' },
+              h('span', { class: 'box' }, icon('check', 16)),
+              h('span', { html: inline(g) }),
+            ),
+          ),
+        );
+    }
+  }
+  renderGoals() {
+    const s = this.S.step;
+    if (!s?.goals?.length || !this.goalList) return;
+    const p = this.S.passed || new Set();
+    this.goalList.replaceChildren(
+      ...s.goals.map((g, i) =>
+        h(
+          'li',
+          { class: p.has(i) ? 'ok' : '' },
+          h('span', { class: 'box' }, p.has(i) && icon('check', 16)),
+          h('span', { html: inline(g) }),
+        ),
+      ),
+    );
+  }
+  cmd(x) {
+    return h(
+      'div',
+      { class: 'cmd' },
+      h('span', { class: 'cmd-t' }, `Terminal ${x.t}`),
+      h('code', { html: paint('sh', x.c) }),
+      h(
+        'button',
+        { type: 'button', class: 'mini', 'aria-label': `Copy: ${x.c}`, onclick: () => copy(x.c) },
+        icon('copy', 16),
+      ),
+      h(
+        'button',
+        { type: 'button', class: 'mini go', onclick: () => this.runIn(x.t, x.c) },
+        icon('play', 14),
+        'Run',
+      ),
+    );
+  }
+  file(x) {
+    return h(
+      'div',
+      { class: 'cmd filebox' },
+      h('span', { class: 'cmd-t' }, x.put),
+      h(
+        'pre',
+        { tabindex: 0 },
+        h('code', {
+          html: paint(
+            {
+              py: 'py',
+              yaml: 'yaml',
+              xml: 'xml',
+              urdf: 'xml',
+              xacro: 'xml',
+              srdf: 'xml',
+              cpp: 'cpp',
+              hpp: 'cpp',
+              txt: 'cmake',
+              sh: 'sh',
+            }[x.put.split('.').pop()] || '',
+            x.text,
+          ),
+        }),
+      ),
+      h('button', { type: 'button', class: 'mini', onclick: () => copy(x.text) }, icon('copy', 16), 'Copy'),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'mini go',
+          onclick: async () => {
+            const p = x.put.replace('~', this.sys.fs.home);
+            this.sys.fs.put(p, x.text, { sys: false });
+            this.show('files', true);
+            await this.views.get('files').view.show(p);
+            toast(`Wrote ${x.put.split('/').pop()}`);
+          },
+        },
+        icon('save', 16),
+        'Put it in the file',
+      ),
+    );
+  }
+  // Lines that belong into a file that is there already.
+  insert(x) {
+    return h(
+      'div',
+      { class: 'cmd filebox' },
+      h('span', { class: 'cmd-t' }, x.edit),
+      h('p', { class: 'fine' }, 'Add below ', h('code', {}, x.from), ':'),
+      h('pre', { tabindex: 0 }, h('code', { html: paint('py', x.add) })),
+      h('button', { type: 'button', class: 'mini', onclick: () => copy(x.add) }, icon('copy', 16), 'Copy'),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'mini go',
+          onclick: async () => {
+            const { fs } = this.sys;
+            const p = x.edit.replace('~', fs.home);
+            if (!fs.isFile(p)) {
+              toast('Make the package first');
+              return;
+            }
+            const t = fs.read(p);
+            if (t.includes(x.add.trim())) {
+              toast('These lines are there already');
+              return;
+            }
+            if (!t.includes(x.from)) {
+              toast('The place was not found. Add the lines yourself.');
+              return;
+            }
+            fs.write(
+              p,
+              t.replace(x.from, () => x.to),
+            );
+            this.show('files', true);
+            await this.views.get('files').view.show(p);
+            toast(`Added to ${p.split('/').pop()}`);
+          },
+        },
+        icon('save', 16),
+        'Put it in the file',
+      ),
+    );
+  }
+  help(s) {
+    const box = h('div', { class: 'help' });
+    const out = h('div', { class: 'help-out', 'aria-live': 'polite' });
+    let n = 0;
+    const hidden = s.seq.filter((x) => x.shown === false && (x.c || x.put || x.add));
+    const hintBtn = s.hints.length
+      ? h(
+          'button',
+          {
+            type: 'button',
+            class: 'mini',
+            onclick: () => {
+              if (n < s.hints.length) {
+                out.append(h('p', { class: 'hint', html: inline(s.hints[n]) }));
+                n++;
+                this.S.hints++;
+                hintBtn.lastChild.textContent = n < s.hints.length ? 'Another hint' : 'No more hints';
+                hintBtn.disabled = n >= s.hints.length;
+              }
+            },
+          },
+          icon('bulb', 17),
+          h('span', {}, 'Hint'),
+        )
+      : null;
+    const showBtn = hidden.length
+      ? h(
+          'button',
+          {
+            type: 'button',
+            class: 'mini',
+            onclick: () => {
+              this.S.shown++;
+              out.append(
+                h(
+                  'div',
+                  { class: 'cmds' },
+                  hidden.map((x) => (x.c ? this.cmd(x) : x.add ? this.insert(x) : this.file(x))),
+                ),
+              );
+              showBtn.remove();
+            },
+          },
+          icon('eye', 17),
+          this.mode === 'exam' ? 'Show me a solution' : this.boss ? 'Show me the fix' : 'Show me',
+        )
+      : null; // Looks at the work so far and names the first thing that is missing.
+    const says = h('p', { class: 'hint look', hidden: true });
+    const lookBtn = s.look
+      ? h(
+          'button',
+          {
+            type: 'button',
+            class: 'mini',
+            onclick: () => {
+              this.S.hints++;
+              let t;
+              try {
+                t = s.look(this.S.ctx);
+              } catch (e) {
+                console.error(e);
+                t = 'I cannot tell from here. Look at the goals that are still open.';
+              }
+              says.hidden = false;
+              says.innerHTML = inline(t);
+              says.classList.remove('again');
+              requestAnimationFrame(() => says.classList.add('again'));
+            },
+          },
+          icon('search', 17),
+          'What is missing?',
+        )
+      : null;
+    if (hintBtn || showBtn) box.append(h('div', { class: 'help-row' }, lookBtn, hintBtn, showBtn));
+    box.append(says, out);
+    return box;
+  }
+  ask(s, done) {
+    const wrong = this.S.answers.get(s) || this.S.answers.set(s, new Set()).get(s);
+    const box = h('fieldset', { class: 'ask' }, h('legend', {}, h('span', { html: inline(s.ask.q) })));
+    s.ask.a.forEach((a, i) => {
+      const b = h(
+        'button',
+        {
+          type: 'button',
+          class: `${done && i === s.ask.ok ? 'right' : wrong.has(i) ? 'wrong' : ''}`,
+          disabled: done || wrong.has(i),
+          onclick: () => {
+            if (!this.S.answer(i)) {
+              wrong.add(i);
+              b.classList.add('wrong');
+              b.disabled = true;
+              why.hidden = false;
+              why.textContent = 'Not that one. Look again.';
+            }
+          },
+        },
+        h('span', { html: inline(a) }),
+      );
+      box.append(b);
+    });
+    const why = h('p', { class: 'why', hidden: !done, 'aria-live': 'polite' });
+    if (done) why.innerHTML = inline(s.ask.why);
+    box.append(why);
+    return box;
+  }
+
+  stepDone(i) {
+    const { def, S } = this;
+    sound('tick', store.data.set.sound);
+    if (this.mode !== 'level' || def.boss) {
+      this.renderStep(i);
+      return;
+    }
+    this.renderStep(i);
+    if (S.at < def.steps.length) {
+      this.renderStep(S.at);
+      const el = this.stepEls[S.at];
+      const v = S.step.views;
+      if (v) for (const x of v) this.show(x, true, true);
+      setTimeout(() => {
+        const box = this.lesson.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        this.lesson.scrollBy({
+          top: r.top - box.top - 90,
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        });
+      }, 240);
+    }
+    this.dots.querySelectorAll('li').forEach((d, k) => {
+      d.className = k < S.at ? 'done' : k === S.at ? 'now' : '';
+    });
+    this.coachBox.hidden = true;
+    this.persist();
+  }
+  // Coming back to a level: say so at the current step and scroll to it.
+  note(text) {
+    const el = this.stepEls[this.S.at];
+    if (!el) return;
+    el.querySelector('h2')?.after(h('p', { class: 'note' }, text));
+    requestAnimationFrame(() => {
+      this.lesson.scrollTop = Math.max(0, el.offsetTop - this.lesson.offsetTop - 24);
+    });
+  }
+
+  // ---- while running ----
+  // Looks at the work ten times per second of lab time, at any speed.
+  judge() {
+    const { S } = this;
+    const { now, paused } = S.sys.sched;
+    if (paused || S.over || now - (this.judged || 0) < 100) return;
+    this.judged = now;
+    S.tick();
+  }
+  tick() {
+    const { S } = this;
+    if (!S?.sys) return;
+    this.drawTerms(true);
+    this.trial?.tick();
+    if (this.boss && !S.over) this.timer.textContent = clock(S.sys.sched.now - S.t0);
+    for (const t of S.ttys) {
+      const e = t.log.at(-1);
+      if (e && e.code === null && e.out.length !== e.seen) {
+        e.seen = e.out.length;
+        this.coach(e);
+      }
+    }
+  }
+  coach(e) {
+    if (!this.coachBox || !this.S.ttys.includes(e.tty) || e.told || !e.out) return;
+    if (e.code === 130) return;
+    const d = decode(e.out.slice(-3000));
+    if (!d || (this.boss && (e.code === null || e.code === 0))) return;
+    e.told = true;
+    if (this.decoded === d.id && performance.now() - this.decodedAt < 15000) return;
+    this.decoded = d.id;
+    this.decodedAt = performance.now();
+    this.coachBox.hidden = false;
+    fill(
+      this.coachBox,
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'icon-btn',
+          'aria-label': 'Close',
+          onclick: () => {
+            this.coachBox.hidden = true;
+          },
+        },
+        icon('x', 17),
+      ),
+      h('h3', {}, icon('wrench', 18), 'About that message'),
+      h('p', {}, d.why),
+      h('p', { class: 'coach-fix' }, h('code', {}, d.fix)),
+      d.note && h('p', {}, d.note),
+    );
+  }
+
+  // A program that is right for the visible values only gets an explanation.
+  tell(text) {
+    if (!this.coachBox) return;
+    this.coachBox.hidden = false;
+    this.coachBox.replaceChildren(
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'icon-btn',
+          'aria-label': 'Close',
+          onclick: () => {
+            this.coachBox.hidden = true;
+          },
+        },
+        icon('x', 17),
+      ),
+      h('h3', {}, icon('search', 18), 'Not quite there yet'),
+      h('p', { html: inline(text) }),
+    );
+  }
+
+  // ---- finished ----
+  async finish() {
+    const { S, def, id, mode } = this;
+    clearInterval(this.beat);
+    const clean = S.helped === 0;
+    if (mode === 'sandbox') return;
+    store.saveFiles(id, null);
+    const first = !store.isDone(id);
+    if (mode === 'drill')
+      store.solved({
+        id,
+        ms: Math.round(S.ms),
+        clean,
+        at: new Date().toISOString(),
+        cmds: S.ttys
+          .flatMap((t) => t.log)
+          .filter((e) => e.line)
+          .sort((a, b) => a.t - b.t)
+          .slice(-80)
+          .map((e) => e.line.slice(0, 300)),
+      });
+    const gain =
+      mode === 'exam'
+        ? store.examDone(id.slice(5), { clean, ms: S.ms })
+        : mode === 'drill'
+          ? store.drill(def.kind, S.ms, clean)
+          : store.finish(id, { clean, ms: S.ms, xp: def.boss ? 250 : 100 });
+    this.timer.textContent = this.boss ? clock(S.ms) : '';
+    await new Promise((r) => {
+      setTimeout(r, mode === 'drill' ? 400 : 650);
+    });
+    if (this.closed) return;
+    const next = mode === 'level' ? ALL_IDS[ALL_IDS.indexOf(id) + 1] : null;
+    const cv = h('canvas', { class: 'fit-canvas', 'aria-hidden': 'true' });
+    const text = def.debrief || def.recap;
+    const d = (this.dlg = h(
+      'dialog',
+      {
+        class: 'fit',
+        'aria-labelledby': 'fit-t',
+        style: { ...skin(this.color), '--tint': this.color.color },
+      },
+      h('div', { class: 'fit-pic' }, cv),
+      h(
+        'div',
+        { class: 'fit-text' },
+        h(
+          'h2',
+          { id: 'fit-t' },
+          mode === 'drill'
+            ? `Fixed in ${clock(S.ms)}`
+            : mode === 'exam'
+              ? `Solved in ${clock(S.ms)}`
+              : `${partName(id)} fitted`,
+        ),
+        h(
+          'p',
+          { class: 'fit-meta' },
+          clean
+            ? h(
+                'strong',
+                { class: 'clean' },
+                mode === 'drill' ? 'Clean fix' : mode === 'exam' ? 'Without help' : 'Clean build',
+              )
+            : null,
+          mode === 'level' ? ` ${store.fitted().size} of ${ALL_IDS.length} levels done. ` : ' ',
+          gain ? `+${gain} XP` : first || mode === 'exam' ? '' : 'You had done this level before.',
+        ),
+        clean && h('p', { class: 'fine' }, 'You did it without hints.'),
+        text &&
+          h('div', {
+            class: 'prose',
+            html: `<h3>${mode === 'exam' ? 'What the examiner may ask now' : def.debrief ? 'What was wrong' : 'What you know now'}</h3>${md(text)}`,
+          }),
+        h(
+          'div',
+          { class: 'row' },
+          mode === 'drill'
+            ? h(
+                'a',
+                {
+                  class: 'btn big run',
+                  href: `#drill-${(await import('../content/drills.js')).anyFault(def.kind)}`,
+                  onclick: () => d.close(),
+                },
+                'Next fault',
+              )
+            : mode === 'exam'
+              ? h('a', { class: 'btn big run', href: '#exam', onclick: () => d.close() }, 'Back to the plan')
+              : next
+                ? h(
+                    'a',
+                    { class: 'btn big run', href: `#${next}`, onclick: () => d.close() },
+                    `Next: ${code(next)} ${titleOf(next)}`,
+                  )
+                : h(
+                    'a',
+                    { class: 'btn big run', href: '#progress', onclick: () => d.close() },
+                    'See your certificate',
+                  ),
+          h('button', { class: 'btn big ghost', type: 'button', onclick: () => d.close() }, 'Stay here'),
+        ),
+        (mode === 'level' || mode === 'exam') &&
+          this.hasPackages &&
+          h(
+            'div',
+            { class: 'take-home' },
+            h(
+              'div',
+              {},
+              h('b', {}, 'Run it on a real robot'),
+              h(
+                'p',
+                {},
+                'Your packages as a workspace for the real ROS 2: with package.xml, a Dockerfile, VS Code settings and a page that says how to start.',
+              ),
+            ),
+            h(
+              'button',
+              { type: 'button', class: 'btn', onclick: () => this.takeHome() },
+              icon('save', 18),
+              'Save the workspace',
+            ),
+          ),
+      ),
+    ));
+    document.body.append(d);
+    d.addEventListener('close', () => {
+      stop?.();
+      d.remove();
+    });
+    d.showModal();
+    let stop = null;
+    const { KitModel, T, light, shoot, studio } = await import('../kit/studio.js');
+    if (!studio()) {
+      cv.parentElement.remove();
+      sound('snap', store.data.set.sound);
+      return;
+    }
+    const { mine } = await import('./levels.js');
+    cv.addEventListener('landed', () => {
+      sound('snap', store.data.set.sound);
+      d.classList.add('landed');
+    });
+    stop = mine(
+      cv,
+      store.fitted(),
+      { KitModel, T, light, shoot },
+      { drop: mode === 'level' ? id : null, zoom: 1.02 },
+    );
+  }
+
+  recipes() {
+    const one = (r) =>
+      h(
+        'details',
+        { open: r.open },
+        h('summary', {}, r.t),
+        h('div', { class: 'prose', html: md(r.md) }),
+        h(
+          'div',
+          { class: 'cmds' },
+          r.cmds.map((x) => this.cmd(x)),
+        ),
+      );
+    // What is installed is asked from the computer itself, when somebody looks.
+    const all = h(
+      'details',
+      {
+        ontoggle: () => {
+          if (!all.open || all.childElementCount > 1) return;
+          const own = [...this.sys.pkgs.values()]
+            .map((k) => [k, Object.keys(k.execs || {}), Object.keys(k.launch || {})])
+            .filter(([, a, b]) => a.length || b.length)
+            .sort((a, b) => a[0].name.localeCompare(b[0].name));
+          const start = (c) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'mini',
+                title: c,
+                onclick: () => {
+                  const free = this.S.ttys.findIndex((t) => !t.busy);
+                  this.runIn(free < 0 ? this.S.ttys.length + 1 : free + 1, c);
+                },
+              },
+              icon('play', 13),
+              c.split(' ').pop(),
+            );
+          all.append(
+            h(
+              'p',
+              {},
+              `${this.sys.pkgs.size} packages are installed. These have programs that you can start. For what they need, read their page in the ROS documentation.`,
+            ),
+            h(
+              'ul',
+              { class: 'installed' },
+              own.map(([k, ex, la]) =>
+                h(
+                  'li',
+                  {},
+                  h('b', {}, k.name),
+                  h('span', {}, k.desc),
+                  h(
+                    'div',
+                    {},
+                    ex.map((x) => start(`ros2 run ${k.name} ${x}`)),
+                    la.map((x) => start(`ros2 launch ${k.name} ${x}`)),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      },
+      h('summary', {}, 'Everything that is installed'),
+    );
+    return h(
+      'div',
+      { class: 'recipes' },
+      this.def.groups.map((g) => [h('h2', {}, g.t), g.recipes.map(one)]),
+      h('h2', {}, 'All programs'),
+      all,
+    );
+  }
+}
+export { $ };

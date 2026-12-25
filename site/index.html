@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NodeToRobot: learn ROS 2 free, from zero to a working robot</title>
+<meta name="description" content="Learn ROS 2 free, from the first Linux command to a robot that maps, drives and grabs things. A working terminal, real code and a simulated robot in your browser. Nothing to install, no account needed.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co https://api.github.com https://raw.githubusercontent.com https://media.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="theme-color" content="#ffc21a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NodeToRobot">
+<meta property="og:title" content="Learn ROS 2, from your first node to a working robot">
+<meta property="og:description" content="Free for everybody. A working terminal, real code and a simulated robot in your browser. 70 levels, from the first Linux command to navigation and robot arms.">
+<meta property="og:image" content="https://nodetorobot.github.io/og.jpg">
+<meta property="og:url" content="https://nodetorobot.github.io/">
+<link rel="canonical" href="https://nodetorobot.github.io/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/dela-gothic-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/m-plus-1-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/bench.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"NodeToRobot","url":"https://nodetorobot.github.io/","inLanguage":"en","description":"Learn ROS 2 free in the browser, from the first Linux command to a robot that maps, drives and grabs things."},{"@type":"Course","name":"ROS 2 from the first command to a working robot","description":"12 tracks with 70 levels in the browser: Linux basics, Python for robots, Nodes and topics, Services, parameters and actions, Write your own nodes in Python, Write your own nodes in C++, Frames and robot models, Reliable nodes, Lidar, maps and navigation, Motors and controllers, Robot arms and MoveIt 2, Testing, security and real robots. Free, without installation and without an account.","provider":{"@type":"Organization","name":"NodeToRobot","url":"https://nodetorobot.github.io/"},"url":"https://nodetorobot.github.io/","inLanguage":"en","isAccessibleForFree":true,"educationalLevel":"Beginner to advanced","teaches":["You can work on a robot’s computer, which has no mouse and no screen.","You can read and write the kind of Python found in ROS 2 nodes.","You can start a robot, see what its programs say to each other, and drive it.","You can pick the right way for two programs to talk, and investigate from a recording.","You can build a complete ROS 2 package from an empty folder.","You can write, build and debug fast nodes, and read most ROS 2 source code.","You can describe a robot and turn \"1 m in front of the lidar\" into a place in the room.","You can explain and fix the faults that stop most projects.","You can make a robot map a building and drive through it alone.","You can run and switch controllers and move joints smoothly.","You can make an arm reach a point without hitting anything on the way.","You can hand a robot to somebody else and sleep well."],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","category":"Free"},"hasCourseInstance":{"@type":"CourseInstance","courseMode":"online","courseWorkload":"PT15H"}}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top" id="top">
+  <a class="logo" href="/" aria-label="NodeToRobot, home"><svg viewBox="0 0 40 34" width="36" height="31" aria-hidden="true"><path d="M8 26L17 17" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/><circle cx="7" cy="27" r="5.4" fill="currentColor"/><path d="M26.5 6.5V2.6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><rect x="14.5" y="6.5" width="24" height="18" rx="6.5" fill="currentColor"/><circle cx="22" cy="15.5" r="2.7" class="logo-hole"/><circle cx="31" cy="15.5" r="2.7" class="logo-hole"/></svg><span>NodeToRobot</span></a>
+  <nav aria-label="Main"><a href="/start">Start here</a><a href="/levels">Levels</a><a href="/learn">Concepts</a><a href="/practice">Practice</a><a href="/tools">Tools</a><a href="/reference">Reference</a></nav>
+  <div class="top-end"><button class="top-find" id="find-btn" type="button" aria-label="Search the site" title="Search (press /)"></button><button class="top-acc" type="button" data-account hidden>Sign in</button><a class="chip" href="/progress" id="top-progress" hidden></a><a class="btn small" href="/start" id="top-cta">Start here</a><button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu"></button></div>
+</header>
+<div id="menu" hidden><nav aria-label="Menu"><a href="/start">Start here</a><a href="/levels">Levels</a><a href="/learn">Concepts</a><a href="/practice">Practice</a><a href="/tools">Tools</a><a href="/reference">Reference</a><a href="/progress">Your progress</a><button type="button" data-account hidden>Sign in</button><a href="/lab-exam">Lab exam</a><a href="/about">About this site</a></nav></div>
+<main id="main" tabindex="-1">
+<div id="home-view">
+  <section class="hero" id="home">
+    <div class="hero-frame" id="hero-frame">
+      <div class="hero-copy">
+        <h1><span>Learn ROS&nbsp;2,</span> <span>from your first node</span> <span>to a working robot</span></h1>
+        <p class="lede">Type real commands, write real Python and C++, and a robot answers. In your browser, in a minute, for free.</p>
+        <div class="row"><a class="btn big" href="/start">Start learning</a><a class="btn big ghost" href="/simulator">Open the simulator</a></div>
+        <p class="hero-film"><a href="/film">Watch the film, 54 seconds</a></p>
+        <p class="fine">Nothing to install. No robot, no Ubuntu and no account needed.</p>
+      </div>
+      <div class="hero-demo" data-bar="left">
+        <div class="hero-stage"><img src="/pics/home/kit.webp" alt="" width="1200" height="760" fetchpriority="high"><canvas id="hero-canvas" aria-label="Kit, a small robot, standing on a cutting mat. Commands typed below move it."></canvas></div>
+        <div class="hero-term" id="hero-term"><div class="term-hint">This terminal is live. Press a button, or type a command yourself.</div><div class="chips" id="hero-chips"></div><div class="term-box" id="hero-xterm"></div></div>
+      </div>
+      <ol class="hero-parts" data-bar="top" id="hero-parts" aria-label="The twelve tracks, in order"></ol>
+    </div>
+  </section>
+
+  <section class="what" id="what">
+    <div class="wrap">
+      <div class="what-top">
+        <div class="what-copy">
+          <h2>What is ROS&nbsp;2?</h2>
+          <p>A robot is not one program. One program reads the laser, one reads the camera, one decides where to go, one turns the wheels. They all run at the same time and have to talk to each other.</p>
+          <p>ROS&nbsp;2 is the free toolbox that makes this work. It carries the messages, it brings finished parts for maps, driving and robot arms, and it lets you look inside while the robot runs. Most robotics companies and labs build on it.</p>
+          <a class="btn ghost" href="/learn">All ideas, explained simply</a>
+        </div>
+        <figure class="what-pic" id="what-pic"></figure>
+      </div>
+      <div class="ways" id="ways"></div>
+    </div>
+  </section>
+
+  <section class="road" id="road" aria-label="All tracks and levels">
+    <div class="wrap">
+      <div class="road-copy">
+        <h2>The whole road, one part at a time</h2>
+        <p class="lede" id="path-lede"></p>
+        <ol class="road-list" id="road-list"></ol>
+      </div>
+      <div class="road-stage"><canvas id="road-canvas" aria-hidden="true"></canvas></div>
+    </div>
+  </section>
+
+  <section class="begin" id="begin">
+    <div class="wrap">
+      <h2>Where do you start?</h2>
+      <div class="doors" id="begin-list"></div>
+    </div>
+  </section>
+
+  <section class="kitbox" id="home-tools">
+    <div class="wrap">
+      <h2>Tools for your own robot</h2>
+      <p class="lede">For the time after the lessons, and for people who work with robots every day. They run in your browser, and your files stay on your computer.</p>
+      <div class="shelf" id="tool-list"></div>
+    </div>
+  </section>
+
+  <section class="proof" id="proof">
+    <div class="wrap">
+      <div class="proof-copy"><h2>See what usually stays hidden</h2><p>Most of ROS&nbsp;2 is invisible. Messages, queues and callbacks happen where you cannot look, so people memorise commands and hope.</p><p>Here every message is a dot on a line, and the lines of code that handle it light up. When nothing arrives, you see where it stopped.</p></div>
+      <div class="proof-live"><div class="proof-code" id="proof-code" tabindex="0" role="region" aria-label="Example code, lines light up as they run"></div><div class="proof-graph" id="proof-graph"></div></div>
+    </div>
+  </section>
+
+  <section class="measured" id="measured">
+    <div class="wrap">
+      <h2>Does it answer like the real ROS&nbsp;2?</h2>
+      <div class="measured-copy"><p id="measured-text"></p><a class="btn ghost" href="/about#checked">How it is checked</a></div>
+      <div class="measured-map" id="measured-map"></div>
+    </div>
+  </section>
+
+  <section class="broken" id="broken">
+    <div class="wrap">
+      <h2>Already good at this? Try to keep up</h2>
+      <p class="lede">Real work is finding out why a robot does not move. Here you get broken robots and no steps to follow, a new fault every day, and challenges that measure your code.</p>
+      <div class="ticket-row" id="tickets"></div>
+      <div class="row"><a class="btn big" href="/drills">Fix today's fault</a><a class="btn big ghost" href="/practice">See the challenges</a></div>
+    </div>
+  </section>
+
+  <section class="community" id="open-source">
+    <div class="wrap community-grid">
+      <div id="maker"></div>
+      <div class="community-more">
+        <h2>Free for everybody</h2>
+        <p>There is nothing to pay, and every level, drill and tool is open from the start. Teachers get ready-made course plans and proof of work from their students.</p>
+        <p>Something is wrong or hard to understand? Tell us. The most useful report is a command, what it says here, and what it says on a real computer.</p>
+        <div class="row"><a class="btn" href="/teachers">For teachers and clubs</a><a class="btn ghost" href="/about" data-feedback>Report a problem</a><a class="btn ghost" data-source hidden rel="noopener">Source code</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq" id="faq"><div class="wrap"><h2>Questions people ask first</h2><div id="faq-list"></div></div></section>
+</div>
+<div id="view" hidden></div>
+</main>
+<footer class="foot" id="foot"><div class="wrap"><p><strong>NodeToRobot</strong> From your first node to a working robot. Built by <a href="/about#who">Sai Sumedh P</a>.</p><nav aria-label="Footer"><a href="/start">Start here</a><a href="/levels">Levels</a><a href="/learn">Concepts</a><a href="/practice">Practice</a><a href="/tools">Tools</a><a href="/reference">Reference</a><a href="/progress">Your progress</a><a href="/lab-exam">Lab exam</a><a href="/teachers">For teachers</a><a data-source hidden rel="noopener">Source code</a><a href="/about">About this site</a><a href="/film">The film</a><a href="/privacy">Privacy</a><a href="/about" data-feedback>Report a problem</a></nav><p class="fine">ROS is a trademark of Open Source Robotics Foundation, Inc. NodeToRobot is independent and is not endorsed by it. The terminal runs a simulation of ROS&nbsp;2 written for the browser. Free to use, not free to copy: <a href="/about#copy">what you may do with it</a>.</p></div></footer>
+<noscript><p style="padding:24px">NodeToRobot needs JavaScript for its terminal and simulator. The <a href="/learn">written explanations</a> work without it.</p></noscript>
+<script src="/js/early.js"></script>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

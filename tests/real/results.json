@@ -1,0 +1,1808 @@
+{
+  "asked": "2026-12-25",
+  "distros": {
+    "lyrical": {
+      "versions": {
+        "rclcpp": "32.0.3",
+        "ros2cli": "0.40.9",
+        "rosbag2": "0.33.4",
+        "turtlesim": "1.10.10"
+      },
+      "now": {
+        "commands": 540,
+        "same": 489,
+        "numbers": 20,
+        "partly": 29,
+        "different": 2
+      },
+      "first": {
+        "known": {
+          "commands": 406,
+          "same": 363,
+          "numbers": 18,
+          "partly": 23,
+          "different": 2
+        },
+        "fresh": {
+          "commands": 134,
+          "same": 110,
+          "numbers": 2,
+          "partly": 13,
+          "different": 9
+        }
+      },
+      "old": {
+        "known": {
+          "commands": 406,
+          "same": 191,
+          "numbers": 14,
+          "partly": 154,
+          "different": 47
+        },
+        "fresh": {
+          "commands": 134,
+          "same": 90,
+          "numbers": 0,
+          "partly": 29,
+          "different": 15
+        }
+      },
+      "situations": {
+        "nothing runs": {
+          "now": {
+            "commands": 20,
+            "same": 20,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 20,
+            "same": 20,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 20,
+            "same": 17,
+            "numbers": 0,
+            "partly": 1,
+            "different": 2
+          }
+        },
+        "packages and mistakes": {
+          "now": {
+            "commands": 34,
+            "same": 33,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 34,
+            "same": 33,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 34,
+            "same": 19,
+            "numbers": 0,
+            "partly": 10,
+            "different": 5
+          }
+        },
+        "message types": {
+          "now": {
+            "commands": 49,
+            "same": 47,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "first": {
+            "commands": 49,
+            "same": 47,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "old": {
+            "commands": 49,
+            "same": 43,
+            "numbers": 0,
+            "partly": 6,
+            "different": 0
+          }
+        },
+        "turtlesim": {
+          "now": {
+            "commands": 57,
+            "same": 46,
+            "numbers": 9,
+            "partly": 2,
+            "different": 0
+          },
+          "first": {
+            "commands": 57,
+            "same": 46,
+            "numbers": 9,
+            "partly": 2,
+            "different": 0
+          },
+          "old": {
+            "commands": 57,
+            "same": 32,
+            "numbers": 7,
+            "partly": 16,
+            "different": 2
+          }
+        },
+        "talker and listener": {
+          "now": {
+            "commands": 12,
+            "same": 8,
+            "numbers": 3,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 12,
+            "same": 8,
+            "numbers": 3,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 12,
+            "same": 4,
+            "numbers": 2,
+            "partly": 6,
+            "different": 0
+          }
+        },
+        "programs that talk": {
+          "now": {
+            "commands": 9,
+            "same": 8,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 9,
+            "same": 8,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 9,
+            "same": 7,
+            "numbers": 0,
+            "partly": 1,
+            "different": 1
+          }
+        },
+        "service of two numbers": {
+          "now": {
+            "commands": 6,
+            "same": 6,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 6,
+            "same": 6,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 6,
+            "same": 2,
+            "numbers": 0,
+            "partly": 3,
+            "different": 1
+          }
+        },
+        "lifecycle": {
+          "now": {
+            "commands": 13,
+            "same": 13,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 13,
+            "same": 13,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 13,
+            "same": 13,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          }
+        },
+        "components": {
+          "now": {
+            "commands": 9,
+            "same": 9,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 9,
+            "same": 9,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 9,
+            "same": 8,
+            "numbers": 0,
+            "partly": 0,
+            "different": 1
+          }
+        },
+        "frames": {
+          "now": {
+            "commands": 6,
+            "same": 5,
+            "numbers": 1,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 6,
+            "same": 5,
+            "numbers": 1,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 6,
+            "same": 2,
+            "numbers": 0,
+            "partly": 2,
+            "different": 2
+          }
+        },
+        "recordings": {
+          "now": {
+            "commands": 7,
+            "same": 5,
+            "numbers": 1,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 7,
+            "same": 5,
+            "numbers": 1,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 7,
+            "same": 2,
+            "numbers": 1,
+            "partly": 2,
+            "different": 2
+          }
+        },
+        "a workspace": {
+          "now": {
+            "commands": 25,
+            "same": 23,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "first": {
+            "commands": 25,
+            "same": 23,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "old": {
+            "commands": 25,
+            "same": 9,
+            "numbers": 0,
+            "partly": 10,
+            "different": 6
+          }
+        },
+        "help": {
+          "now": {
+            "commands": 89,
+            "same": 86,
+            "numbers": 0,
+            "partly": 3,
+            "different": 0
+          },
+          "first": {
+            "commands": 89,
+            "same": 86,
+            "numbers": 0,
+            "partly": 3,
+            "different": 0
+          },
+          "old": {
+            "commands": 89,
+            "same": 0,
+            "numbers": 0,
+            "partly": 78,
+            "different": 11
+          }
+        },
+        "Python nodes": {
+          "now": {
+            "commands": 14,
+            "same": 12,
+            "numbers": 0,
+            "partly": 1,
+            "different": 1
+          },
+          "first": {
+            "commands": 14,
+            "same": 12,
+            "numbers": 0,
+            "partly": 1,
+            "different": 1
+          },
+          "old": {
+            "commands": 14,
+            "same": 4,
+            "numbers": 0,
+            "partly": 6,
+            "different": 4
+          }
+        },
+        "quality of service": {
+          "now": {
+            "commands": 15,
+            "same": 12,
+            "numbers": 3,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 15,
+            "same": 12,
+            "numbers": 3,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 15,
+            "same": 10,
+            "numbers": 3,
+            "partly": 0,
+            "different": 2
+          }
+        },
+        "launch files": {
+          "now": {
+            "commands": 12,
+            "same": 8,
+            "numbers": 0,
+            "partly": 4,
+            "different": 0
+          },
+          "first": {
+            "commands": 12,
+            "same": 8,
+            "numbers": 0,
+            "partly": 4,
+            "different": 0
+          },
+          "old": {
+            "commands": 12,
+            "same": 5,
+            "numbers": 0,
+            "partly": 4,
+            "different": 3
+          }
+        },
+        "a program of my own": {
+          "now": {
+            "commands": 9,
+            "same": 3,
+            "numbers": 1,
+            "partly": 5,
+            "different": 0
+          },
+          "first": {
+            "commands": 9,
+            "same": 3,
+            "numbers": 1,
+            "partly": 5,
+            "different": 0
+          },
+          "old": {
+            "commands": 9,
+            "same": 3,
+            "numbers": 1,
+            "partly": 5,
+            "different": 0
+          }
+        },
+        "robot models": {
+          "now": {
+            "commands": 7,
+            "same": 7,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 7,
+            "same": 7,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 7,
+            "same": 4,
+            "numbers": 0,
+            "partly": 2,
+            "different": 1
+          }
+        },
+        "settings from files": {
+          "now": {
+            "commands": 13,
+            "same": 12,
+            "numbers": 0,
+            "partly": 0,
+            "different": 1
+          },
+          "first": {
+            "commands": 13,
+            "same": 12,
+            "numbers": 0,
+            "partly": 0,
+            "different": 1
+          },
+          "old": {
+            "commands": 13,
+            "same": 7,
+            "numbers": 0,
+            "partly": 2,
+            "different": 4
+          }
+        },
+        "drawn message types": {
+          "now": {
+            "commands": 50,
+            "same": 49,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 50,
+            "same": 49,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 50,
+            "same": 38,
+            "numbers": 0,
+            "partly": 12,
+            "different": 0
+          }
+        },
+        "settings of a stranger": {
+          "now": {
+            "commands": 20,
+            "same": 20,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 20,
+            "same": 17,
+            "numbers": 0,
+            "partly": 0,
+            "different": 3
+          },
+          "old": {
+            "commands": 20,
+            "same": 12,
+            "numbers": 0,
+            "partly": 5,
+            "different": 3
+          }
+        },
+        "two turtles": {
+          "now": {
+            "commands": 20,
+            "same": 17,
+            "numbers": 2,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 20,
+            "same": 17,
+            "numbers": 2,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 20,
+            "same": 16,
+            "numbers": 0,
+            "partly": 4,
+            "different": 0
+          }
+        },
+        "more mistakes": {
+          "now": {
+            "commands": 36,
+            "same": 32,
+            "numbers": 0,
+            "partly": 4,
+            "different": 0
+          },
+          "first": {
+            "commands": 36,
+            "same": 24,
+            "numbers": 0,
+            "partly": 6,
+            "different": 6
+          },
+          "old": {
+            "commands": 36,
+            "same": 21,
+            "numbers": 0,
+            "partly": 8,
+            "different": 7
+          }
+        },
+        "launch files with mistakes": {
+          "now": {
+            "commands": 8,
+            "same": 8,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 8,
+            "same": 3,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          },
+          "old": {
+            "commands": 8,
+            "same": 3,
+            "numbers": 0,
+            "partly": 0,
+            "different": 5
+          }
+        }
+      }
+    },
+    "jazzy": {
+      "versions": {
+        "rclcpp": "28.1.23",
+        "ros2cli": "0.32.14",
+        "rosbag2": "0.26.11",
+        "turtlesim": "1.8.4"
+      },
+      "now": {
+        "commands": 540,
+        "same": 400,
+        "numbers": 19,
+        "partly": 105,
+        "different": 16
+      },
+      "first": {
+        "known": {
+          "commands": 406,
+          "same": 284,
+          "numbers": 17,
+          "partly": 95,
+          "different": 10
+        },
+        "fresh": {
+          "commands": 134,
+          "same": 103,
+          "numbers": 2,
+          "partly": 14,
+          "different": 15
+        }
+      },
+      "old": {
+        "known": {
+          "commands": 406,
+          "same": 186,
+          "numbers": 10,
+          "partly": 157,
+          "different": 53
+        },
+        "fresh": {
+          "commands": 134,
+          "same": 83,
+          "numbers": 0,
+          "partly": 30,
+          "different": 21
+        }
+      },
+      "situations": {
+        "nothing runs": {
+          "now": {
+            "commands": 20,
+            "same": 19,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 20,
+            "same": 19,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 20,
+            "same": 17,
+            "numbers": 0,
+            "partly": 1,
+            "different": 2
+          }
+        },
+        "packages and mistakes": {
+          "now": {
+            "commands": 34,
+            "same": 29,
+            "numbers": 0,
+            "partly": 4,
+            "different": 1
+          },
+          "first": {
+            "commands": 34,
+            "same": 29,
+            "numbers": 0,
+            "partly": 4,
+            "different": 1
+          },
+          "old": {
+            "commands": 34,
+            "same": 18,
+            "numbers": 0,
+            "partly": 9,
+            "different": 7
+          }
+        },
+        "message types": {
+          "now": {
+            "commands": 49,
+            "same": 48,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 49,
+            "same": 48,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 49,
+            "same": 44,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          }
+        },
+        "turtlesim": {
+          "now": {
+            "commands": 57,
+            "same": 41,
+            "numbers": 8,
+            "partly": 7,
+            "different": 1
+          },
+          "first": {
+            "commands": 57,
+            "same": 41,
+            "numbers": 8,
+            "partly": 7,
+            "different": 1
+          },
+          "old": {
+            "commands": 57,
+            "same": 29,
+            "numbers": 6,
+            "partly": 20,
+            "different": 2
+          }
+        },
+        "talker and listener": {
+          "now": {
+            "commands": 12,
+            "same": 3,
+            "numbers": 3,
+            "partly": 6,
+            "different": 0
+          },
+          "first": {
+            "commands": 12,
+            "same": 3,
+            "numbers": 3,
+            "partly": 6,
+            "different": 0
+          },
+          "old": {
+            "commands": 12,
+            "same": 1,
+            "numbers": 2,
+            "partly": 9,
+            "different": 0
+          }
+        },
+        "programs that talk": {
+          "now": {
+            "commands": 9,
+            "same": 8,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 9,
+            "same": 8,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 9,
+            "same": 7,
+            "numbers": 0,
+            "partly": 1,
+            "different": 1
+          }
+        },
+        "service of two numbers": {
+          "now": {
+            "commands": 6,
+            "same": 6,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 6,
+            "same": 6,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 6,
+            "same": 2,
+            "numbers": 0,
+            "partly": 3,
+            "different": 1
+          }
+        },
+        "lifecycle": {
+          "now": {
+            "commands": 13,
+            "same": 13,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 13,
+            "same": 13,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 13,
+            "same": 13,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          }
+        },
+        "components": {
+          "now": {
+            "commands": 9,
+            "same": 9,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 9,
+            "same": 9,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 9,
+            "same": 8,
+            "numbers": 0,
+            "partly": 0,
+            "different": 1
+          }
+        },
+        "frames": {
+          "now": {
+            "commands": 6,
+            "same": 4,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "first": {
+            "commands": 6,
+            "same": 4,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "old": {
+            "commands": 6,
+            "same": 1,
+            "numbers": 0,
+            "partly": 3,
+            "different": 2
+          }
+        },
+        "recordings": {
+          "now": {
+            "commands": 7,
+            "same": 1,
+            "numbers": 0,
+            "partly": 4,
+            "different": 2
+          },
+          "first": {
+            "commands": 7,
+            "same": 1,
+            "numbers": 0,
+            "partly": 4,
+            "different": 2
+          },
+          "old": {
+            "commands": 7,
+            "same": 2,
+            "numbers": 0,
+            "partly": 2,
+            "different": 3
+          }
+        },
+        "a workspace": {
+          "now": {
+            "commands": 25,
+            "same": 16,
+            "numbers": 1,
+            "partly": 8,
+            "different": 0
+          },
+          "first": {
+            "commands": 25,
+            "same": 16,
+            "numbers": 1,
+            "partly": 8,
+            "different": 0
+          },
+          "old": {
+            "commands": 25,
+            "same": 13,
+            "numbers": 0,
+            "partly": 6,
+            "different": 6
+          }
+        },
+        "help": {
+          "now": {
+            "commands": 89,
+            "same": 43,
+            "numbers": 0,
+            "partly": 44,
+            "different": 2
+          },
+          "first": {
+            "commands": 89,
+            "same": 43,
+            "numbers": 0,
+            "partly": 44,
+            "different": 2
+          },
+          "old": {
+            "commands": 89,
+            "same": 0,
+            "numbers": 0,
+            "partly": 76,
+            "different": 13
+          }
+        },
+        "Python nodes": {
+          "now": {
+            "commands": 14,
+            "same": 9,
+            "numbers": 0,
+            "partly": 4,
+            "different": 1
+          },
+          "first": {
+            "commands": 14,
+            "same": 9,
+            "numbers": 0,
+            "partly": 4,
+            "different": 1
+          },
+          "old": {
+            "commands": 14,
+            "same": 3,
+            "numbers": 0,
+            "partly": 7,
+            "different": 4
+          }
+        },
+        "quality of service": {
+          "now": {
+            "commands": 15,
+            "same": 11,
+            "numbers": 1,
+            "partly": 2,
+            "different": 1
+          },
+          "first": {
+            "commands": 15,
+            "same": 11,
+            "numbers": 1,
+            "partly": 2,
+            "different": 1
+          },
+          "old": {
+            "commands": 15,
+            "same": 10,
+            "numbers": 1,
+            "partly": 2,
+            "different": 2
+          }
+        },
+        "launch files": {
+          "now": {
+            "commands": 12,
+            "same": 7,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          },
+          "first": {
+            "commands": 12,
+            "same": 7,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          },
+          "old": {
+            "commands": 12,
+            "same": 5,
+            "numbers": 0,
+            "partly": 4,
+            "different": 3
+          }
+        },
+        "a program of my own": {
+          "now": {
+            "commands": 9,
+            "same": 3,
+            "numbers": 1,
+            "partly": 5,
+            "different": 0
+          },
+          "first": {
+            "commands": 9,
+            "same": 3,
+            "numbers": 1,
+            "partly": 5,
+            "different": 0
+          },
+          "old": {
+            "commands": 9,
+            "same": 3,
+            "numbers": 1,
+            "partly": 5,
+            "different": 0
+          }
+        },
+        "robot models": {
+          "now": {
+            "commands": 7,
+            "same": 4,
+            "numbers": 2,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 7,
+            "same": 4,
+            "numbers": 2,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 7,
+            "same": 4,
+            "numbers": 0,
+            "partly": 2,
+            "different": 1
+          }
+        },
+        "settings from files": {
+          "now": {
+            "commands": 13,
+            "same": 10,
+            "numbers": 1,
+            "partly": 0,
+            "different": 2
+          },
+          "first": {
+            "commands": 13,
+            "same": 10,
+            "numbers": 1,
+            "partly": 0,
+            "different": 2
+          },
+          "old": {
+            "commands": 13,
+            "same": 6,
+            "numbers": 0,
+            "partly": 2,
+            "different": 5
+          }
+        },
+        "drawn message types": {
+          "now": {
+            "commands": 50,
+            "same": 50,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 50,
+            "same": 50,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 50,
+            "same": 38,
+            "numbers": 0,
+            "partly": 12,
+            "different": 0
+          }
+        },
+        "settings of a stranger": {
+          "now": {
+            "commands": 20,
+            "same": 19,
+            "numbers": 0,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 20,
+            "same": 16,
+            "numbers": 0,
+            "partly": 1,
+            "different": 3
+          },
+          "old": {
+            "commands": 20,
+            "same": 12,
+            "numbers": 0,
+            "partly": 5,
+            "different": 3
+          }
+        },
+        "two turtles": {
+          "now": {
+            "commands": 20,
+            "same": 18,
+            "numbers": 2,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 20,
+            "same": 18,
+            "numbers": 2,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 20,
+            "same": 15,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          }
+        },
+        "more mistakes": {
+          "now": {
+            "commands": 36,
+            "same": 21,
+            "numbers": 0,
+            "partly": 9,
+            "different": 6
+          },
+          "first": {
+            "commands": 36,
+            "same": 16,
+            "numbers": 0,
+            "partly": 8,
+            "different": 12
+          },
+          "old": {
+            "commands": 36,
+            "same": 15,
+            "numbers": 0,
+            "partly": 8,
+            "different": 13
+          }
+        },
+        "launch files with mistakes": {
+          "now": {
+            "commands": 8,
+            "same": 8,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 8,
+            "same": 3,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          },
+          "old": {
+            "commands": 8,
+            "same": 3,
+            "numbers": 0,
+            "partly": 0,
+            "different": 5
+          }
+        }
+      }
+    },
+    "humble": {
+      "versions": {
+        "rclcpp": "16.0.23",
+        "ros2cli": "0.18.21",
+        "rosbag2": "0.15.17",
+        "turtlesim": "1.4.3"
+      },
+      "now": {
+        "commands": 540,
+        "same": 352,
+        "numbers": 18,
+        "partly": 141,
+        "different": 29
+      },
+      "first": {
+        "known": {
+          "commands": 406,
+          "same": 247,
+          "numbers": 18,
+          "partly": 123,
+          "different": 18
+        },
+        "fresh": {
+          "commands": 134,
+          "same": 95,
+          "numbers": 0,
+          "partly": 24,
+          "different": 15
+        }
+      },
+      "old": {
+        "known": {
+          "commands": 406,
+          "same": 191,
+          "numbers": 11,
+          "partly": 146,
+          "different": 58
+        },
+        "fresh": {
+          "commands": 134,
+          "same": 86,
+          "numbers": 2,
+          "partly": 25,
+          "different": 21
+        }
+      },
+      "situations": {
+        "nothing runs": {
+          "now": {
+            "commands": 20,
+            "same": 18,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "first": {
+            "commands": 20,
+            "same": 18,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "old": {
+            "commands": 20,
+            "same": 17,
+            "numbers": 0,
+            "partly": 1,
+            "different": 2
+          }
+        },
+        "packages and mistakes": {
+          "now": {
+            "commands": 34,
+            "same": 28,
+            "numbers": 0,
+            "partly": 5,
+            "different": 1
+          },
+          "first": {
+            "commands": 34,
+            "same": 28,
+            "numbers": 0,
+            "partly": 5,
+            "different": 1
+          },
+          "old": {
+            "commands": 34,
+            "same": 18,
+            "numbers": 0,
+            "partly": 9,
+            "different": 7
+          }
+        },
+        "message types": {
+          "now": {
+            "commands": 49,
+            "same": 41,
+            "numbers": 0,
+            "partly": 8,
+            "different": 0
+          },
+          "first": {
+            "commands": 49,
+            "same": 41,
+            "numbers": 0,
+            "partly": 8,
+            "different": 0
+          },
+          "old": {
+            "commands": 49,
+            "same": 39,
+            "numbers": 0,
+            "partly": 10,
+            "different": 0
+          }
+        },
+        "turtlesim": {
+          "now": {
+            "commands": 57,
+            "same": 34,
+            "numbers": 8,
+            "partly": 13,
+            "different": 2
+          },
+          "first": {
+            "commands": 57,
+            "same": 34,
+            "numbers": 8,
+            "partly": 13,
+            "different": 2
+          },
+          "old": {
+            "commands": 57,
+            "same": 34,
+            "numbers": 8,
+            "partly": 12,
+            "different": 3
+          }
+        },
+        "talker and listener": {
+          "now": {
+            "commands": 12,
+            "same": 1,
+            "numbers": 3,
+            "partly": 8,
+            "different": 0
+          },
+          "first": {
+            "commands": 12,
+            "same": 1,
+            "numbers": 3,
+            "partly": 8,
+            "different": 0
+          },
+          "old": {
+            "commands": 12,
+            "same": 1,
+            "numbers": 2,
+            "partly": 9,
+            "different": 0
+          }
+        },
+        "programs that talk": {
+          "now": {
+            "commands": 9,
+            "same": 7,
+            "numbers": 1,
+            "partly": 0,
+            "different": 1
+          },
+          "first": {
+            "commands": 9,
+            "same": 7,
+            "numbers": 1,
+            "partly": 0,
+            "different": 1
+          },
+          "old": {
+            "commands": 9,
+            "same": 7,
+            "numbers": 0,
+            "partly": 0,
+            "different": 2
+          }
+        },
+        "service of two numbers": {
+          "now": {
+            "commands": 6,
+            "same": 4,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "first": {
+            "commands": 6,
+            "same": 4,
+            "numbers": 0,
+            "partly": 2,
+            "different": 0
+          },
+          "old": {
+            "commands": 6,
+            "same": 4,
+            "numbers": 0,
+            "partly": 1,
+            "different": 1
+          }
+        },
+        "lifecycle": {
+          "now": {
+            "commands": 13,
+            "same": 13,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 13,
+            "same": 13,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 13,
+            "same": 13,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          }
+        },
+        "components": {
+          "now": {
+            "commands": 9,
+            "same": 9,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 9,
+            "same": 9,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "old": {
+            "commands": 9,
+            "same": 8,
+            "numbers": 0,
+            "partly": 0,
+            "different": 1
+          }
+        },
+        "frames": {
+          "now": {
+            "commands": 6,
+            "same": 4,
+            "numbers": 1,
+            "partly": 1,
+            "different": 0
+          },
+          "first": {
+            "commands": 6,
+            "same": 4,
+            "numbers": 1,
+            "partly": 1,
+            "different": 0
+          },
+          "old": {
+            "commands": 6,
+            "same": 1,
+            "numbers": 0,
+            "partly": 3,
+            "different": 2
+          }
+        },
+        "recordings": {
+          "now": {
+            "commands": 7,
+            "same": 1,
+            "numbers": 0,
+            "partly": 5,
+            "different": 1
+          },
+          "first": {
+            "commands": 7,
+            "same": 1,
+            "numbers": 0,
+            "partly": 5,
+            "different": 1
+          },
+          "old": {
+            "commands": 7,
+            "same": 1,
+            "numbers": 0,
+            "partly": 3,
+            "different": 3
+          }
+        },
+        "a workspace": {
+          "now": {
+            "commands": 25,
+            "same": 16,
+            "numbers": 1,
+            "partly": 8,
+            "different": 0
+          },
+          "first": {
+            "commands": 25,
+            "same": 16,
+            "numbers": 1,
+            "partly": 8,
+            "different": 0
+          },
+          "old": {
+            "commands": 25,
+            "same": 13,
+            "numbers": 0,
+            "partly": 6,
+            "different": 6
+          }
+        },
+        "help": {
+          "now": {
+            "commands": 89,
+            "same": 34,
+            "numbers": 0,
+            "partly": 49,
+            "different": 6
+          },
+          "first": {
+            "commands": 89,
+            "same": 34,
+            "numbers": 0,
+            "partly": 49,
+            "different": 6
+          },
+          "old": {
+            "commands": 89,
+            "same": 0,
+            "numbers": 0,
+            "partly": 74,
+            "different": 15
+          }
+        },
+        "Python nodes": {
+          "now": {
+            "commands": 14,
+            "same": 5,
+            "numbers": 0,
+            "partly": 6,
+            "different": 3
+          },
+          "first": {
+            "commands": 14,
+            "same": 5,
+            "numbers": 0,
+            "partly": 6,
+            "different": 3
+          },
+          "old": {
+            "commands": 14,
+            "same": 7,
+            "numbers": 0,
+            "partly": 3,
+            "different": 4
+          }
+        },
+        "quality of service": {
+          "now": {
+            "commands": 15,
+            "same": 11,
+            "numbers": 1,
+            "partly": 2,
+            "different": 1
+          },
+          "first": {
+            "commands": 15,
+            "same": 11,
+            "numbers": 1,
+            "partly": 2,
+            "different": 1
+          },
+          "old": {
+            "commands": 15,
+            "same": 10,
+            "numbers": 1,
+            "partly": 2,
+            "different": 2
+          }
+        },
+        "launch files": {
+          "now": {
+            "commands": 12,
+            "same": 7,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          },
+          "first": {
+            "commands": 12,
+            "same": 7,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          },
+          "old": {
+            "commands": 12,
+            "same": 5,
+            "numbers": 0,
+            "partly": 4,
+            "different": 3
+          }
+        },
+        "a program of my own": {
+          "now": {
+            "commands": 9,
+            "same": 3,
+            "numbers": 0,
+            "partly": 5,
+            "different": 1
+          },
+          "first": {
+            "commands": 9,
+            "same": 3,
+            "numbers": 0,
+            "partly": 5,
+            "different": 1
+          },
+          "old": {
+            "commands": 9,
+            "same": 3,
+            "numbers": 0,
+            "partly": 5,
+            "different": 1
+          }
+        },
+        "robot models": {
+          "now": {
+            "commands": 7,
+            "same": 3,
+            "numbers": 1,
+            "partly": 2,
+            "different": 1
+          },
+          "first": {
+            "commands": 7,
+            "same": 3,
+            "numbers": 1,
+            "partly": 2,
+            "different": 1
+          },
+          "old": {
+            "commands": 7,
+            "same": 3,
+            "numbers": 0,
+            "partly": 2,
+            "different": 2
+          }
+        },
+        "settings from files": {
+          "now": {
+            "commands": 13,
+            "same": 8,
+            "numbers": 2,
+            "partly": 2,
+            "different": 1
+          },
+          "first": {
+            "commands": 13,
+            "same": 8,
+            "numbers": 2,
+            "partly": 2,
+            "different": 1
+          },
+          "old": {
+            "commands": 13,
+            "same": 7,
+            "numbers": 0,
+            "partly": 2,
+            "different": 4
+          }
+        },
+        "drawn message types": {
+          "now": {
+            "commands": 50,
+            "same": 47,
+            "numbers": 0,
+            "partly": 2,
+            "different": 1
+          },
+          "first": {
+            "commands": 50,
+            "same": 47,
+            "numbers": 0,
+            "partly": 2,
+            "different": 1
+          },
+          "old": {
+            "commands": 50,
+            "same": 36,
+            "numbers": 0,
+            "partly": 13,
+            "different": 1
+          }
+        },
+        "settings of a stranger": {
+          "now": {
+            "commands": 20,
+            "same": 15,
+            "numbers": 0,
+            "partly": 4,
+            "different": 1
+          },
+          "first": {
+            "commands": 20,
+            "same": 14,
+            "numbers": 0,
+            "partly": 4,
+            "different": 2
+          },
+          "old": {
+            "commands": 20,
+            "same": 14,
+            "numbers": 0,
+            "partly": 4,
+            "different": 2
+          }
+        },
+        "two turtles": {
+          "now": {
+            "commands": 20,
+            "same": 15,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          },
+          "first": {
+            "commands": 20,
+            "same": 15,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          },
+          "old": {
+            "commands": 20,
+            "same": 18,
+            "numbers": 2,
+            "partly": 0,
+            "different": 0
+          }
+        },
+        "more mistakes": {
+          "now": {
+            "commands": 36,
+            "same": 20,
+            "numbers": 0,
+            "partly": 7,
+            "different": 9
+          },
+          "first": {
+            "commands": 36,
+            "same": 16,
+            "numbers": 0,
+            "partly": 8,
+            "different": 12
+          },
+          "old": {
+            "commands": 36,
+            "same": 15,
+            "numbers": 0,
+            "partly": 8,
+            "different": 13
+          }
+        },
+        "launch files with mistakes": {
+          "now": {
+            "commands": 8,
+            "same": 8,
+            "numbers": 0,
+            "partly": 0,
+            "different": 0
+          },
+          "first": {
+            "commands": 8,
+            "same": 3,
+            "numbers": 0,
+            "partly": 5,
+            "different": 0
+          },
+          "old": {
+            "commands": 8,
+            "same": 3,
+            "numbers": 0,
+            "partly": 0,
+            "different": 5
+          }
+        }
+      }
+    }
+  }
+}

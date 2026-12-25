@@ -1,0 +1,23 @@
+{
+  "name": "nodetorobot",
+  "version": "1.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "description": "Learn ROS 2 in the browser: a working terminal, real Python and C++, and a simulated robot.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node serve.mjs",
+    "build": "node tools/build.mjs",
+    "preview": "node serve.mjs --dist",
+    "test": "node tests/all.mjs",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "linkedom": "^0.18.15",
+    "prettier": "^3.10.3"
+  }
+}

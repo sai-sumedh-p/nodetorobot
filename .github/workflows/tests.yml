@@ -1,0 +1,39 @@
+# Plays all levels, drills and challenges with their solutions, checks the
+# programs in the explanations, and builds the website.
+name: Tests
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'tests-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: levels 1 to 4, run: node tests/levels.mjs l p a b }
+          - { name: levels 5 to 8, run: node tests/levels.mjs c x d e }
+          - { name: levels 9 to 12, run: node tests/levels.mjs f g m h }
+          - { name: drills, run: node tests/drills.mjs }
+          - { name: challenges, run: node tests/challenges.mjs }
+          - { name: explanations 1, run: node tests/concepts.mjs talk work body }
+          - { name: explanations 2, run: node tests/concepts.mjs auto inside own }
+          - { name: tools, run: node tests/all.mjs plays project physics tools trackhome robots download }
+          - { name: lab exam, run: node tests/exam.mjs }
+          - { name: computer, run: node tests/all.mjs shell git xacro cpp choose sandbox }
+          - { name: site, run: node tests/all.mjs account course report search site routes }
+          - { name: build, run: npm ci --ignore-scripts=false && npx prettier --check . && npm run build }
+          - {
+              name: database,
+              run: npm install --no-save --ignore-scripts @electric-sql/pglite@0.6.4 && node tests/database.mjs .,
+            }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: ${{ matrix.run }}

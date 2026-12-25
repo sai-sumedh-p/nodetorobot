@@ -1,0 +1,6 @@
+// Replaces the header of the same name in libc++: says what went wrong.
+#ifndef N2R_ASSERTION_HANDLER
+#define N2R_ASSERTION_HANDLER
+extern "C" [[noreturn]] void n2r_assert(const char * text);
+#define _LIBCPP_ASSERTION_HANDLER(message) ::n2r_assert(message)
+#endif

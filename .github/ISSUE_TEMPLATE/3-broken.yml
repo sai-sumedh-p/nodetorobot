@@ -1,0 +1,17 @@
+name: Something is broken
+description: A page looks wrong, a button does nothing, or a program stops.
+title: 'Broken: '
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      description: A picture says a lot. Pull it into this field.
+    validations: { required: true }
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome 160 on Windows 11, or Safari on an iPad
+    validations: { required: true }

@@ -1,0 +1,69 @@
+# Plays the exam tasks of the site on the real ROS 2, in three versions, and gives
+# it every command that the site shows. Start it by hand: Actions, "Real ROS 2",
+# Run workflow. It takes about ten minutes.
+name: Real ROS 2
+on:
+  workflow_dispatch:
+    inputs:
+      part: { description: What to test, type: choice, options: [all, exam, commands, compare], default: all }
+permissions: { contents: read }
+jobs:
+  exam:
+    if: inputs.part == 'all' || inputs.part == 'exam'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy, lyrical]
+    name: ROS 2 ${{ matrix.distro }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node tests/real/files.mjs out
+      - name: Play them in a container with ROS 2
+        run: |
+          D=${{ matrix.distro }}
+          docker run --rm -v "$PWD:/w" -w /w ros:$D bash -c "apt-get update -q > /dev/null && apt-get install -yq ros-$D-turtlesim ros-$D-example-interfaces ros-$D-robot-state-publisher ros-$D-joint-state-publisher ros-$D-tf2-ros ros-$D-ros2bag ros-$D-rosbag2-storage-default-plugins liburdfdom-tools procps > /tmp/apt.txt 2>&1 || tail -20 /tmp/apt.txt; source /opt/ros/$D/setup.bash; python3 tests/real/run.py out/cases.json out/$D.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'real-${{ matrix.distro }}', path: 'out/${{ matrix.distro }}.json' }
+  commands:
+    if: inputs.part == 'all' || inputs.part == 'commands'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy, lyrical]
+    name: Commands on ${{ matrix.distro }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node tests/real/commands.mjs out
+      - name: Ask the real ROS 2
+        run: docker run --rm -v "$PWD:/w" -w /w osrf/ros:${{ matrix.distro }}-desktop bash tests/real/commands.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'commands-${{ matrix.distro }}', path: 'out/commands-${{ matrix.distro }}.json' }
+  compare:
+    if: inputs.part == 'all' || inputs.part == 'compare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy, lyrical]
+    name: Compare with ${{ matrix.distro }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node tests/real/sim.mjs out
+      - name: The same commands on the real ROS 2
+        run: docker run --rm -v "$PWD:/w" -w /w osrf/ros:${{ matrix.distro }}-desktop bash tests/real/compare.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'compare-${{ matrix.distro }}', path: out/ }

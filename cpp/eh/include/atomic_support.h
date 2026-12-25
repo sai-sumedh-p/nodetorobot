@@ -1,0 +1,2 @@
+#pragma once
+namespace std { template <class T> T __libcpp_atomic_load(T const* v, int = 0) { return *v; } template <class T> void __libcpp_atomic_store(T* d, T v, int = 0) { *d = v; } template <class T> T __libcpp_atomic_add(T* v, T a, int = 0) { return *v += a; } template <class T> bool __libcpp_atomic_compare_exchange(T* v, T* e, T d, int = 0, int = 0) { if (*v == *e) { *v = d; return true; } *e = *v; return false; } enum { _AO_Relaxed, _AO_Consume, _AO_Acquire, _AO_Release, _AO_Acq_Rel, _AO_Seq }; }

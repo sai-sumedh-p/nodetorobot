@@ -1,0 +1,15 @@
+# Sent with every file by serve.mjs, and by hosts that know this file, such as Cloudflare.
+# GitHub Pages does not, so the build also writes the first line into every page.
+# That line lets the pages load only from this site. The exceptions are Supabase, for
+# accounts, and GitHub, for "git clone" in the sandbox.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co https://api.github.com https://raw.githubusercontent.com https://media.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), serial=(self)
+/vendor/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000

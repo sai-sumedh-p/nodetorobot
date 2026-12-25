@@ -1,0 +1,21 @@
+name: I got stuck in a lesson
+description: If a text did not help you, it is the fault of the text.
+title: 'Stuck: '
+labels: [lesson]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where?
+      description: The address of the page, or the name of the level and the number of the step.
+      placeholder: https://nodetorobot.github.io/levels/a3
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you try, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: helped
+    attributes:
+      label: What would have helped you?

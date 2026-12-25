@@ -1,0 +1,121 @@
+// What is kept about a visitor, where, and how to get rid of it. The text
+// follows the settings in config.js.
+import { h } from './dom.js';
+import { CONFIG } from '../../config.js';
+import { available, ways } from '../core/account.js';
+
+// A copy at home or in a classroom does not come from the host in the settings.
+const isNear = () =>
+  !location.hostname.includes('.') ||
+  /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.|\.local$/.test(location.hostname);
+
+const p = (...text) => h('p', {}, ...text);
+const list = (...items) =>
+  h(
+    'ul',
+    {},
+    items.filter(Boolean).map((x) => h('li', {}, x)),
+  );
+const away = (url, text) => h('a', { href: url, rel: 'noopener' }, text);
+
+function accounts() {
+  const names = ways.providers.map((x) => ({ google: 'Google', github: 'GitHub' })[x]);
+  return [
+    h('h2', {}, 'If you make an account'),
+    p(
+      'An account is optional: every level, drill and tool works without one. If you make one with a user name, we keep:',
+    ),
+    list(
+      'the user name that you choose. We do not ask for your real name or your email address',
+      'your password and your rescue key, but only as a hash: a fingerprint from which nobody can read them, not even we',
+      'your progress: which levels you have finished and when, your best times, medals, points, and which pages you have read',
+      'when you made the account and when you last signed in',
+    ),
+    p(
+      'So that nobody makes thousands of accounts, the server counts how often one network asks for a new account. It keeps a fingerprint of your network address for that, not the address itself, and deletes it after one day.',
+    ),
+    names.length > 0 &&
+      p(
+        `If you sign in with ${names.join(' or ')} instead, we get your email address from there, and the name and the address of the picture in your profile, so that we know it is you when you come back.`,
+      ),
+    p(
+      'The files you write are not part of the account. We do not show your data to other people, do not sell it, and do not send you emails.',
+    ),
+    p(
+      'The data is stored by ',
+      away('https://supabase.com/privacy', 'Supabase'),
+      '. While you are signed in, your browser keeps a sign-in key in its storage. If you are under 16, please ask your parents before you make an account, and do not use your real name as your user name.',
+    ),
+    h('h2', {}, 'How to delete your account'),
+    p(
+      'On the page ',
+      h('a', { href: '#progress/keep' }, 'Your progress'),
+      ', choose “Delete my account”. Your account and the progress in it are deleted at once. There, you can also save all your data to a file.',
+    ),
+  ];
+}
+
+function between() {
+  const host = !isNear() && CONFIG.host?.name;
+  return [
+    h('h2', {}, 'The computers in between'),
+    host
+      ? p(
+          'Like every web server, the ones that send you these pages see your IP address and which files you ask for. They belong to ',
+          away(CONFIG.host.privacy, host),
+          ', which keeps your IP address for its security.',
+        )
+      : p(
+          'Like every web server, the one that sends you these pages sees your IP address and which files you ask for. The people who run it may keep such records, for example to stop attacks.',
+        ),
+    p(
+      'All libraries, fonts and pictures come from this site. Nothing is loaded from other companies unless you ask for it: ',
+      h('code', {}, 'git clone'),
+      ' in the terminal and most of the real robots in the tools come from GitHub',
+      available ? ', and signing in needs Supabase.' : '.',
+    ),
+    p('Links to other websites, such as the ROS 2 documentation, lead to places with rules of their own.'),
+  ];
+}
+
+export async function privacy(root) {
+  const { contact, developer, home } = CONFIG;
+  const isMail = /^[^@:\s]+@[^@\s]+$/.test(contact || '');
+  root.append(
+    h(
+      'article',
+      { class: 'wrap privacy prose' },
+      h('h1', {}, 'Privacy'),
+      h(
+        'p',
+        { class: 'lede' },
+        available
+          ? 'Without an account, what you do here stays in your browser. With an account, we keep your progress under a name that you choose. No cookies, no tracking, no advertising.'
+          : 'What you do here stays in your browser. There are no accounts, no cookies, no tracking and no advertising.',
+      ),
+      h('h2', {}, 'What stays in your browser'),
+      p(
+        'Your progress, your settings, the files you write and your answers to “How was it?” are kept in the storage of this browser. Programs that you run, recordings that you open and robots that you connect by USB stay on your computer as well: they are not uploaded. You can delete everything at any time on the page ',
+        h('a', { href: '#progress' }, 'Your progress'),
+        ', or by deleting the data of this website in the settings of your browser.',
+      ),
+      available && accounts(),
+      between(),
+      h('h2', {}, 'Who to ask'),
+      p(
+        developer?.name ? `NodeToRobot is run by ${developer.name}. ` : '',
+        contact ? ['Write to ', isMail ? away(`mailto:${contact}`, contact) : contact, '. '] : '',
+        !contact && CONFIG.source
+          ? ['Questions and requests: ', away(`${CONFIG.source}/issues`, 'on GitHub'), '. ']
+          : '',
+        'You have the right to know what is stored about you, to correct it, and to have it deleted.',
+      ),
+      home &&
+        h(
+          'p',
+          { class: 'fine' },
+          `This page describes the website ${new URL(home).hostname}. Last changed on 25 December 2026.`,
+        ),
+    ),
+  );
+}

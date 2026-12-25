@@ -1,0 +1,118 @@
+// Twelve questions that show where somebody should begin. Each belongs to a
+// track. ok is the number of the right answer.
+export const QUESTIONS = [
+  {
+    track: 'l',
+    q: 'You are in a terminal. What shows you the files in the folder where you are?',
+    a: ['`ls`', '`cd`', '`open`', '`show files`'],
+    ok: 0,
+    why: '`ls` lists the folder. `cd` goes to another one.',
+  },
+  {
+    track: 'l',
+    q: 'You have written `start.sh` and type `./start.sh`. The answer is `Permission denied`. What helps?',
+    a: ['`sudo apt install start.sh`', '`chmod +x start.sh`', '`rm start.sh`', 'Restart the computer'],
+    ok: 1,
+    why: 'A new file is only text. `chmod +x` says that it may be run.',
+  },
+  {
+    track: 'p',
+    q: 'What does this print?\n```py\nranges = [0.4, 2.0, 1.1]\nprint(min(r for r in ranges if r > 0.5))\n```',
+    a: ['`0.4`', '`0.5`', '`1.1`', '`[2.0, 1.1]`'],
+    ok: 2,
+    why: 'Only 2.0 and 1.1 are larger than 0.5, and the smaller one of them is 1.1.',
+  },
+  {
+    track: 'p',
+    q: 'What is `self` in this method?\n```py\nclass Counter:\n    def add(self):\n        self.n += 1\n```',
+    a: [
+      'The object on which `add()` was called',
+      'The class `Counter` itself',
+      'A global variable',
+      'The first number that is added',
+    ],
+    ok: 0,
+    why: 'Every object has its own `n`, and `self` is the one that was asked.',
+  },
+  {
+    track: 'a',
+    q: 'A camera node sends pictures into the topic `/image`. How many nodes may listen to it?',
+    a: [
+      'Exactly one',
+      'As many as you like',
+      'One for each core of the processor',
+      'Only nodes in the same package',
+    ],
+    ok: 1,
+    why: 'A topic is like a radio station. The sender does not even know who is listening.',
+  },
+  {
+    track: 'a',
+    q: 'The robot does not move. `ros2 topic info /cmd_vel` says: `Publisher count: 1`, `Subscription count: 0`. What is wrong?',
+    a: [
+      'The commands are sent too slowly',
+      'Nobody listens: the motor driver is not running, or it listens to another name',
+      'The message type is wrong',
+      'The battery is empty',
+    ],
+    ok: 1,
+    why: 'Commands are sent, but nobody receives them. Look for the driver, and at the exact name of its topic.',
+  },
+  {
+    track: 'b',
+    q: 'You want to tell a robot "drive to the kitchen", see how far it is, and be able to cancel. What do you use?',
+    a: ['A topic', 'A parameter', 'A service', 'An action'],
+    ok: 3,
+    why: 'Actions are for jobs that take time. They have a goal, progress reports and a way to cancel.',
+  },
+  {
+    track: 'c',
+    q: "You have built your workspace. In a new terminal, `ros2 run my_robot driver` says `Package 'my_robot' not found`. Why?",
+    a: [
+      'The build has deleted the package',
+      'This terminal has not sourced `install/setup.bash`',
+      'Packages can only be run as root',
+      'A node with this name is already running',
+    ],
+    ok: 1,
+    why: 'Every terminal has to be told about your workspace.',
+  },
+  {
+    track: 'd',
+    q: 'On a robot that drives with a map, who publishes the frame `odom` as a child of `map`?',
+    a: ['The motor driver', 'The localization or SLAM node', '`robot_state_publisher`', 'RViz'],
+    ok: 1,
+    why: 'Localization corrects the drift of the odometry, and `map` to `odom` is this correction.',
+  },
+  {
+    track: 'e',
+    q: 'A lidar publishes with "best effort". Your node subscribes with "reliable". What happens?',
+    a: [
+      'Some messages get lost',
+      'The lidar switches to reliable',
+      'Your node gets no message at all',
+      'Everything works, only slower',
+    ],
+    ok: 2,
+    why: 'The subscriber asks for more than the publisher offers, so they do not connect. There is only a warning.',
+  },
+  {
+    track: 'e',
+    q: 'In a callback, a node calls a service and waits for the answer. The node has a single-threaded executor. What happens?',
+    a: ['It waits for ever', 'It works', 'The answer comes twice', 'ROS starts a second thread by itself'],
+    ok: 0,
+    why: 'The only thread is busy waiting, so nobody is left to receive the answer. That is a deadlock.',
+  },
+  {
+    track: 'f',
+    q: 'Nav2 finds no path through a door 60 cm wide. The robot has a radius of 20 cm. The map is right. What do you look at first?',
+    a: [
+      'The speed of the wheels',
+      '`robot_radius` and the inflation in the costmap',
+      'The version of Python',
+      'The QoS of `/cmd_vel`',
+    ],
+    ok: 1,
+    why: 'The costmap makes walls thicker by the radius of the robot. If the radius there is too large, the gap closes.',
+  },
+];

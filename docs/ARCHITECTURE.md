@@ -1,0 +1,73 @@
+# How NodeToRobot works
+
+Everything runs in the browser of the learner. There is no server that executes
+anything, and no build of ROS 2 for the web. What answers in the terminal is a model of
+ROS 2 that was written for learning. Python, C++ and the physics are the real programs.
+
+![The parts of NodeToRobot](pictures/architecture.svg)
+
+## Decisions, and why
+
+**Simulate what a learner sees, instead of porting ROS 2.** A port exists
+([ROS2WASM](https://arxiv.org/abs/2409.09941)) and is impressive. For teaching we wanted
+other things: a clock that can be stopped, every message visible, faults that can be
+placed on purpose and repeated exactly, and a first command after 0.6 MB instead of a
+container image of 1.8 GB. The price is that we have to prove how close the model is.
+[FIDELITY.md](FIDELITY.md) does that.
+
+**One deterministic scheduler.** `site/js/engine/sched.js` holds virtual time. Timers,
+network delays, sleeping programs and the physics all wait there. The same commands give the
+same result on every computer, so the tests can play a level in milliseconds, and
+a broken robot is broken in the same way for everybody.
+
+**A graph with the rules of the original.** `engine/graph.js` matches publishers and
+subscribers by name, type and quality of service, keeps messages for late subscribers if
+both sides ask for that, and separates domains, namespaces and computers.
+
+**Programs of the learner are real programs.**
+
+| | Compiler or interpreter | How it reaches the graph | How it waits |
+|---|---|---|---|
+| Python | CPython, by [Pyodide](https://pyodide.org) | our `rclpy` in `py/shim.py` | calls that block, such as `spin()` or `time.sleep()`, become suspension points when the file is loaded |
+| C++ | Clang and lld, compiled to WebAssembly | our headers for `rclcpp` | JavaScript Promise Integration: the machine code stops in the middle of a function |
+
+Both live in web workers, so an endless loop never freezes the page.
+
+**Commands read the state, they never print a stored answer.** `ros2 topic hz` really
+subscribes and counts. The help texts are the exception: they are the original ones, word for word.
+
+**A step is done when the state is right.** The checks in the `.js` files next to the lessons
+ask the graph, the files and the robot, not the text that was typed. The tests play
+every step twice: once properly, and once by only printing the right words. The second way must
+fail.
+
+**No framework.** Pages are ES modules that build their elements with a small function,
+`h()`. `node serve.mjs` runs the folder `site/` as it is. For the public site, `npm run build`
+bundles it with esbuild and writes a complete HTML file for every page, so that search
+engines and people with slow connections see the text at once.
+
+**Accounts are optional.** Progress stays in the browser. Whoever wants it on two computers makes an
+account with a user name and a password. We never ask for an e-mail address. The rules
+in `supabase/schema.sql` let everybody see only the own row, and `tests/database.mjs` tries to
+break them.
+
+## Where to find things
+
+| Folder | What is in it |
+|---|---|
+| `site/js/engine/` | The simulated computer: scheduler, file system, shell, Git, `ros2`, `colcon`, launch files, message graph, transforms |
+| `site/js/sim/` | turtlesim, the robot and its lidar, SLAM, Nav2, ros2_control, MoveIt 2, Xacro, the bridge to MuJoCo |
+| `site/js/py/`, `site/js/cpp/` | Python and C++ in web workers, with `rclpy` and `rclcpp` |
+| `site/js/data/` | Recordings (MCAP, SQLite), robot shapes, ZIP files, the project starter |
+| `site/js/content/` | Lessons: texts in `.md`, checks in the `.js` file with the same name. Explanations, faults, challenges, error messages |
+| `site/js/core/` | Addresses, progress, accounts, courses, reports |
+| `site/js/kit/`, `site/js/ui/` | 3D models, pages, the workbench |
+| `tools/` | The build, and scripts that prepare robots and message definitions |
+| `tests/` | Everything is played with its own solution. `tests/real/` holds the comparison with the real ROS 2 |
+| `supabase/` | The database and the function that makes accounts |
+
+## Numbers
+
+A visit to the front page loads 15 files with 57 kB before the page is ready. The 3D models come after
+that, together 0.8 MB. The first `ros2` command needs 0.6 MB. The big programs (Python 6.5 MB, C++ 40 MB,
+physics 3.4 MB) are only loaded when somebody uses them, and stay in the browser afterwards.

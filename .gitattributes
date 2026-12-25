@@ -1,0 +1,15 @@
+# The same line ends on every computer: the tests compare texts exactly.
+* text=auto eol=lf
+*.wasm binary
+*.gz binary
+*.whl binary
+*.zip binary
+*.woff2 binary
+*.jpg binary
+*.mcap binary
+site/vendor/** linguist-vendored
+site/js/engine/msgdefs.js linguist-generated
+*.webp binary
+*.png binary
+*.mp4 binary
+*.bin binary
