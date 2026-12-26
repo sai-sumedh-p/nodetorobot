@@ -177,8 +177,8 @@ except (KeyboardInterrupt, ExternalShutdownException):
 export const OWN = `<mujoco model="pendulum">\n  <compiler angle="degree"/>\n  <option timestep="0.002"/>\n  <worldbody>\n    <geom name="floor" type="plane" size="0 0 .05"/>\n    <body name="stand" pos="0 0 .5">\n      <geom type="box" size=".03 .03 .03" rgba=".2 .21 .23 1"/>\n      <body name="arm">\n        <joint name="shoulder" type="hinge" axis="0 1 0" damping=".002"/>\n        <geom type="capsule" fromto="0 0 0 .22 0 0" size=".014" rgba="1 .76 .1 1"/>\n        <body name="forearm" pos=".22 0 0">\n          <joint name="elbow" type="hinge" axis="0 1 0" damping=".001"/>\n          <geom type="capsule" fromto="0 0 0 .18 0 0" size=".011" rgba=".24 .42 .94 1"/>\n          <geom type="sphere" pos=".18 0 0" size=".03" rgba=".88 .19 .09 1"/>\n        </body>\n      </body>\n    </body>\n  </worldbody>\n  <actuator>\n    <motor joint="shoulder" ctrllimited="true" ctrlrange="-2 2"/>\n  </actuator>\n</mujoco>\n`;
 
 // A first program for a model of one's own, with the names of its motors.
-const num = (x) => (Number.isInteger(x) ? `${x}.0` : String(Number(x.toFixed(3))));
-const HEAD = (doc, more) => `"""${doc}"""
+export const num = (x) => (Number.isInteger(x) ? `${x}.0` : String(Number(x.toFixed(3))));
+export const HEAD = (doc, more) => `"""${doc}"""
 ${more}import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
@@ -186,17 +186,19 @@ from rclpy.node import Node
 // Motors that follow an angle need only the angle. Motors that push with a force
 // need a controller, or a robot dog falls over at once.
 export const pushes = (motors) => motors.length > 0 && motors.every((m) => !m.angle && m.joint);
-export const moveProgram = (motors, topic) =>
+/** loose: the robot stands on the floor by itself, and would fall if its joints swing. */
+export const moveProgram = (motors, topic, loose = false) =>
   pushes(motors)
-    ? `${HEAD('Holds every joint of your model at its first angle. The motors push with a force,\nso the program must pull each joint back, like a spring with a brake.', '')}from sensor_msgs.msg import JointState
+    ? `${HEAD(`${loose ? 'Holds every joint of your model at its first angle.' : 'Swings every joint of your model a little.'} The motors push with a\nforce, so the program must pull each joint to its goal, like a spring with a brake.`, 'from math import sin\n\n')}from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
-# Every motor: its joint, its largest force, the angle to hold.
+# Every motor: its joint, its largest force, its first angle.
 MOTORS = [
 ${motors.map((m) => `    (${JSON.stringify(m.joint.name)}, ${num(m.hi)}, ${num(m.joint.first)}),`).join('\n')}
 ]
 BEND = 0.4      # this many rad away, a motor uses all its force
 BRAKE = 0.04    # makes the spring soft. Try 0
+SWING = ${loose ? '0.0     # rad. Try 0.1: every joint swings, but this robot may fall' : '0.25    # how far every joint swings, in rad'}
 
 
 class Hold(Node):
@@ -204,12 +206,19 @@ class Hold(Node):
         super().__init__('hold')
         self.out = self.create_publisher(Float64MultiArray, '${topic}', 10)
         self.create_subscription(JointState, 'joint_states', self.on_joints, 10)
+        self.start = None
 
     def on_joints(self, msg):
+        now = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        if self.start is None or now < self.start:
+            self.start = now
+        t = now - self.start
+        far = SWING * min(1.0, t / 2)      # begin gently
         angle = dict(zip(msg.name, msg.position))
         speed = dict(zip(msg.name, msg.velocity))
         force = []
-        for name, most, goal in MOTORS:
+        for i, (name, most, first) in enumerate(MOTORS):
+            goal = first + far * sin(t - 0.6 * i)
             pull = most / BEND * (goal - angle[name] - BRAKE * speed[name])
             force.append(min(most, max(-most, pull)))
         self.out.publish(Float64MultiArray(data=force))

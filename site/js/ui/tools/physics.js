@@ -8,6 +8,7 @@ import { Files } from '../editor.js';
 import { mountTerminal } from '../terminal.js';
 import { Graph, RobotView } from '../views.js';
 import { OWN, moveProgram, pushes } from '../../content/physics.js';
+import { flyProgram, walkProgram } from '../../content/robotprograms.js';
 import { PHYSICAL } from '../../content/robots.js';
 import { drive, watch } from '../../core/drive.js';
 import { python } from '../../core/links.js';
@@ -827,7 +828,15 @@ class OwnModel {
     const { lab } = this;
     const force = pushes(ph.motors);
     const topic = this.scene.topic;
-    this.code = ph.motors.length ? moveProgram(ph.motors, topic) : '';
+    const dog = DogWalk.of(ph);
+    const flyer = Flyer.of(ph);
+    this.code = dog
+      ? walkProgram(dog, topic)
+      : flyer
+        ? flyProgram(flyer, topic)
+        : ph.motors.length
+          ? moveProgram(ph.motors, topic, ph.loose)
+          : '';
     const before = lab.sys.fs;
     if (lab.files && before.isFile(inHome('move.py')) && before.read(inHome('move.py')) === this.wrote)
       before.put(inHome('move.py'), this.code, { sys: false });
@@ -849,7 +858,6 @@ class OwnModel {
         }),
     ];
     const mass = ph.m.body_subtreemass[Math.min(1, ph.m.nbody - 1)];
-    const dog = DogWalk.of(ph);
     if (dog) {
       const { steps, stride, lift } = dog.gait;
       return driver(ph, dog, {
@@ -875,7 +883,6 @@ class OwnModel {
         ],
       });
     }
-    const flyer = Flyer.of(ph);
     if (flyer)
       return driver(ph, flyer, {
         text: facts,
