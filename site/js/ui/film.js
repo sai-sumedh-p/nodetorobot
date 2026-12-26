@@ -80,7 +80,9 @@ export function film(root) {
       h(
         'p',
         {},
-        'You may show the film in class, at your club or at a fair, and share it as it is. ',
+        'You may show the film in class, at your club or at a fair, and share it as it is. It is also ',
+        h('a', { href: 'https://www.youtube.com/watch?v=y-K6blNPgmk', rel: 'noopener' }, 'on YouTube'),
+        '. ',
         CONFIG.source
           ? [
               'For a large screen there is a ',

@@ -49,6 +49,7 @@ const FACTS = {
     name: 'NodeToRobot: learn ROS 2 in the browser',
     thumbnailUrl: `${home}${p.picture}`,
     contentUrl: `${home}/pics/film/nodetorobot.mp4`,
+    sameAs: 'https://www.youtube.com/watch?v=y-K6blNPgmk',
     uploadDate: '2026-12-25T18:00:00+05:30',
     duration: 'PT54S',
     author: PERSON,
