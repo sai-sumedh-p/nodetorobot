@@ -194,6 +194,10 @@ written by hand, so it got a harder test: 687 random structures to write, and 63
 **all 1,322 cases** our answer is the same as in Lyrical and in Jazzy, also the text of every error message (`tests/real/programs.mjs`,
 the set `THIRD`).
 
+Of the 35 commands, 29 give the same text. The other six differ in small things: the lines inside a traceback, how often a
+warning is repeated, the size of a recording, the time zone, the order in a set, and names that `message_filters` has only in the
+original, such as `Chain`.
+
 These parts are still missing: `AsyncNode` and other programs with `asyncio`, and the introspection of services.
 
 Exercises can be solved in C++, too. Four complete solutions (three nodes, a service, an action, and the safety system) reach every

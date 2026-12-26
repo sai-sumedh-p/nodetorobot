@@ -2,7 +2,7 @@
 // chooses one, the browser reads it from the project of its makers on GitHub.
 const GH = 'https://github.com/';
 // short, note: the words under its picture. names: how the model calls itself, to
-// recognise a file that came without its shapes.
+// recognise a file that came without its shapes. stance: how its joints are at first, if zero is not possible.
 export const ROBOTS = [
   {
     id: 'so101',
@@ -68,6 +68,7 @@ export const ROBOTS = [
     link: `${GH}unitreerobotics/unitree_ros/blob/HEAD/robots/go2_description/urdf/go2_description.urdf`,
     mb: 26,
     names: /^go2/,
+    stance: { thigh: 0.8, calf: -1.6 },
   },
 ];
 

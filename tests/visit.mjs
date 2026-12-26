@@ -278,13 +278,22 @@ const PARTS = {
   async 'views of a robot'(open) {
     const p = await open('urdf-viewer', 'so101');
     await p.waitForSelector('.tool-load', { state: 'hidden', timeout: WAIT });
+    const far = () => p.evaluate(() => window.stage.want.dist);
+    await sleep(1500);
+    await calm(p);
+    const start = await far();
     const ways = [];
     for (const t of ['Top', 'Fit']) {
       await p.press(t);
       await sleep(400);
       ways.push([t, await calm(p)]);
     }
-    const size = await p.evaluate(() => window.stage.want.dist);
+    const size = await far();
+    check(
+      'SO-101: the first view is the one that "Fit" brings back',
+      Math.abs(start / size - 1) < 0.02,
+      `${start.toFixed(2)} m, ${size.toFixed(2)} m`,
+    );
     check(
       'SO-101: "Top" and "Fit" show all of it, and not from far away',
       ways.every((x) => x[1] >= 0) && size < 2.5,

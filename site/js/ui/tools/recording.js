@@ -475,6 +475,7 @@ class View3 extends Panel {
     this.body.replaceChildren();
     const sys = (this.sys = createMachine());
     sys.recording = true;
+    sys.trip = true; // the picture grows with what the robot sees on its way
     const host = h('div', { class: 'view' });
     this.body.append(host);
     this.view = new RobotView(host, sys, {

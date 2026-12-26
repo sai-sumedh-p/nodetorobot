@@ -170,7 +170,7 @@ export class Stage {
     this.view = { yaw: -0.7, pitch: 0.72, dist: 3.2, target: new T.Vector3(), follow: true, ...camera };
     this.want = { ...this.view };
     this.first = { ...this.view, target: this.view.target.clone() };
-    this.alone = !camera || sys.recording; // nobody has said where to look from
+    this.alone = !camera || sys.trip; // nobody has said where to look from
     this.wide = 0;
     this.off = [
       sys.on('world', () => {
@@ -265,8 +265,8 @@ export class Stage {
    * of a whole room. It leaves that to the person as soon as they have zoomed or moved it.
    */
   frameAlone() {
-    const { robot, arm, bench, physics, recording } = this.sys;
-    if (recording) {
+    const { robot, arm, bench, physics, trip } = this.sys;
+    if (trip) {
       this.frameTrip();
       return;
     }
@@ -455,7 +455,7 @@ export class Stage {
   content() {
     const box = this.sys.physics?.box?.();
     if (box) return this.boxOf(box);
-    if (this.sys.recording) return this.recorded();
+    if (this.sys.trip) return this.recorded();
     return this.model && !this.sys.robot ? this.modelBox() : null;
   }
   /** All that a recording shows at this moment: the robot, and what it knows about its surroundings. */
@@ -531,7 +531,7 @@ export class Stage {
       target.addScaledVector(up, ((y0 + y1) / 2 - middle) * dist * tan);
       dist *= Math.max((x1 - x0) / 2 / (1 - pad), (y1 - y0) / 2 / half);
     }
-    this.look({ dist: Math.min(this.sys.recording ? 45 : 17, Math.max(0.15, dist)), follow, target });
+    this.look({ dist: Math.min(this.sys.trip ? 45 : 17, Math.max(0.15, dist)), follow, target });
   }
   look(o) {
     this.wide = 0;

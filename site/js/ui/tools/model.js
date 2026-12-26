@@ -34,7 +34,7 @@ const EXAMPLES = {
 };
 /** From where the camera looks at first, as angles. The wheel of the cart is on its other side. */
 const EYE = { yaw: -0.7, pitch: 0.4 };
-const EYES = { faulty: { yaw: 2.4, pitch: 0.4 } };
+const EYES = { faulty: { yaw: 2.4, pitch: 0.4 }, go2: { yaw: 0.8, pitch: 0.34 } };
 const KINDS = '.urdf,.xacro,.xml,.stl,.dae,.obj,.mtl,.glb,.yaml,.yml,.srdf';
 const LEVEL = { error: 'Mistake', warn: 'Risk', info: 'Remark' };
 const FAULTY = `<?xml version="1.0"?>
@@ -80,6 +80,7 @@ export default async function model(root, given, actions) {
   let turn = 0;
   let wish = 0; // counts what was asked for: GitHub may answer late, and then something else is wanted
   let eye = EYE;
+  let stance = {}; // parts of the names of joints, and where these are at first
   let cur = null;
   let urdf = '';
   let swing = 0;
@@ -260,12 +261,18 @@ export default async function model(root, given, actions) {
     }
     await use(s, path, a);
   }
+  /** A robot of somebody else: nothing that belongs to an example may stay. */
+  const stranger = () => {
+    strip.set(null);
+    eye = EYE;
+    stance = {};
+  };
   async function take(list) {
     const s = fromFiles(list);
     if (!s.files.size) return;
     wish++;
     if (!wants(s)) {
-      strip.set(null);
+      stranger();
       shared = '';
     }
     if (!models(s).length && !wants(s)) {
@@ -296,7 +303,7 @@ export default async function model(root, given, actions) {
   async function hub(text, { a = '', more = [], lists = null, id = '' } = {}) {
     const mine = ++wish;
     if (!id) {
-      strip.set(null);
+      stranger();
       remember(text.trim());
     }
     if (/\.(xml|mjcf)([?#].*)?$/i.test(text.trim())) {
@@ -392,6 +399,7 @@ export default async function model(root, given, actions) {
     const mine = ++wish;
     eye = EYES[k] || EYE;
     const r = ROBOTS.find((x) => x.id === k);
+    stance = r?.stance || {};
     strip.set(k);
     remember(k);
     if (r) {
@@ -859,23 +867,25 @@ export default async function model(root, given, actions) {
       input.value = String(v);
       out.textContent = line ? `${(v * 1000).toFixed(1)} mm` : `${((v * 180) / Math.PI).toFixed(1)}°`;
     };
-    el.move(pos.get(j.name) ?? 0);
+    el.move(pos.get(j.name) ?? Object.entries(stance).find(([k]) => j.name.includes(k))?.[1] ?? 0);
     sliders.set(j.name, el);
     return el;
   }
 
   // ---- all joints at once ----
 
-  /** Where every joint is t seconds after the start of the wave. It begins gently, from zero. */
+  /** Where every joint is t seconds after the start of the wave. It begins gently, from where it is. */
   let reach = 1;
+  let from = new Map();
   function waveAt(t) {
     let i = 0;
     const at = new Map();
     for (const [name, el] of sliders) {
       const [lo, hi] = el.range;
-      const home = Math.min(hi, Math.max(lo, 0));
+      const home = Math.min(hi, Math.max(lo, from.get(name) ?? 0));
       const middle = home + (((lo + hi) / 2 - home) * reach) / 2;
-      const far = Math.min(hi - middle, middle - lo, el.range[1] - el.range[0] > 6 ? 1 : 9) * 0.85 * reach;
+      // At most 50 degrees to each side: an arm that swings all around would be a dot in a wide picture.
+      const far = Math.min(hi - middle, middle - lo, 1.03) * 0.85 * reach;
       const grow = Math.min(1, t / 1.5);
       at.set(name, home + grow * (middle - home + far * Math.sin(t * 0.8 + i * 0.9)));
       i++;
@@ -888,6 +898,7 @@ export default async function model(root, given, actions) {
       swing = 0;
       return;
     }
+    from = new Map(pos);
     // Legs stay on the floor, because the floor goes with them. All others must not reach through it.
     for (reach of view.stage?.stands ? [0.45] : [1, 0.7, 0.45, 0.25]) {
       let low = 0;
