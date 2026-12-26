@@ -49,6 +49,8 @@ export const TOOL_TEXT = {
 
 Some known robots are one click away: the SO-101 arm of LeRobot, TurtleBot 3 and 4, UR5e, Franka FR3, Kinova Gen3 and the Unitree Go2.
 
+A project on GitHub often holds many files. The viewer looks for the robot among them, and you can choose another one under *Code*. If a small part needs a package from somewhere else, the robot is shown without it, and *Check* says so.
+
 ## What it finds
 
 - A link that is connected to nothing, or that has two parents.
@@ -100,9 +102,10 @@ The recording is not uploaded. It is read in your browser, and nobody else sees 
 - **Arm and cubes:** click on a cube, and an SO-101 arm picks it up. Click on a place, and it puts it there. The site turns your moves into a ROS 2 program.
 - **Robot dog, balancing robot, drone:** drive them with the arrow keys, push them, and see how the controller saves them.
 - **Tower and dominoes:** knock them over, in slow motion or on the Moon.
-- **Curves:** watch what each joint does while you change masses, friction and gains.
-- **Your own robot:** open an MJCF or URDF file from a folder or from GitHub, change it, and see the effect at once.
-- **Known robots:** WidowX 250, Franka Panda, Unitree Go2, Crazyflie and the Shadow Hand are ready.
+- **Curves:** watch what each joint does while you change gravity, friction and gains.
+- **Your own robot:** open an MJCF or URDF file from a folder or from GitHub, change it, and see the effect at once. After a mistake, the lab names the line, and the last version that worked goes on.
+- **Known robots:** the Unitree Go2 walks and the tiny Crazyflie flies with the arrow keys. Franka Panda, WidowX 250 and the Shadow Hand move every joint.
+- **Other robot dogs and drones:** open one from GitHub, for example Spot or ANYmal from the [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie). The lab finds the legs or the propellers by itself, and you can drive it.
 
 Every scene has its program: a ROS 2 node in Python that you can change and start.
 

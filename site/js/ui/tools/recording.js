@@ -165,10 +165,14 @@ export default async function recording(root) {
     await sys.sched.run(1500);
     r.interrupt();
     await sys.sched.run(800);
-    load(await openRecording('trip_through_the_depot.mcap', exportRecording(sys, [...sys.bags.values()][0])));
+    const plays = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    load(
+      await openRecording('trip_through_the_depot.mcap', exportRecording(sys, [...sys.bags.values()][0])),
+      plays,
+    );
     sys.dispose?.();
   }
-  function load(r) {
+  function load(r, plays = false) {
     off?.();
     rec = r;
     now = r.start;
@@ -392,6 +396,7 @@ export default async function recording(root) {
     };
     raf = requestAnimationFrame(tick);
     go(r.start);
+    if (plays) toggle();
     off = () => {
       cancelAnimationFrame(raf);
       removeEventListener('keydown', key);

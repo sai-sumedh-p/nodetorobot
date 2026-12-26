@@ -108,6 +108,27 @@ class ArmModel extends T.Group {
   }
 }
 
+/** The part of a map that is known, as [lowest corner, highest corner]. */
+function knownPart({ info, data }) {
+  const { width: w, height: h, resolution: r, origin } = info;
+  let [x0, x1, y0, y1] = [w, -1, h, -1];
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++)
+      if (data[i] >= 0) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = y;
+      }
+  const { x, y } = origin.position;
+  return x1 < 0
+    ? null
+    : [
+        [x + x0 * r, y + y0 * r, 0],
+        [x + (x1 + 1) * r, y + (y1 + 1) * r, 0],
+      ];
+}
+
 export class Stage {
   constructor(canvas, sys, { theme = 'green', bg = null, layers = {}, orbit = true, camera } = {}) {
     this.canvas = canvas;
@@ -148,8 +169,8 @@ export class Stage {
     this.cam = new T.PerspectiveCamera(34, 1, 0.02, 60);
     this.view = { yaw: -0.7, pitch: 0.72, dist: 3.2, target: new T.Vector3(), follow: true, ...camera };
     this.want = { ...this.view };
-    this.first = { ...this.view };
-    this.alone = !camera; // nobody has said where to look from
+    this.first = { ...this.view, target: this.view.target.clone() };
+    this.alone = !camera || sys.recording; // nobody has said where to look from
     this.wide = 0;
     this.off = [
       sys.on('world', () => {
@@ -244,7 +265,11 @@ export class Stage {
    * of a whole room. It leaves that to the person as soon as they have zoomed or moved it.
    */
   frameAlone() {
-    const { robot, arm, bench, physics } = this.sys;
+    const { robot, arm, bench, physics, recording } = this.sys;
+    if (recording) {
+      this.frameTrip();
+      return;
+    }
     const what = robot ? null : physics || bench || (arm && this.armModel) || this.model;
     if (what === this.framed) return;
     this.framed = what;
@@ -267,12 +292,27 @@ export class Stage {
       this.frameBox(this.boxOf(room), { pad: 0.06 });
     }
   }
+  /** A recording: the picture grows with everything that the robot has seen so far. */
+  frameTrip() {
+    const now = performance.now();
+    if (now - (this.tripAt || 0) < 400) return;
+    this.tripAt = now;
+    const box = this.content();
+    if (box.isEmpty() || this.framed?.containsBox(box)) return;
+    if (this.framed) box.union(this.framed);
+    // With a little air around it, so that the camera does not move for every new centimetre.
+    this.framed = box.clone().expandByScalar(0.06 * box.getSize(new T.Vector3()).length());
+    this.frameBox(this.framed, { pad: 0.03, bar: this.bar });
+    const { x, z } = this.framed.getCenter(new T.Vector3());
+    this.floorAt = [2 * Math.round(x / 2), 2 * Math.round(-z / 2), 0];
+    this.world.position.set(...this.floorAt);
+  }
   /** Back to the usual view. */
   usual() {
     this.touched = false;
     if (this.sys.robot) this.look({ follow: true, pitch: 0.62, dist: 2.6 });
     else {
-      this.want.yaw = this.first.yaw;
+      this.look({ ...this.first, target: this.first.target.clone() });
       this.framed = null;
       this.frameAlone();
     }
@@ -415,7 +455,34 @@ export class Stage {
   content() {
     const box = this.sys.physics?.box?.();
     if (box) return this.boxOf(box);
+    if (this.sys.recording) return this.recorded();
     return this.model && !this.sys.robot ? this.modelBox() : null;
+  }
+  /** All that a recording shows at this moment: the robot, and what it knows about its surroundings. */
+  recorded() {
+    const box = new T.Box3();
+    this.scene.updateMatrixWorld();
+    if (this.model?.visible && this.model.children.length) box.setFromObject(this.model);
+    if (this.mapMesh?.visible) {
+      if (this.knownOf !== this.mapMsg) [this.knownOf, this.known] = [this.mapMsg, knownPart(this.mapMsg)];
+      if (this.known) box.union(this.boxOf(this.known));
+    }
+    for (const m of [this.points, this.cloudMesh, this.pathMesh]) {
+      if (!m?.visible) continue;
+      const { attributes, drawRange } = m.geometry;
+      const n = Math.min(attributes.position.count, drawRange.count);
+      const v = new T.Vector3();
+      for (let i = 0; i < n; i++)
+        box.expandByPoint(m.localToWorld(v.fromBufferAttribute(attributes.position, i)));
+    }
+    // Only frames: then these are what somebody wants to see.
+    const root = box.isEmpty() && this.root();
+    if (root)
+      for (const f of this.tf.names()) {
+        const at = this.tf.try(root, f);
+        if (at) box.union(this.boxOf([at.tf.t, at.tf.t].map((p) => [p.x, p.y, p.z])).expandByScalar(0.2));
+      }
+    return box;
   }
   /** Seen from above: one robot alone, or the whole room. */
   top(opts) {
@@ -464,7 +531,7 @@ export class Stage {
       target.addScaledVector(up, ((y0 + y1) / 2 - middle) * dist * tan);
       dist *= Math.max((x1 - x0) / 2 / (1 - pad), (y1 - y0) / 2 / half);
     }
-    this.look({ dist: Math.min(17, Math.max(0.15, dist)), follow, target });
+    this.look({ dist: Math.min(this.sys.recording ? 45 : 17, Math.max(0.15, dist)), follow, target });
   }
   look(o) {
     this.wide = 0;
@@ -587,6 +654,7 @@ export class Stage {
     this.dirty = false;
     if (this.world) this.ros.remove(this.world);
     this.world = new T.Group();
+    this.world.position.set(...(this.floorAt || [0, 0, 0]));
     this.ros.add(this.world);
     const { robot, arm } = this.sys;
     this.kit = null;
@@ -594,7 +662,8 @@ export class Stage {
     this.model = null;
     this.urdfDirty = !!this.urdf;
     const tex = matTexture(MATS[this.theme]);
-    const b = robot?.world.bounds || (this.sys.physics ? [-20, -20, 20, 20] : [-3.2, -3.2, 3.2, 3.2]);
+    const wide = this.sys.physics || this.sys.recording;
+    const b = robot?.world.bounds || (wide ? [-20, -20, 20, 20] : [-3.2, -3.2, 3.2, 3.2]);
     const [w, h] = arm && !robot ? [2, 2] : [b[2] - b[0], b[3] - b[1]];
     const [cx, cy] = arm && !robot ? [0, 0] : [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
     tex.repeat.set(w / 2, h / 2);

@@ -341,6 +341,7 @@ export class RobotView {
       .filter((x) => x?.isConnected)
       .map((x) => box.right - x.getBoundingClientRect().left);
     this.stage.cover?.(Math.max(0, ...wide));
+    this.stage.bar = this.barHeight();
   }
   /** How much of the picture the buttons at the lower edge cover, in pixels. */
   barHeight() {

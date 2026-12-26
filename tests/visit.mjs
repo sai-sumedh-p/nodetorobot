@@ -40,9 +40,10 @@ const check = (name, ok, more = '') => {
 };
 const WAIT = 60000;
 
-/** Opens a tool. slow: requests that match arrive late. */
-async function open(tool, id, { slow = null, fake = null } = {}) {
+/** Opens a tool. slow: requests that match arrive late. pages: where it is written down, to close it later. */
+async function visit(pages, tool, id, { slow = null, fake = null, press = '' } = {}) {
   const p = await (await b.newContext({ viewport: { width: 1100, height: 720 } })).newPage();
+  pages.push(p);
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
   if (slow)
@@ -62,9 +63,10 @@ async function open(tool, id, { slow = null, fake = null } = {}) {
       return f.apply(this, a);
     };
   });
-  await p.waitForFunction(() => window.stage?.content?.(), null, { timeout: WAIT });
+  if (press) await p.locator('button', { hasText: press }).click();
+  await p.waitForFunction(() => window.stage?.content?.()?.isEmpty() === false, null, { timeout: WAIT });
   p.tab = (t) => p.locator('.side-tabs button', { hasText: t }).click();
-  p.press = (t) => p.locator('button:visible', { hasText: t }).first().click();
+  p.press = (t) => p.locator(`button:visible:has-text("${t}"), button[aria-label="${t}"]`).first().click();
   p.say = (q) =>
     p.evaluate((s) => [...document.querySelectorAll(s)].find((x) => x.offsetParent)?.innerText || '', q);
   return p;
@@ -107,7 +109,7 @@ const first = (p) =>
   p.evaluate(() => document.querySelectorAll('.side-panel:not([hidden]) output')[1]?.textContent);
 
 const PARTS = {
-  async 'a mistake in a model'() {
+  async 'a mistake in a model'(open) {
     const p = await open('mujoco-online', 'own');
     await p.press('Edit the model');
     await p.locator('.cm-content').click();
@@ -126,15 +128,25 @@ const PARTS = {
     check('own model: it is all in the picture', (await calm(p)) >= 0, `${await margin(p)} px`);
     check('own model: no error', !p.errors.length, p.errors.join(' | '));
   },
-  async 'arms and their sliders'() {
+  async 'arms and their sliders'(open) {
     const p = await open('mujoco-online', 'panda');
     await p.waitForSelector('#panel-control .play-slide');
     const was = await first(p);
+    // Waits for the slider, at most as long as a computer without a graphics card needs.
+    const until = (f) =>
+      p
+        .waitForFunction(
+          ([same, w]) =>
+            (document.querySelectorAll('.side-panel:not([hidden]) output')[1]?.textContent === w) === same,
+          [f, was],
+          { timeout: 20000 },
+        )
+        .catch(() => {});
     await slide(p, 1, 0.8);
-    await sleep(600);
+    await until(false);
     const moved = await first(p);
     await p.press('Start again');
-    await sleep(600);
+    await until(true);
     check(
       'Panda: "Start again" also sets the sliders back',
       moved !== was && (await first(p)) === was,
@@ -154,7 +166,7 @@ const PARTS = {
     check('Panda: the curves show something', names.every(Boolean), names.join(', '));
     check('Panda: no error', !p.errors.length, p.errors.join(' | '));
   },
-  async 'a dog'() {
+  async 'a dog'(open) {
     const p = await open('mujoco-online', 'go2');
     await p.waitForSelector('.pad');
     const x = () => p.evaluate(() => window.stage.sys.physics.d.qpos[0]);
@@ -180,7 +192,7 @@ const PARTS = {
     check('Go2: somebody helps it up', await p.evaluate(() => window.stage.sys.physics.d.qpos[2] > 0.2));
     check('Go2: no error', !p.errors.length, p.errors.join(' | '));
   },
-  async 'what falls'() {
+  async 'what falls'(open) {
     const p = await open('mujoco-online', 'dominoes');
     const tabs = await p.evaluate(() =>
       [...document.querySelectorAll('.side-tabs button')]
@@ -194,7 +206,7 @@ const PARTS = {
     check('Dominoes: also from above', (await calm(p)) >= -20, `${await margin(p)} px`);
     check('Dominoes: no error', !p.errors.length, p.errors.join(' | '));
   },
-  async 'clicks that are too fast'() {
+  async 'clicks that are too fast'(open) {
     const [l, v] = await Promise.all([
       open('mujoco-online', 'tower', { slow: /physics-panda|robotfiles/ }),
       open('urdf-viewer', 'table', { slow: /model-fr3|robotfiles/ }),
@@ -211,7 +223,7 @@ const PARTS = {
     const name = await v.evaluate(() => window.stage.parsed.name);
     check('viewer: the last click counts', name === 'lamp', name);
   },
-  async 'the text of a robot'() {
+  async 'the text of a robot'(open) {
     const p = await open('urdf-viewer', 'lamp');
     await p.tab('Code');
     check('lamp: no field for arguments that it does not have', !(await p.say('.code-top .field')));
@@ -229,7 +241,28 @@ const PARTS = {
     await p.waitForSelector('.code-wrong', { state: 'hidden', timeout: WAIT });
     check('lamp: and goes away when it is repaired', true);
   },
-  async 'a project without a robot'() {
+  async 'a recording'(open) {
+    const p = await open('rosbag-viewer', '', { press: 'Show me an example' });
+    await p.waitForFunction(() => window.stage.mapMesh?.visible, null, { timeout: WAIT });
+    check(
+      'recording: the example plays by itself',
+      !!(await p.locator('button[aria-label="Pause"]').count()),
+    );
+    await p.press('Pause');
+    const ways = [];
+    for (const t of ['Top', 'Fit']) {
+      await p.press(t);
+      await sleep(400);
+      ways.push([t, await calm(p), await p.evaluate(() => window.stage.want.dist)]);
+    }
+    check(
+      'recording: "Top" and "Fit" show the whole map, not only the robot',
+      ways.every((x) => x[1] >= 0 && x[2] > 4),
+      ways.map(([a, m, d]) => `${a}: ${m} px, ${d.toFixed(1)} m away`).join(', '),
+    );
+    check('recording: no error', !p.errors.length, p.errors.join(' | '));
+  },
+  async 'a project without a robot'(open) {
     const p = await open('urdf-viewer', 'lamp', { fake: { tree: [{ type: 'blob', path: 'README.md' }] } });
     await p.press('Your robot');
     await p.locator('.hub input').fill('https://github.com/somebody/empty');
@@ -242,7 +275,7 @@ const PARTS = {
     );
     check('and shows no sliders of the robot before', !(await p.say('.joint-list .play-slide')));
   },
-  async 'views of a robot'() {
+  async 'views of a robot'(open) {
     const p = await open('urdf-viewer', 'so101');
     await p.waitForSelector('.tool-load', { state: 'hidden', timeout: WAIT });
     const ways = [];
@@ -258,6 +291,9 @@ const PARTS = {
       `${ways.join(' ')}, ${size.toFixed(1)} m away`,
     );
     await p.press('Frames');
+    await p.waitForFunction(() => document.querySelectorAll('.tags span:not([hidden])').length > 2, null, {
+      timeout: WAIT,
+    });
     await sleep(500);
     const over = await p.evaluate(() => {
       const r = [...document.querySelectorAll('.tags span:not([hidden])')].map((x) =>
@@ -291,8 +327,12 @@ const want = process.argv.slice(3);
 const jobs = Object.entries(PARTS).filter(([k]) => !want.length || want.some((w) => k.includes(w)));
 await Promise.all(
   Array.from({ length: 3 }, async () => {
-    for (let j = jobs.shift(); j; j = jobs.shift())
-      await j[1]().catch((e) => check(j[0], false, e.message.split('\n')[0]));
+    for (let j = jobs.shift(); j; j = jobs.shift()) {
+      const pages = [];
+      await j[1]((...a) => visit(pages, ...a)).catch((e) => check(j[0], false, e.message.split('\n')[0]));
+      // Without a graphics card, a scene that goes on would take the time of all the others.
+      await Promise.all(pages.map((p) => p.context().close()));
+    }
   }),
 );
 await b.close();
