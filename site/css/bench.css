@@ -91,6 +91,20 @@
   font: 600 17px/1 var(--mono);
   font-variant-numeric: tabular-nums;
 }
+.timer.low {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--run-ink);
+  color: var(--run);
+}
+.exam-box {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px 18px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px var(--line);
+}
 .py-chip {
   font-size: 14.5px;
   font-weight: 650;
@@ -1082,6 +1096,15 @@ ul.tree {
   display: grid;
   gap: 9px;
 }
+/* Why the next steps of a solution are there. */
+.cmds .why {
+  margin: 10px 0 0;
+  max-width: 72ch;
+  font-size: 16px;
+}
+.cmds .why:first-child {
+  margin-top: 0;
+}
 .cmd {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1097,6 +1120,7 @@ ul.tree {
   font-size: 13px;
   color: #b6b7ba;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .cmd > code {
   font-size: 14.5px;
@@ -2175,8 +2199,17 @@ ul.tree {
   margin-top: 12px;
 }
 @media (max-width: 560px) {
+  /* While Python is loading, the note about it needs the room of the title. */
+  .bench-bar:has(.py-chip:not([hidden])) .bench-title,
   .bench-bar .py-chip:not([hidden]) + .timer {
     display: none;
+  }
+  .py-chip {
+    min-width: 0;
+    padding: 5px 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13.5px;
   }
 }
 
@@ -2201,4 +2234,224 @@ ul.tree {
 }
 .take-home .btn {
   gap: 8px;
+}
+/* exercises: the sheet with questions, and the table of the messages */
+.qa {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+.qa > li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 11px;
+}
+.qa .box {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+.qa li.ok .box {
+  background: var(--ink);
+  color: var(--paper);
+}
+.qa-body {
+  display: grid;
+  gap: 8px;
+}
+.qa-body > p:first-child {
+  font-weight: 650;
+  line-height: 1.45;
+}
+.qa code,
+.wires code,
+.wires-done code {
+  background: light-dark(#17181a10, #ffffff17);
+  border-radius: 5px;
+  padding: 0.08em 0.34em;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.qa-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.qa-in input,
+.qa-in select {
+  flex: 1 1 210px;
+}
+.qa input:disabled,
+.qa select:disabled {
+  color: var(--ok);
+  font-weight: 650;
+  opacity: 1;
+}
+.wires {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.wires fieldset {
+  border: 0;
+  margin: 0;
+  width: 100%;
+  background: var(--sheet);
+  border-radius: 14px;
+  padding: 14px 16px 16px;
+  display: grid;
+  gap: 12px;
+}
+.wires legend {
+  float: left;
+  padding: 0;
+  font-weight: 650;
+}
+.wires label {
+  display: grid;
+  gap: 4px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.wires label span {
+  overflow-wrap: anywhere;
+}
+.wires select {
+  width: 100%;
+}
+.wires-nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.wires select.no {
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+.wires-done {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.wires-done .scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.wires-done table {
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.wires-done th,
+.wires-done td {
+  text-align: left;
+  padding: 7px 14px 7px 0;
+  border-bottom: 1.5px solid var(--line);
+  vertical-align: top;
+}
+
+/* a question with code and numbered nodes on the paper */
+.report ol,
+.report ul {
+  padding-left: 1.5em;
+  display: grid;
+  gap: 9px;
+}
+.report ol {
+  list-style: decimal;
+}
+.report ul {
+  list-style: disc;
+}
+.report li::marker {
+  font-weight: 700;
+}
+.report pre code {
+  background: none;
+  padding: 0;
+}
+/* the button for a new file, and a node from the maker */
+.files-tree .files-new {
+  padding: 2px 8px 10px;
+  white-space: normal;
+  overflow: visible;
+  font-family: var(--body);
+}
+.files-tree .files-new .mini,
+.files-tree .files-new .mini:hover {
+  display: inline-flex;
+  width: auto;
+  background: #33373c;
+  color: #f3f2ee;
+  border-radius: 9px;
+  padding: 6px 11px;
+}
+.files-new form {
+  display: grid;
+  gap: 8px;
+}
+.files-new input {
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #0f1011;
+  color: #f3f2ee;
+  font: 500 13px/1.4 var(--mono);
+}
+.files-new .fine {
+  color: #ffac7d;
+}
+.made,
+.made-offer {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 28px;
+  justify-items: start;
+}
+.made > *,
+.made-offer > p {
+  max-width: 100%;
+}
+.made h2,
+.made-offer h2 {
+  font-size: 23px;
+}
+.made-steps {
+  list-style: none;
+  counter-reset: made;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 24px;
+}
+.made-steps > li {
+  counter-increment: made;
+  display: grid;
+  gap: 9px;
+}
+.made-steps h3::before {
+  content: counter(made) ". ";
+}
+.made-steps h3 {
+  font-size: 18.5px;
+}
+.made-steps summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.made-steps .made-piece {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-top: 10px;
+}
+.made-steps .made-piece pre {
+  border-radius: 10px;
+}
+.made-steps .made-piece p {
+  padding: 7px 0 8px;
 }

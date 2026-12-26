@@ -87,7 +87,7 @@ Files whose names begin with a dot are left out by `ls`. They usually hold setti
 @key 1 ls -a
 @hint The option is -a. You can also join options: ls -la
 @deep
-`.` is this folder and `..` the one above it, that is why both appear in the list. `.bashrc` runs every time you open a terminal. You will edit it in {{l6}}.
+`.` is this folder and `..` is the one above it. That is why both appear in the list. `.bashrc` runs every time you open a terminal. You will edit it in {{l6}}.
 @end
 
 ## Let the Tab key type for you
@@ -341,7 +341,7 @@ On a real robot there is only the terminal. In the real nano, **Ctrl+O** and Ent
 
 ## Run a script
 
-A **script** is a file full of commands. To run a program that lies in this folder, put `./` in front of its name. That means "the one right here".
+A **script** is a file full of commands. To run a program that is in this folder, put `./` in front of its name. That means "the one right here".
 
 @do Try to run start.sh
 @run 1 ./start.sh
@@ -448,7 +448,7 @@ A robot runs twenty programs at the same time. Today its battery is empty after 
 
 ## Start and stop
 
-A program keeps its terminal until it is done. `blink.sh` never is: it switches a lamp on and off for ever. **Ctrl+C** asks the program in front to stop.
+A program keeps its terminal until it is done. `blink.sh` never is: it switches a lamp on and off forever. **Ctrl+C** asks the program in front to stop.
 
 @do Start blink.sh, watch it for a moment, then stop it with Ctrl+C.
 @run 1 ./blink.sh
@@ -689,7 +689,7 @@ You change one value. The robot spins on the spot. You change it back, and it st
 
 Git writes a name next to every change. You tell it once for each computer. The name can be anything you like.
 
-@do Set your name and an e-mail address for Git.
+@do Set your name and an email address for Git.
 @run 1 git config --global user.name "Kit"
 @run 1 git config --global user.email "kit@example.com"
 
@@ -751,7 +751,7 @@ A **branch** is a second line of history. You can try something there, and the m
 @key 1 git commit -am "Try 0.9"
 @key 1 git switch main
 @hint git switch -c fast makes the branch and goes there. Edit the file, then git commit -am "Try 0.9", then git switch main
-@hint Look into patrol.yaml after you have switched back. It says 0.4 again.
+@hint Look at patrol.yaml after you have switched back. It says 0.4 again.
 
 ## Take the idea over
 
@@ -814,7 +814,7 @@ Everything you need is in the levels before this one: read messages, look at fil
 @goal patrol.sh is running on the robot and writes its log
 @goal It keeps running after you have logged out
 @hint Log in and try to start it: ssh robot, then ./patrol.sh. Read the message carefully.
-@hint df -h shows how full the disk is. du -sh * shows what takes the room. Look inside bags with ls -lh.
+@hint df -h shows how full the disk is. du -sh * shows what takes up the space. Look inside bags with ls -lh.
 @hint top shows what keeps the processor busy.
 @hint patrol.sh also needs the right to run, and a complete patrol.conf. Its own message tells you what is missing.
 @hint Start it in the background, or it ends when you leave: nohup ./patrol.sh &

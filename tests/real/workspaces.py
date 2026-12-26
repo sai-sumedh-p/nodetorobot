@@ -22,10 +22,14 @@ from screen import screen
 DISTRO = os.environ['ROS_DISTRO']
 HOME = os.path.expanduser('~')
 END = re.compile(r'@@(\d+)@@\n$')
-MINE = ('ros2_ws', 'old_ws', 'course_ws', 'test_ws', '.bashrc', '.colcon')
+MINE = re.compile(r'^(\w+_ws|\.bashrc|\.colcon)$')
+LOGS = '.ros/log'  # and not all of .ros: rosdep keeps its list there
+OPEN = []  # all terminals
 
 
 def fit(text):
+    # Until Kilted, the messages of the turtle were in the package turtlesim.
+    text = text if DISTRO == 'lyrical' else text.replace('turtlesim_msgs', 'turtlesim')
     return text.replace('lyrical', DISTRO)
 
 
@@ -42,8 +46,9 @@ class Terminal:
         a = termios.tcgetattr(self.fd)
         a[3] &= ~termios.ECHO  # what is typed is known already
         termios.tcsetattr(self.fd, termios.TCSANOW, a)
-        self.text = ''
+        self.later = b''
         self.busy = True
+        OPEN.append(self)
         # Ubuntu sets a prompt of its own in /etc/bash.bashrc, so ours can only come after it.
         os.write(self.fd, b"PS1='@@$?@@\\n'; PS2=''\n")
         self.hello = re.sub(r'\S+@\S+:\S*[$#] ?|bash-[\d.]+[$#] ?', '', self.read(20, 20)[0])
@@ -55,6 +60,10 @@ class Terminal:
         raw = b''
         while True:
             now = time.time()
+            # A program whose words nobody reads stands still after a while.
+            for o in OPEN:
+                if o is not self:
+                    o.drain()
             if select.select([self.fd], [], [], 0.05)[0]:
                 try:
                     more = os.read(self.fd, 65536)
@@ -70,6 +79,21 @@ class Terminal:
                     return screen(text[: text.rindex('@@' + m[1] + '@@')]), int(m[1])
             if (now - t0 > secs and now - last > quiet) or (cap and now - t0 > cap):
                 return screen(raw.decode(errors='replace')), None
+
+    @staticmethod
+    def pause(secs):
+        t0 = time.time()
+        while time.time() - t0 < secs:
+            for o in OPEN:
+                o.drain()
+            time.sleep(0.05)
+
+    def drain(self):
+        try:
+            while select.select([self.fd], [], [], 0)[0]:
+                self.later = (self.later + os.read(self.fd, 65536))[-60000:]
+        except OSError:
+            pass
 
     def ask(self, cmd, secs, lasts):
         if self.busy:
@@ -94,6 +118,7 @@ class Terminal:
 
     def close(self):
         self.stop()
+        OPEN.remove(self)
         try:
             os.killpg(os.getpgid(self.pid), signal.SIGKILL)
         except ProcessLookupError:
@@ -106,14 +131,28 @@ def path(p):
     return p.replace('/home/kit', HOME)
 
 
+EARLY = re.compile('does not appear to be published yet|Unable to find node')
+
+
+def ask_again(t, cmd, secs, lasts):
+    """Terminals have not always met the other nodes yet. Then a person would ask once more, and so does this."""
+    r = t.ask(cmd, secs, lasts)
+    if not lasts and (EARLY.search(r['out']) or ('ros2 topic hz' in cmd and not r['out'].strip())):
+        time.sleep(2)
+        r = t.ask(cmd, secs, lasts)
+    return r
+
+
 def play(n, s):
-    for f in MINE:
-        p = os.path.join(HOME, f)
-        shutil.rmtree(p) if os.path.isdir(p) else os.path.exists(p) and os.remove(p)
-    env = {**os.environ, 'ROS_DOMAIN_ID': str(20 + n), 'NO_COLOR': '1', 'TERM': 'dumb', 'PYTHONUNBUFFERED': '1', 'QT_QPA_PLATFORM': 'offscreen'}
+    for f in os.listdir(HOME):
+        if MINE.match(f):
+            p = os.path.join(HOME, f)
+            shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+    shutil.rmtree(os.path.join(HOME, LOGS), ignore_errors=True)
+    env = {**os.environ, 'ROS_DOMAIN_ID': str(20 + n), 'NO_COLOR': '1', 'TERM': 'dumb', 'PYTHONUNBUFFERED': '1', 'QT_QPA_PLATFORM': 'offscreen', 'DEBIAN_FRONTEND': 'noninteractive'}
     for k in ('AMENT_PREFIX_PATH', 'CMAKE_PREFIX_PATH', 'COLCON_PREFIX_PATH', 'PYTHONPATH', 'LD_LIBRARY_PATH'):
         env.pop(k, None)
-    if s['kind'] == 'needs':
+    if s.get('kind') == 'needs':
         subprocess.run(['sudo', 'apt-get', 'remove', '-yq', f'ros-{DISTRO}-tf-transformations', 'python3-serial'], capture_output=True)
     terms = {}
     answers = []
@@ -124,6 +163,9 @@ def play(n, s):
         return terms[k]
 
     for x in s['steps']:
+        # Old build tools compare full seconds: nobody changes a file in the second of the build.
+        if ('files' in x or 'edit' in x) and answers:
+            time.sleep(1.1)
         if 'files' in x:
             for p, t in x['files'].items():
                 os.makedirs(os.path.dirname(path(p)), exist_ok=True)
@@ -132,6 +174,16 @@ def play(n, s):
             for p in x['gone']:
                 if os.path.exists(path(p)):
                     os.remove(path(p))
+        elif 'edit' in x:
+            p = path(x['edit'].replace('~', HOME))
+            with open(p) as f:
+                text = f.read()
+            if x['from'] not in text:
+                answers.append({'c': f"edit {x['edit']}", 'code': 1, 'stopped': False, 'out': f"not found: {x['from']}\n{text}"})
+            with open(p, 'w') as f:
+                f.write(text.replace(x['from'], fit(x['to']), 1))
+        elif 'wait' in x:
+            Terminal.pause(x['wait'])
         elif 'sh' in x:
             t = Terminal(env, rc=False)
             t.ask(f'source /opt/ros/{DISTRO}/setup.bash', 20, False)
@@ -140,16 +192,21 @@ def play(n, s):
         elif 'stop' in x:
             term(x['stop']).stop()
         else:
-            answers.append({'c': x['c'], **term(x['t']).ask(fit(x['c']), x['secs'], x['lasts'])})
+            answers.append({'c': x['c'], **ask_again(term(x['t']), fit(x['c']), x['secs'], x['lasts'])})
     proof = []
     for x in s['proof']:
+        if 'term' in x:
+            Terminal.pause(1.5)
+            out = screen(terms[x['term']].later.decode(errors='replace'))[-6000:]
+            proof.append({'c': f"terminal {x['term']}", 'say': x['say'], 'ok': bool(re.search(x['say'], out, re.M)), 'code': None, 'stopped': True, 'out': out})
+            continue
         t = Terminal(env)
-        r = t.ask(fit(x['c']), x['secs'], False)
+        r = ask_again(t, fit(x['c']), x['secs'], False)
         t.close()
         proof.append({'c': x['c'], 'say': x['say'], 'ok': bool(re.search(x['say'], r['out'], re.M)), **r})
     # What lies on the disk, to see how a real build looks from the inside.
     look = {}
-    if s['id'].endswith(('-1', '-2')):
+    if s.get('look'):
         t = Terminal(env)
         for c in ('ls -A ~/ros2_ws ~/ros2_ws/install', 'cd ~/ros2_ws/install && find . -path "*/lib/*" -type f | grep -v "\\.so\\|\\.pyc\\|\\.hpp" | head -40', 'cd ~/ros2_ws/install && head -40 */lib/*/* 2>/dev/null | head -80'):
             look[c] = t.ask(c, 15, False)['out'][:6000]

@@ -23,11 +23,7 @@ export class Files {
     this.name = h('bdi', { dir: 'ltr' });
     this.state = h('span', { class: 'files-state', role: 'status' });
     this.host = h('div', { class: 'files-code' });
-    this.none = h(
-      'p',
-      { class: 'files-none' },
-      'Pick a file on the left, or make one in a terminal with nano name.py',
-    );
+    this.none = h('p', { class: 'files-none' }, 'Pick a file on the left, or press New file.');
     el.classList.add('files');
     el.append(
       this.tree,
@@ -58,6 +54,8 @@ export class Files {
       ),
     );
     this.host.hidden = true;
+    this.newOne = h('div', { class: 'files-new' });
+    this.offerNew();
     // In a narrow pane the code matters more than the list. The button brings it back.
     this.ro = new ResizeObserver(() => {
       const w = el.clientWidth;
@@ -97,10 +95,11 @@ export class Files {
       return true;
     });
     if (!rows.length) {
-      this.tree.replaceChildren(h('p', { class: 'files-none' }, 'No files yet.'));
+      this.tree.replaceChildren(this.newOne, h('p', { class: 'files-none' }, 'No files yet.'));
       return;
     }
     this.tree.replaceChildren(
+      this.newOne,
       ...rows.map(([p, dir, d]) =>
         dir
           ? h('div', { class: 'dir', style: { '--d': d } }, `${basename(p)}/`)
@@ -126,9 +125,77 @@ export class Files {
       ),
     );
   }
+  offerNew() {
+    this.newOne.replaceChildren(
+      h(
+        'button',
+        { type: 'button', class: 'mini', onclick: () => this.askNew() },
+        icon('plus', 15),
+        'New file',
+      ),
+    );
+  }
+  /** Where a new file belongs, most probably: beside the open one, or where the programs of a package are. */
+  folder() {
+    const { fs } = this;
+    if (this.open) return dirname(this.open);
+    const k = fs.files(fs.home).findLast((p) => /\/src\/.*\/package\.xml$/.test(p));
+    if (!k) return fs.home;
+    const dir = dirname(k);
+    const inner = `${dir}/${basename(dir)}`;
+    return fs.isDir(inner) ? inner : fs.isDir(`${dir}/src`) ? `${dir}/src` : dir;
+  }
+  askNew() {
+    const { fs } = this;
+    const say = h('p', { class: 'fine', role: 'alert' });
+    const box = h('input', {
+      type: 'text',
+      'aria-label': 'Folder and name of the new file',
+      value: `${this.folder().replace(fs.home, '~')}/`,
+      autocomplete: 'off',
+      autocapitalize: 'off',
+      spellcheck: false,
+      onkeydown: (e) => {
+        if (e.key === 'Escape') this.offerNew();
+      },
+    });
+    const make = (e) => {
+      e.preventDefault();
+      const name = box.value.trim();
+      const path = (
+        name.startsWith('~') ? name.replace('~', fs.home) : name.startsWith('/') ? name : `${fs.home}/${name}`
+      ).replace(/\/+/g, '/');
+      if (path.endsWith('/') || /\s/.test(path) || !path.startsWith(`${fs.home}/`))
+        say.textContent = 'Write a name at the end, without blanks.';
+      else if (fs.exists(path)) say.textContent = 'There is a file with this name already.';
+      else {
+        fs.put(path, '', { sys: false });
+        this.offerNew();
+        this.onSave?.();
+        this.show(path).then(() => this.view?.focus());
+      }
+    };
+    this.newOne.replaceChildren(
+      h(
+        'form',
+        { onsubmit: make },
+        box,
+        h(
+          'div',
+          { class: 'row' },
+          h('button', { type: 'submit', class: 'mini' }, 'Make it'),
+          h('button', { type: 'button', class: 'mini', onclick: () => this.offerNew() }, 'Cancel'),
+        ),
+        say,
+      ),
+    );
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }
   async show(path, line) {
     if (!this.fs.isFile(path)) return;
     const M = await load();
+    if (this.dirty) this.save(); // the last letters in the file before
     this.open = path;
     if (!this.picked && this.el.clientWidth && this.el.clientWidth < 600) this.el.classList.add('no-tree');
     this.none.hidden = true;
@@ -194,6 +261,7 @@ export class Files {
         field,
         M.EditorView.updateListener.of((u) => {
           if (u.docChanged && !this.loading) {
+            this.dirty = true;
             this.state.textContent = 'Saving…';
             clearTimeout(this.st);
             this.st = setTimeout(() => this.save(), 350);
@@ -225,6 +293,8 @@ export class Files {
     this.stale();
   }
   save(now) {
+    clearTimeout(this.st);
+    this.dirty = false;
     if (!this.view || !this.open) return;
     const t = this.view.state.doc.toString();
     if (!this.fs.isDir(dirname(this.open))) return;
@@ -279,10 +349,7 @@ export class Files {
     this.ro.disconnect();
     this.off.forEach((f) => f());
     clearTimeout(this.gt);
-    if (this.st) {
-      clearTimeout(this.st);
-      this.save();
-    }
+    if (this.dirty) this.save();
     this.view?.destroy();
     this.view = null;
   }

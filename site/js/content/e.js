@@ -23,6 +23,38 @@ def main():
 if __name__ == '__main__':
     main()
 `;
+const FIB_SERVER = `import time
+
+import rclpy
+from example_interfaces.action import Fibonacci
+from rclpy.action import ActionServer
+from rclpy.node import Node
+
+
+class FibServer(Node):
+    def __init__(self):
+        super().__init__('fib_server')
+        self.server = ActionServer(self, Fibonacci, '/fibonacci', self.work)
+
+    def work(self, goal):
+        numbers = [0, 1]
+        while len(numbers) <= goal.request.order:
+            time.sleep(0.5)  # a real robot would work here
+            numbers.append(numbers[-1] + numbers[-2])
+            self.get_logger().info(f'The next number is {numbers[-1]}')
+            goal.publish_feedback(Fibonacci.Feedback(sequence=numbers))
+        goal.succeed()
+        return Fibonacci.Result(sequence=numbers)
+
+
+def main():
+    rclpy.init()
+    rclpy.spin(FibServer())
+
+
+if __name__ == '__main__':
+    main()
+`;
 const SITE = `import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
@@ -147,8 +179,11 @@ export default {
     open: P('router.py'),
     async setup(s) {
       pyPackage(s, 'kit_py', {
-        files: { 'router.py': ROUTER },
-        entries: [['router', 'router']],
+        files: { 'router.py': ROUTER, 'fib_server.py': FIB_SERVER },
+        entries: [
+          ['router', 'router'],
+          ['fib_server', 'fib_server'],
+        ],
         deps: ['rclpy', 'example_interfaces'],
       });
       rc(s);
@@ -165,6 +200,18 @@ export default {
       { check: (s) => !!s.python('/router') && s.saw(/Route 3 has 103 steps/) },
       {},
       {},
+      {
+        check: (s) =>
+          !!s.python('/fib_server') &&
+          s.ran(/^ros2 action send_goal .*(-f|--feedback)\b/) &&
+          s.saw(/Goal finished with status: SUCCEEDED/),
+      },
+      {
+        check: (s) =>
+          !!s.python('/fib_server') &&
+          s.saw(/Goal canceled\./) &&
+          /is_cancel_requested/.test(s.file(P('fib_server.py')) || ''),
+      },
     ],
   },
   e4: {

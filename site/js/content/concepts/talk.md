@@ -16,7 +16,7 @@ line d 577,112 both
 @end
 A robot is never one program. One reads the camera, one turns the wheels, one plans the way. ROS 2 gives all of them one common language, so programs from people who never met still fit together.
 
-The name says *Robot Operating System*, but it does not replace Linux or Windows. It is a set of libraries and tools that you install on top, like any other software. It is free, also for companies.
+The name says *Robot Operating System*, but it does not replace Linux or Windows. It is a set of libraries and tools that you install on top, like any other software. It is free, for companies as well.
 
 ## What you get
 
@@ -194,7 +194,7 @@ The first call of a `ros2` command starts a small helper, the *daemon*, which re
 @doc ROS-Framework/About-Nodes | About nodes
 
 # topics
-@pic The laser sends into the topic `/scan`. Whoever wants the readings listens, and the laser does not even notice.
+@pic The laser sends to the topic `/scan`. Whoever wants the readings listens, and the laser does not even notice.
 size 660x232
 node a 10,84 184x64 "Laser" yellow "10 messages a second"
 topic t 256,99 100 "/scan"
@@ -442,27 +442,91 @@ The other direction: read one filled-in message.
 
 Always look for an existing type first. Only then can other people's tools understand your robot.
 
-## Your own type
+## Your own type, step by step
 
-When nothing fits, write one. It is a file with one line per field, in a package of its own:
+When nothing fits, write one. This example is for a robot arm that polishes: its name, the force it presses with, and the speed of its tool. The force is a `Vector3` from `geometry_msgs`. So your type has another type inside.
 
-```text my_interfaces/msg/Battery.msg
-# State of the battery
-std_msgs/Header header
-float32 voltage          # in volts
-float32 percent          # 0 to 100
-bool charging
+**1. A package of its own, with CMake.** CMake turns your file into code for Python and for C++. That is why the package is always `ament_cmake`, even if all your nodes are written in Python.
+
+```bash
+cd ~/ros2_ws/src
+ros2 pkg create my_interfaces --build-type ament_cmake --dependencies geometry_msgs
 ```
 
-After `colcon build`, Python and C++ both know it. {{c5}} walks you through every file.
+**2. The file.** One line for each field: first the type, then the name. The folder is called `msg`, and the name of the file begins with a capital letter. In here, it is `geometry_msgs/Vector3`, without the `msg` in the middle.
 
-A service file has two forms, divided by `---`: the request above, the response below. An action file has three: goal, result, feedback.
+```text my_interfaces/msg/ToolForce.msg
+string arm_name
+geometry_msgs/Vector3 force    # in newtons
+float64 tool_speed             # turns per minute
+```
+
+**3. Two commands in `CMakeLists.txt`,** above `ament_package()`. After `DEPENDENCIES` comes every package whose types you use inside. If your type has only simple fields, leave that line out.
+
+```cmake
+find_package(rosidl_default_generators REQUIRED)
+
+rosidl_generate_interfaces(${PROJECT_NAME}
+  "msg/ToolForce.msg"
+  DEPENDENCIES geometry_msgs
+)
+```
+
+**4. Three lines in `package.xml`:** what builds the code, what the code needs later, and the group to which all such packages belong.
+
+```xml
+<buildtool_depend>rosidl_default_generators</buildtool_depend>
+<exec_depend>rosidl_default_runtime</exec_depend>
+<member_of_group>rosidl_interface_packages</member_of_group>
+```
+
+**5. Build it, and look at it:**
+
+```bash
+cd ~/ros2_ws
+colcon build --packages-select my_interfaces
+source install/setup.bash
+ros2 interface show my_interfaces/msg/ToolForce
+```
+
+**6. Use it in a node.** The package with your nodes needs `<depend>my_interfaces</depend>` in its `package.xml`. Then `colcon` builds the type first.
+
+```py
+from my_interfaces.msg import ToolForce
+
+msg = ToolForce()
+msg.arm_name = 'arm_left'
+msg.force.z = 12.5
+```
+
+**Services and actions go the same way.** A service file is in the folder `srv` and has two parts with `---` between them: the request above, the response below. An action file is in the folder `action` and has three: goal, result, feedback.
+
+{{c5}} walks you through it with a service. In the [exercises](#exercises), you do it from an empty folder, as often as you like. And the [node maker](#write) writes all these files for you.
+
+## A message with a header
+
+Sensor readings and positions begin with a field `header`. It says **when** something was measured, and in which **frame**. Fill it in every time:
+
+```py
+from sensor_msgs.msg import Range
+
+msg = Range()
+msg.header.stamp = self.get_clock().now().to_msg()
+msg.header.frame_id = 'front_sensor'
+msg.min_range = 0.05
+msg.max_range = 4.0
+msg.range = 1.25
+```
+
+`self.get_clock().now()` is the time of ROS, and `.to_msg()` makes a message of it. Two mistakes are common: forgetting `.to_msg()`, and taking `time.time()` instead. In both cases, the program dies when it sends the message.
+
+For a position there is `geometry_msgs/msg/PoseStamped`, with a `header` and a `pose`. Its direction is a quaternion. `msg.pose.orientation.w = 1.0` means straight ahead. If you leave it out, all four numbers are zero, and that is no direction at all.
 
 ## Mistakes people make
 
 - **Numbers without a point.** The field `linear.x` wants a decimal number. In Python, `msg.linear.x = 1` seems to work, but the program dies when it sends the message: `Assertion 'PyFloat_Check(field)' failed`. Write `1.0`. While you are learning, put `export ROS_PYTHON_CHECK_FIELDS=1` into your `~/.bashrc`. Then Python names the line with the mistake.
 - **A `String` for everything.** Packing five values into one text saves ten minutes today. Then no tool can plot it, and every program needs its own parser.
-- **An empty header.** Without time and frame nobody can use a sensor reading later. Fill in `stamp` and `frame_id`.
+- **An empty header.** Without time and frame nobody can use a sensor reading later. Fill in `stamp` and `frame_id`, as shown above.
 - **Degrees.** ROS uses metres, seconds and radians, everywhere.
 
 @deep limits, defaults, constants, and changing a type later
@@ -480,7 +544,7 @@ The small kinds have limits, and nobody warns you: `300` in a `uint8` field arri
 @end
 @ask Your sensor measures temperature and humidity. What do you do first?
 - Write both into one `String`
-+ Look whether a fitting type exists already, for example in `sensor_msgs`
++ Check whether a suitable type exists already, for example in `sensor_msgs`
 - Define your own type at once
 @why `sensor_msgs/msg/Temperature` and `RelativeHumidity` exist, with units and a time stamp. Tools understand them without any work of yours.
 @next topics services names
@@ -1009,7 +1073,7 @@ For settings that belong to several nodes at once, there is no global parameter 
 - The node is broken
 + The new value lived only in the memory of the node
 - You need root rights
-@why Save it with `ros2 param dump` into a file and start the node with `--params-file`, or write it into your launch file.
+@why Save it with `ros2 param dump` into a file and start the node with `--params-file`, or write it in your launch file.
 @next launch names lifecycle
 @doc ROS-Framework/About-Parameters | About parameters
 
@@ -1170,7 +1234,7 @@ On the wire, DDS puts short prefixes in front, for example `rt/` for topics. Tha
 
 Splitting robots by namespace makes all of them visible to all. If they should not even see each other, use different [domain IDs](#concepts/discovery).
 @end
-@ask In your code stands `create_publisher(Twist, '/cmd_vel', 10)`. Somebody starts your node twice, in two namespaces. What happens?
+@ask Your code says `create_publisher(Twist, '/cmd_vel', 10)`. Somebody starts your node twice, in two namespaces. What happens?
 - Each robot gets its own topic
 + Both nodes send to the same topic
 - The second one does not start

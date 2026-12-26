@@ -17,6 +17,7 @@ const { TOOLS } = await import('../site/js/content/tools.js');
 const { CHALLENGE_IDS } = await import('../site/js/content/challenges.js');
 const { FAULTS } = await import('../site/js/content/drills.js');
 const { TASK_IDS } = await import('../site/js/content/examlist.js');
+const { isExercise } = await import('../site/js/content/exerciselist.js');
 const main = await readFile(new URL('../site/js/main.js', import.meta.url), 'utf8');
 let bad = 0;
 const fail = (t) => {
@@ -32,6 +33,8 @@ const pages = new Set([
   'progress',
   'verify',
   'sandbox',
+  'write',
+  'exercises',
   'check',
   'privacy',
   'about',
@@ -48,11 +51,13 @@ for (const x of list) {
           ? b.length > 0
           : a.startsWith('challenge-')
             ? CHALLENGE_IDS.includes(a.slice(10))
-            : a.startsWith('exam-')
-              ? TASK_IDS.includes(a.slice(5))
-              : a.startsWith('drill-')
-                ? Boolean(FAULTS[a.split('-')[1]])
-                : pages.has(a) || ALL_IDS.includes(a);
+            : a.startsWith('exercise-')
+              ? isExercise(a.slice(9))
+              : a.startsWith('exam-')
+                ? TASK_IDS.includes(a.slice(5))
+                : a.startsWith('drill-')
+                  ? Boolean(FAULTS[a.split('-')[1]])
+                  : pages.has(a) || ALL_IDS.includes(a);
   if (!ok) fail(`${x.kind} '${x.title}' leads to ${x.href}`);
   if (!x.title || !x.text || /undefined(?! reference| symbol)|\[object/.test(x.title + x.text))
     fail(`${x.kind} '${x.title}' has no text`);
@@ -125,6 +130,10 @@ const ASK = [
   ['How to set a parameter from another node', 'concepts/parameters'],
   ['why does ros2 claim to be real time', 'concepts/realtime'],
   ['throttle logs', 'concepts/logging'],
+  ['How do I create my own package and node?', 'write concepts/workspaces'],
+  ['lab question: three nodes with a custom message', 'exercise-three'],
+  ['custom action with feedback and cancel', 'exercise-job concepts/actions'],
+  ['ros2 node generator', 'write'],
   ['How to synchronise two topics with message_filters', 'concepts/topics concepts/big-data'],
   ['my robot does not move', 'concepts/debugging'],
   ['how do i start learning ros 2', 'start'],

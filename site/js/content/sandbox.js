@@ -47,7 +47,7 @@ export default {
       recipes: [
         {
           t: 'An arm with MoveIt 2',
-          md: 'The arm Reach has six joints and a gripper. When everything has started, choose a goal in the panel at the right side of the robot view, press *Plan* and then *Execute*.',
+          md: 'The arm Reach has six joints and a gripper. When everything has started, choose a goal in the panel on the right side of the robot view, press *Plan* and then *Execute*.',
           cmds: [R(1, 'ros2 launch kit_reach_moveit demo.launch.py')],
         },
         {

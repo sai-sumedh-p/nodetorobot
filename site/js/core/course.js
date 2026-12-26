@@ -7,10 +7,13 @@ import { TOOLS } from '../content/tools.js';
 import { FAULT_IDS } from '../content/drills.js';
 import { CHALLENGE_IDS } from '../content/challenges.js';
 import { CODES, TASK_IDS } from '../content/examlist.js';
+import { EXERCISE_IDS, isExercise } from '../content/exerciselist.js';
 
 const KIND = 'nodetorobot-course';
 const PLACES = new Set([
   'sandbox',
+  'write',
+  'exercises',
   'practice',
   'start',
   'reference',
@@ -29,11 +32,14 @@ const known = new Set([
   ...FAULT_IDS.map((k) => `drill-${k}`),
   ...CHALLENGE_IDS.map((k) => `challenge-${k}`),
   ...TASK_IDS.map((k) => `exam-${k}`),
+  ...EXERCISE_IDS.map((k) => `exercise-${k}`),
   ...Object.keys(CODES).map((k) => `exam/code/${k}`),
   ...PLACES,
 ]);
 export const isItem = (x) =>
-  known.has(x) || (/^drill-[a-z]+-\d{1,3}p?$/.test(x) && known.has(x.replace(/-\d+p?$/, '')));
+  known.has(x) ||
+  (x.startsWith('exercise-') && isExercise(x.slice(9))) ||
+  (/^drill-[a-z]+-\d{1,3}p?$/.test(x) && known.has(x.replace(/-\d+p?$/, '')));
 const line = (x, n) =>
   typeof x === 'string' || typeof x === 'number' ? String(x).replace(/\s+/g, ' ').trim().slice(0, n) : '';
 const text = (x, n) => (typeof x === 'string' ? x.replace(/\r/g, '').trim().slice(0, n) : '');

@@ -27,9 +27,11 @@ const share = (rows) => {
 };
 const out = {};
 for (const distro of ['lyrical', 'jazzy', 'humble']) {
-  const r = load(real, new RegExp(`workspaces-${distro}-\\d\\.json$`));
+  const r = load(real, new RegExp(`(?:workspaces|exercises)-${distro}-\\d\\.json$`));
   if (!r.length) continue;
-  const [a, b] = [sim, first].map((x) => x && { scenes: flat(load(x, /workspaces-sim[\w,-]*\.json$/)) });
+  const [a, b] = [sim, first].map(
+    (x) => x && { scenes: flat(load(x, /(?:workspaces|exercises)-sim[\w,-]*\.json$/)) },
+  );
   const theirs = { distro, scenes: flat(r) };
   const rows = judge(a, theirs);
   const repaired = r.filter((s) => s.proof.every((p) => p.ok));

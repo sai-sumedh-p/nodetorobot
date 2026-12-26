@@ -12,7 +12,7 @@ export const COURSES = [
       parts: [
         {
           title: 'The idea (5 minutes, together)',
-          text: 'What does a robot have to do at the same time? See, drive, listen, stop. In ROS 2, each of these jobs is a small program of its own, called a node. Nodes talk by sending messages into topics, like people in a group chat.',
+          text: 'What does a robot have to do at the same time? See, drive, listen, stop. In ROS 2, each of these jobs is a small program of its own, called a node. Nodes talk by sending messages to topics, like people in a group chat.',
           items: [],
         },
         {
@@ -46,11 +46,11 @@ export const COURSES = [
     course: {
       title: 'Help to test NodeToRobot',
       by: '',
-      text: 'You are not being tested, the website is. Say aloud what you think while you work. If you are stuck for more than three minutes, use the hint, then write down where it was. Something looks wrong? The little flag at the top right makes a report of the problem.',
+      text: 'You are not being tested, the website is. Say aloud what you think while you work. If you are stuck for more than three minutes, use the hint, then write down where it was. Something looks wrong? The button “Report” at the top right sends us a message.',
       parts: [
         {
           title: 'What do you know now? (7 minutes)',
-          text: 'Fifteen questions. If you do not know something, say so and do not guess. Nobody expects that you know it.',
+          text: 'Fifteen questions. If you do not know something, say so and do not guess. Nobody expects you to know it.',
           items: ['exam/before'],
         },
         {
@@ -60,7 +60,7 @@ export const COURSES = [
         },
         {
           title: 'Nodes and topics (30 minutes)',
-          text: 'Alone, in your own speed.',
+          text: 'Alone, at your own pace.',
           items: ['a1', 'a2', 'a3', 'a4'],
         },
         {
@@ -241,11 +241,11 @@ export const COURSES = [
     course: {
       title: 'Robot programming with ROS 2',
       by: '',
-      text: 'Every week has explanations to read before, levels to do in class, and something to practise at home.',
+      text: 'Every week has explanations to read beforehand, levels to do in class, and something to practise at home.',
       parts: [
         {
           title: 'Week 1: the terminal',
-          text: 'Read before: what ROS 2 is.',
+          text: 'Read beforehand: what ROS 2 is.',
           items: ['concepts/ros2', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6'],
         },
         {

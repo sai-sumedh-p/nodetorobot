@@ -982,7 +982,7 @@ export default {
             return false;
           if (c.down) {
             s.tell(
-              'The can is at the right place, but it lies on its side. Lower it straight, and move straight back after opening.',
+              'The can is in the right place, but it lies on its side. Lower it straight, and move straight back after opening.',
             );
             return false;
           }

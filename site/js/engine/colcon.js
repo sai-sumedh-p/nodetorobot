@@ -7,7 +7,15 @@ import { FsError, basename, dirname } from './vfs.js';
 import { kid, kids, parseXml } from './xml.js';
 import { TypeError2 } from './types.js';
 import { cmp } from './graph.js';
-import { badMessageName, noSuchFile, notInGroup } from './rosidl.js';
+import {
+  afterPackage,
+  badFile,
+  mistake,
+  noSuchFile,
+  noSuchType,
+  notFoundBefore,
+  notInGroup,
+} from './rosidl.js';
 import { eggInfo, linkedPackage, startScript } from './startscript.js';
 
 const LICENSES = [
@@ -369,6 +377,7 @@ export async function colcon(p) {
     }
   let done = 0;
   const failed = [];
+  let code = 0;
   const noisy = [];
   const testFail = [];
   // Packages that do not need each other are built at the same time. One that fails stops all others.
@@ -401,10 +410,13 @@ export async function colcon(p) {
     if (!/^[a-z][a-z0-9_-]*$/.test(x.name)) r.stderr = [r.stderr, odd(x.name)].filter(Boolean).join('\n');
     if (r.stderr || r.fail) {
       noisy.push(x.name);
-      p.err(`--- stderr: ${x.name}\n${(r.stderr || r.fail).replace(/\n*$/, '')}\n---\n`);
+      // What CMake says ends with two empty lines.
+      const end = (all) => (all.length > 1 ? '\n\n\n' : '\n');
+      p.err(`--- stderr: ${x.name}\n${(r.stderr || r.fail).replace(/\n*$/, end)}---\n`);
     }
     if (r.fail) {
       failed.push(x.name);
+      code ||= r.code || 1;
       p.line(`\x1b[31mFailed   <<< ${x.name} [${secs(j.from)}, exited with code ${r.code || 1}]\x1b[0m`);
       if (o.goOn) continue;
       for (const y of running.splice(0)) {
@@ -431,7 +443,7 @@ export async function colcon(p) {
     );
   if (left.length) p.line(`  ${left.length} package${left.length > 1 ? 's' : ''} not processed`);
   p.sys.emit('colcon', { verb, ok: !failed.length, names: pk.map((x) => x.name), cwd: p.cwd });
-  return failed.length ? 1 : 0;
+  return code;
 }
 
 const PYTHON = new Set(['ament_python', 'python']);
@@ -681,13 +693,6 @@ function configure(p, x, o) {
     return { fail: 'CMake Error: ament_package() must be called at the end of CMakeLists.txt' };
   if (c.mismatch)
     c.warnings += `CMake Warning: the project is called '${c.mismatch}' in CMakeLists.txt, but '${x.name}' in package.xml.\n`;
-  if (
-    c.interfaces &&
-    !kids(x.xml, 'member_of_group').some((k) => k.text.trim() === 'rosidl_interface_packages')
-  )
-    return {
-      fail: notInGroup(p, x),
-    };
   return { c };
 }
 async function buildCmake(p, x, inst, o) {
@@ -696,39 +701,36 @@ async function buildCmake(p, x, inst, o) {
   clear(p, inst);
   let stderr = c.warnings;
   if (c.interfaces) {
+    // The order of the real generator: the files, what is in them, the packages, and only then the build.
+    if (c.interfaces.late) return { fail: afterPackage(p, x) };
     const list = c.interfaces.files;
+    const missing = list.find((n) => !p.fs.isFile(`${x.path}/${n}`));
+    if (missing) return { fail: noSuchFile(p, x, missing) };
+    for (const n of list) {
+      const wrong = mistake(x.name, n, p.fs.read(`${x.path}/${n}`));
+      if (wrong) return { fail: badFile(p, x, wrong) };
+    }
+    if (c.interfaces.unknown) return { fail: notFoundBefore(p, x, c.interfaces.unknown) };
+    if (!kids(x.xml, 'member_of_group').some((k) => k.text.trim() === 'rosidl_interface_packages'))
+      return { fail: notInGroup(p, x) };
     const allowed = [x.name, 'builtin_interfaces', ...c.interfaces.deps];
     for (const n of list) {
-      const path = `${x.path}/${n}`;
-      if (!p.fs.isFile(path))
-        return {
-          fail: noSuchFile(p, x, n),
-        };
-      const [dir, file] = n.split('/');
-      const name = file.replace(/\.\w+$/, '');
-      if (!/^[A-Z][A-Za-z0-9]*$/.test(name))
-        return {
-          fail: badMessageName(p, x, name),
-        };
-      const full = `${x.name}/${dir}/${name}`;
-      const text = p.fs.read(path);
+      const full = `${x.name}/${n.replace(/\.\w+$/, '')}`;
+      const text = p.fs.read(`${x.path}/${n}`);
       p.sys.types.unregister(full);
-      try {
-        const d = p.sys.types.register(full, text);
-        for (const part of d.parts ? Object.values(d.parts) : [d]) {
-          for (const fl of part.fields) {
-            const own2 = fl.type.split('/');
-            if (own2.length === 3 && !allowed.includes(own2[0]))
-              throw new TypeError2(
-                `Unknown package '${own2[0]}' while generating '${full}'. Add it to DEPENDENCIES in rosidl_generate_interfaces().`,
-              );
-            if (own2.length === 3 && !p.sys.types.has(fl.type) && !list.includes(`msg/${own2[2]}.msg`))
-              throw new TypeError2(`Failed to find interface '${fl.type}' used by '${full}'`);
-          }
-        }
-      } catch (e) {
+      const d = p.sys.types.register(full, text);
+      const named = (d.parts ? Object.values(d.parts) : [d])
+        .flatMap((part) => part.fields.map((f) => f.type))
+        .filter((type) => type.split('/').length === 3);
+      const own = (type) => list.includes(`msg/${type.split('/')[2]}.msg`);
+      const lost = named.find(
+        (type) =>
+          !allowed.includes(type.split('/')[0]) ||
+          (type.startsWith(`${x.name}/`) ? !own(type) : !p.sys.types.has(type)),
+      );
+      if (lost) {
         p.sys.types.unregister(full);
-        return { fail: `${n}: ${e.message}` };
+        return { fail: noSuchType(p, x, list[0], lost, allowed.includes(lost.split('/')[0])), code: 2 };
       }
       put(p, `${inst}/share/${x.name}/${n}`, text);
     }

@@ -543,7 +543,13 @@ export function cmake(src, { name, dir, has, isFile, isDir, exports: other = () 
         const files = w.slice(1, k < 0 ? undefined : k).filter((x) => /\.(msg|srv|action)$/.test(x));
         if (w[0] !== name)
           fail(`rosidl_generate_interfaces() the first argument must be the project name '${name}'`);
-        out.interfaces = { files, deps: k < 0 ? [] : w.slice(k + 1).filter((x) => /^[a-z]/.test(x)) };
+        const deps = k < 0 ? [] : w.slice(k + 1).filter((x) => /^[a-z]/.test(x));
+        out.interfaces = {
+          files,
+          deps,
+          late: !!out.done,
+          unknown: deps.find((d) => !out.found.includes(d)) || null,
+        };
         break;
       }
       case 'rosidl_get_typesupport_target':

@@ -1,4 +1,4 @@
-// node tests/real/judge.mjs SIM.json REAL.json [REPORT.md] [NUMBERS.json]
+// node tests/real/judge.mjs SIM.json REAL.json [REPORT.md] [NUMBERS.json] [--programs]
 //
 // Compares the answers of the simulator with those of a real ROS 2, line by
 // line, and writes down what differs. How two answers are compared stands in
@@ -6,10 +6,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { judge, shape } from './judging.mjs';
 
-const [simFile, realFile, report, numbers] = process.argv.slice(2);
+const rounds = process.argv.includes('--programs');
+const [simFile, realFile, report, numbers] = process.argv.slice(2).filter((x) => x !== '--programs');
 const sim = JSON.parse(await readFile(simFile, 'utf8'));
 const real = JSON.parse(await readFile(realFile, 'utf8'));
-const rows = judge(sim, real);
+const rows = judge(sim, real, { rounds });
 const count = (f) => rows.filter(f).length;
 const total = rows.reduce((n, r) => n + Math.max(r.sim.length, r.real.length), 0);
 const alike = rows.reduce((n, r) => n + r.like, 0);

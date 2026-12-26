@@ -17,7 +17,7 @@ A robot has many of them: `map` for the room, `base_link` for the robot itself, 
 
 @play frames
 
-Each frame hangs on exactly one parent, like the parts of a mobile. So the frames form a tree.
+Each frame hangs from exactly one parent, like the parts of a mobile. So the frames form a tree.
 
 @lab frames robot
 @bg ros2 launch turtle_tf2_py turtle_tf2_demo.launch.py
@@ -38,7 +38,7 @@ Hang a new frame one metre in front of turtle 1. It appears in the tree and move
 | Frame | What it is | Who publishes it |
 |---|---|---|
 | `map` | The room. Never moves. | the start of the tree |
-| `odom` | Where the robot switched on. Slides slowly against `map`. | `map` → `odom`: [localization](#concepts/localization) |
+| `odom` | Where the robot was switched on. Slides slowly against `map`. | `map` → `odom`: [localization](#concepts/localization) |
 | `base_link` | The robot. | `odom` → `base_link`: [odometry](#concepts/odometry) |
 | `laser`, `camera_link`, ... | Parts on the robot. | the [robot model](#concepts/urdf) |
 
@@ -67,7 +67,7 @@ class Where(Node):
             # target frame, source frame, Time() means: the newest you have
             t = self.buffer.lookup_transform('turtle2', 'turtle1', Time())
         except TransformException as e:
-            self.get_logger().warn(f'not yet: {e}')
+            self.get_logger().warning(f'not yet: {e}')
             return
         p = t.transform.translation
         self.get_logger().info(f'turtle1 is {p.x:.2f} m ahead and {p.y:.2f} m to the left')
@@ -243,7 +243,7 @@ After many multiplications the length drifts away from 1. Normalize now and then
 
 In Python, `tf_transformations`, `scipy.spatial.transform.Rotation` and `transforms3d` do all of this. Look up whether `w` comes first or last: SciPy puts it last, `transforms3d` first.
 @end
-@ask A message contains `orientation: {x: 0, y: 0, z: 1, w: 0}`. Which way does the robot look?
+@ask A message contains `orientation: {x: 0, y: 0, z: 1, w: 0}`. Which way does the robot face?
 - Straight ahead, as at the start
 - To the left
 + Backwards
@@ -342,7 +342,7 @@ This message holds the angles. On a real robot it comes from the motors.
 
 ## Mistakes people make
 
-- **The model is white and lies in a heap.** No joint angles arrive, so no frames for the moving parts. Start a `joint_state_publisher` or your motor driver.
+- **The model is white and all its parts lie in a heap.** No joint angles arrive, so there are no frames for the moving parts. Start a `joint_state_publisher` or your motor driver.
 - **A part is a thousand times too big.** CAD programs export millimetres. Add `scale="0.001 0.001 0.001"` to the mesh.
 - **The simulated robot shakes or flies away.** A mass or an inertia is missing or absurd.
 - **A typo in a link name.** A parent that does not exist splits the robot in two. `check_urdf my_robot.urdf` finds it.
@@ -360,7 +360,7 @@ Related formats: **SRDF** adds what MoveIt needs (groups of joints, named poses,
 
 A rough formula for the inertia of a box with mass m and sides a, b, c: `ixx = m/12 · (b² + c²)`, and the others in the same way. With mass 0.6 kg and 10 cm sides that is 0.001. If you see `ixx="1.0"` on a small part, it is wrong.
 @end
-@ask A wheel can turn for ever. Which type of joint is it?
+@ask A wheel can turn forever. Which type of joint is it?
 - `revolute`
 + `continuous`
 - `fixed`
@@ -536,7 +536,7 @@ Lichtblick is the free and open version of what Foxglove used to be. It runs in 
 - **RViz on the robot, over Wi-Fi.** Run it on your laptop instead. Only the messages have to travel.
 
 @deep your own drawings, working over a slow network, and scripted views
-**Markers.** Publish `visualization_msgs/msg/Marker` or `MarkerArray` and RViz draws arrows, boxes, lines and text wherever you like. Draw what your algorithm thinks: the chosen obstacle, the planned grasp, the circle of danger. It is the best debugging tool for everything with geometry. Give each marker a `ns` and an `id`, or the next one replaces it, and a `lifetime`, or old ones stay for ever.
+**Markers.** Publish `visualization_msgs/msg/Marker` or `MarkerArray` and RViz draws arrows, boxes, lines and text wherever you like. Draw what your algorithm thinks: the chosen obstacle, the planned grasp, the circle of danger. It is the best debugging tool for everything with geometry. Give each marker a `ns` and an `id`, or the next one replaces it, and a `lifetime`, or old ones stay forever.
 
 **Interactive markers** can be dragged with the mouse and send a message back.
 
@@ -546,7 +546,7 @@ Lichtblick is the free and open version of what Foxglove used to be. It runs in 
 
 On computers without a graphics card, `LIBGL_ALWAYS_SOFTWARE=1 rviz2` draws slowly, but it draws.
 @end
-@ask In RViz, the laser points stand 90° turned against the walls of the map. What is wrong, most likely?
+@ask In RViz, the laser points are turned by 90° against the walls of the map. What is wrong, most likely?
 - RViz is broken
 - The laser is broken
 + The transform from `base_link` to `laser` has a wrong angle
@@ -629,7 +629,7 @@ print('and back:', to_robot(left, right, track=0.30))
 ## Mistakes people make
 
 - **One message and then silence.** Send `/cmd_vel` at least ten times per second as long as the robot should move.
-- **A driver without a watchdog.** If the Wi-Fi breaks at full speed, the last order must not live for ever. Stop when nothing has arrived for half a second.
+- **A driver without a watchdog.** If the Wi-Fi breaks at full speed, the last order must not live forever. Stop when nothing has arrived for half a second.
 - **It turns the wrong way.** The two motors are swapped, or one is wired backwards. Lift the robot and test: `linear.x` alone, then `angular.z` alone.
 - **Two nodes send at the same time.** Navigation and joystick fight. Put `twist_mux` in between, which gives each a rank.
 - **`Twist` or `TwistStamped`?** Newer programs send the variant with a time stamp. Nav2 uses it by default since Kilted (`enable_stamped_cmd_vel`), and so does `diff_drive_controller`. If nothing moves, compare the types with `ros2 topic info /cmd_vel`.
@@ -666,7 +666,7 @@ text 544,36 "x, y and angle" bold anchor=middle
 @end
 Close your eyes and walk ten steps. You know roughly where you are. After a hundred steps you do not. This is odometry: the robot measures how far its wheels have turned and works out where it must be, seen from the point where it was switched on.
 
-It is quick, works in the dark, and is very good over short distances. But every small error stays in the sum for ever.
+It is quick, works in the dark, and is very good over short distances. But every small error stays in the sum forever.
 
 @play drift
 
@@ -757,7 +757,7 @@ if __name__ == '__main__':
 - **Resetting it to zero while driving.** Everything that remembers old positions gets confused. Let it run.
 
 @deep covariance, better sources, and testing with a square
-Every step has an uncertainty, and it grows with the distance. The message has a `covariance` for the pose and the speed, 36 numbers each. Leave them at zero and [sensor fusion](#concepts/fusion) takes you for perfect. Give at least the diagonal: x, y, z, roll, pitch, yaw.
+Every step has an uncertainty, and it grows with the distance. The message has a `covariance` for the pose and the speed, 36 numbers each. Leave them at zero, and [sensor fusion](#concepts/fusion) believes that you are never wrong. Give at least the diagonal: x, y, z, roll, pitch, yaw.
 
 Wheels slip on carpet, in curves and when they push something. A [gyro](#concepts/fusion) is far better at angles than wheels are. Laser odometry (`rf2o`, KISS-ICP) and visual odometry compare one scan or picture with the next and do not care about slipping, but fail in long smooth corridors and in the dark.
 
@@ -765,7 +765,7 @@ Wheels slip on carpet, in curves and when they push something. A [gyro](#concept
 
 Use the middle angle `a + turn / 2` as above, or the exact arc. With 40 steps per second the difference is tiny, at 5 it is not. Encoders give whole ticks: at low speed the *speed* flickers between two values. Average it, the position stays right.
 @end
-@ask After one hour, `odom` says the robot is 3 m beside its charging station, but it stands in it. What happened?
+@ask After one hour, `odom` says the robot is 3 m away from its charging station, but it is standing in it. What happened?
 + Nothing unusual. Small errors have added up
 - The wheels are broken
 - The frame `map` is missing
@@ -1004,9 +1004,9 @@ line p 110,178 both
 line q 330,178 both
 line r 550,178 both
 @end
-Every motor driver speaks its own language: serial, CAN, EtherCAT, PWM. Every program that wants to move something would have to learn all of them. **ros2_control** stands in between. Below, a small piece of code for your hardware, the *hardware interface*, does only two things: read the state, write the command. Above, finished *controllers* do the rest: drive two wheels, follow a trajectory, close a gripper.
+Every motor driver speaks its own language: serial, CAN, EtherCAT, PWM. Every program that wants to move something would have to learn all of them. **ros2_control** sits in between. Below, a small piece of code for your hardware, the *hardware interface*, does only two things: read the state, write the command. Above, finished *controllers* do the rest: drive two wheels, follow a trajectory, close a gripper.
 
-The big win: the same controllers run on the real robot and in the simulator. Only the hardware interface is exchanged.
+The big win: the same controllers run on the real robot and in the simulator. Only the hardware interface is swapped.
 
 @lab robot
 @bg ros2 launch kit_arm arm.launch.py
@@ -1081,7 +1081,7 @@ In every round the `controller_manager` calls `read()` of all hardware, `update(
 
 Hardware comes as `system` (several joints, one connection), `actuator` (one joint) or `sensor` (reads only). All of them are [lifecycle nodes](#concepts/lifecycle) inside: configure opens the port, activate switches on the power.
 
-**Chained controllers** feed each other: a diff drive controller writes into a PID controller, which writes effort to the motors.
+**Chained controllers** feed each other: a diff drive controller writes to a PID controller, which writes effort to the motors.
 
 Your own controller is a class with `command_interface_configuration`, `state_interface_configuration` and `update`. No memory allocation, no logging and no waiting in `update`. For values that come from topics, use the `realtime_tools` package.
 
@@ -1114,11 +1114,11 @@ text 375,166 "never" anchor=middle mute
 @end
 A Raspberry Pi is a full computer. It can hold a map and plan a way, but it cannot promise to do something *exactly* every millisecond, because Linux always has something else to do as well. A motor needs that promise. So almost every robot has a second, small computer next to the motors: an Arduino, an ESP32, a Raspberry Pi Pico, an STM32. It costs 5 to 20 dollars and does only one thing.
 
-**Divide the work like this:** the microcontroller counts encoder ticks, runs the [speed controller](#concepts/pid) and switches the motors off when nothing is heard for half a second. The big computer sends wished speeds and gets back the measured ones.
+**Divide the work like this:** the microcontroller counts encoder ticks, runs the [speed controller](#concepts/pid) and switches the motors off when nothing is heard for half a second. The big computer sends the speeds that it wants, and gets back the measured ones.
 
 ## Three ways to connect it
 
-**1. A serial line and your own few words. Begin with this.** The board is no ROS node at all. It reads and writes short text lines over USB. A small node on the big computer translates.
+**1. A serial line and your own few words. Begin with this.** The board is not a ROS node at all. It reads and writes short text lines over USB. A small node on the big computer translates.
 
 ```arduino motors.ino
 float left = 0, right = 0;          // wished speeds in m/s
@@ -1188,9 +1188,9 @@ Watch what your board really sends with the [serial monitor](#tools/serial), her
 - **Motor power through the board.** The board only gives signals. The current comes from the battery through a motor driver.
 
 @deep better protocols, micro-ROS in detail, CAN, and flashing
-Text lines are easy to read and slow. When it gets tight, send binary packets with a start byte, a length and a checksum (CRC). COBS framing finds the start of a packet again after an error. Send the wished speeds always as absolute values. If one packet is lost, the next one repairs it.
+Text lines are easy to read and slow. When it gets tight, send binary packets with a start byte, a length and a checksum (CRC). COBS framing finds the start of a packet again after an error. Always send the wanted speeds as absolute values. If one packet is lost, the next one repairs it.
 
-**micro-ROS** is built on FreeRTOS, Zephyr or NuttX and speaks XRCE-DDS over serial, Wi-Fi or UDP. It is well suited to ESP32, STM32, the Pico and Teensy, and needs some tens of kilobytes of memory. The agent is not in the `apt` lists of Jazzy or Lyrical: you run it from a container or build it. Check that both exist for your ROS version before you buy a board. A newer way is Zenoh on the board (*zenoh-pico*), which can talk to robots that use `rmw_zenoh`.
+**micro-ROS** is built on FreeRTOS, Zephyr or NuttX and speaks XRCE-DDS over serial, Wi-Fi or UDP. It is well suited to ESP32, STM32, the Pico and Teensy, and needs a few tens of kilobytes of memory. The agent is not in the `apt` lists of Jazzy or Lyrical: you run it from a container or build it. Check that both exist for your ROS version before you buy a board. A newer way is Zenoh on the board (*zenoh-pico*), which can talk to robots that use `rmw_zenoh`.
 
 **CAN** is the better cable when there are more than two motors: two wires, many devices, robust against noise, 1 Mbit/s or more. Linux treats it like a network (`ip link set can0 up type can bitrate 1000000`), and `ros2_socketcan`, `ros2_canopen` and many motor drivers use it.
 

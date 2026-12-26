@@ -263,7 +263,7 @@ if __name__ == '__main__':
 @key 1 colcon build --symlink-install && ros2 run kit_py follower
 @solve wait 1500
 @deep
-A transform is always a little old: it was measured, sent and received. "Now" lies in the future of everything in the buffer, and tf2 refuses to guess. That is what *extrapolation into the future* means.
+A transform is always a little old: it was measured, sent and received. "Now" is later than everything in the buffer, and tf2 refuses to guess. That is what *extrapolation into the future* means.
 
 There are two honest ways out. Ask for the latest with `Time()`. Or ask for a certain moment and allow it to arrive: `lookup_transform(a, b, stamp, timeout=Duration(seconds=0.1))`. For a scan, use the stamp of the scan.
 @end
@@ -307,7 +307,7 @@ Open `mini.urdf`. It describes a small robot body on a base.
 + 6
 - 8
 - As many as you like
-@why Every link except the first hangs on exactly one parent. So there is always one joint fewer than there are links. If the count is off, a part is floating or hanging on two parents.
+@why Every link except the first hangs from exactly one parent. So there is always one joint fewer than there are links. If the count is off, a part is floating, or hanging from two parents.
 
 ## Show it
 
@@ -490,7 +490,7 @@ Kit stands in a small room. The Robot view shows the real walls and, in red, whe
 Work out how the lidar is turned now, correct it, and then start mapping afresh: a map that is already wrong does not heal.
 
 @goal The lidar's frame matches how it is mounted
-@goal The scan lies on the walls
+@goal The scan matches the walls
 @goal Mapping was restarted after the fix
 @hint Compare the red dots with the walls. By what angle would you have to turn them to fit?
 @hint The lidar was turned by a quarter turn. The transform in terminal 1 still says yaw 0. Quarter turns are 1.5708 radians, one way or the other.

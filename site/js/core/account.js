@@ -138,7 +138,7 @@ function words(e) {
   if (/failed to fetch|fetch failed|NetworkError|Load failed/i.test(t))
     return 'The account server does not answer. Your progress is safe in this browser and will be sent later.';
   if (/rate limit/i.test(t)) return 'Too many tries in a short time. Please wait five minutes and try again.';
-  if (/invalid login credentials/i.test(t)) return 'This name and this password do not belong together.';
+  if (/invalid login credentials/i.test(t)) return 'This name and this password do not match.';
   if (/is not enabled|unacceptable audience|nonces? mismatch|bad_jwt|bad id token/i.test(t))
     return 'This way of signing in did not work. Please try again, or use a user name and a password.';
   return t;

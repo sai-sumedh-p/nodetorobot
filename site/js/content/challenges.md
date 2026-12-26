@@ -323,7 +323,7 @@ rclpy.spin(Estimate())
 @run 1 python3 ~/estimate.py
 @hint Start without the beacon: add up speed and turn rate from the start pose. Look at the error in the live line. It begins small and grows. The beacon is the opposite: never very good, but it does not get worse.
 @hint The robot stands still until your first estimate. While it stands, the gyro shows only its constant error. Average it before you publish anything.
-@hint In a Kalman filter, a beacon that lies much further away than the filter thinks possible is thrown away. Compare the distance with the uncertainty of filter and beacon together.
+@hint In a Kalman filter, a beacon reading that is much further away than the filter thinks possible is thrown away. Compare the distance with the uncertainty of filter and beacon together.
 @hint Plot `/wheels/twist/linear/x`. No motor can jump by 80% between two messages. A jump like that is the beginning of a slip, a jump down is its end. If you know how large the jump was, you even know the true speed in between.
 @solution ~/estimate.py
 """An extended Kalman filter: position, direction, and the wheels' error."""
@@ -705,7 +705,7 @@ gold: 24
 silver: 32
 bronze: 60
 @rules
-You steer `turtle1`. The others are called `prey1` to `prey15`. They wander about with half a unit per second. A turtle is caught when you are closer than half a unit.
+You steer `turtle1`. The others are called `prey1` to `prey15`. They wander about at half a unit per second. A turtle is caught when you are closer than half a unit.
 
 - Every turtle tells its place on `/<name>/pose` (`turtlesim_msgs/Pose`), 62 times per second. When it is caught, it is gone.
 - You drive at most 2 units per second and turn at most 3 rad/s. Whoever is faster is out.
@@ -1111,7 +1111,7 @@ The robot runs in MuJoCo, a real physics engine. Each leg has a hip and a knee.
 - Standing means hip -0.65 and knee 1.3. A smaller hip angle moves the foot forward. A larger knee angle lifts it.
 - `/imu` tells you the tilt, `/joint_states` the real angles.
 
-The score is how far it gets in the direction in which it looks at the start, during ten seconds from your first command. It has to be on its feet at the end.
+The score is how far it gets in the direction in which it faces at the start, during ten seconds from your first command. It has to be on its feet at the end.
 @end
 @file ~/walk.py
 """A slow and careful trot."""
@@ -1401,7 +1401,7 @@ gold: 85
 silver: 120
 bronze: 290
 @rules
-`slam_toolbox` and Nav2 are running, but the map is empty at first. Your program decides where Kit drives next. It is finished when 95% of the building are on the map.
+`slam_toolbox` and Nav2 are running, but the map is empty at first. Your program decides where Kit drives next. It is finished when 95% of the building is on the map.
 
 - `/map` (`nav_msgs/OccupancyGrid`) comes every two seconds: 0 is free, 100 is a wall, and -1 is unknown. It is kept for late listeners.
 - Nav2 plans on the same map. You can send goals with `BasicNavigator`, or with the action `/navigate_to_pose`.
@@ -1459,7 +1459,7 @@ while True:
 @hint Interesting places are *frontiers*: free cells with an unknown cell beside them. Find them all, and ignore tiny groups.
 @hint Put frontier cells that touch each other into groups. Drive to a group that is close and large. A simple rating such as `size / distance` works surprisingly well.
 @hint Do not wait until Kit has arrived. With every new map, look again: if the frontier it drives to is gone, send the next goal at once.
-@hint A frontier often lies close to a wall. Pick a free cell of the group that keeps at least 25 cm distance from everything that is not free, or Nav2 will refuse the goal.
+@hint A frontier is often close to a wall. Pick a free cell of the group that keeps at least 25 cm distance from everything that is not free, or Nav2 will refuse the goal.
 @solution ~/explore.py
 """Explores by frontiers: always to the best border between known and unknown."""
 from math import hypot

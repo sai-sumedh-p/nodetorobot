@@ -453,7 +453,7 @@ class Lab {
   askForFiles() {
     openDialog({
       title: 'Open your model',
-      text: 'A MuJoCo model (MJCF, .xml) or a URDF, together with its shapes. Best choose the whole folder.',
+      text: 'A MuJoCo model (MJCF, .xml) or a URDF, together with its shapes. It is best to choose the whole folder.',
       accept: '.xml,.mjcf,.urdf,.stl,.obj,.msh,.png',
       take: (list) => this.take(list),
       hub: (link) => this.fromGitHub(link),

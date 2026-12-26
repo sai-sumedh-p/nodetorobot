@@ -17,7 +17,7 @@ A wheel turned 12 times. How far did the robot drive? Python answers questions l
 The number is how far a wheel with a radius of 3.6 cm rolls in one turn: 22.6 cm. Python uses a point for decimals, never a comma.
 @end
 
-## Write it into a file
+## Write it in a file
 
 What you type at the arrows is gone afterwards. A program lives in a file. Open `wheel.py` in the **Code** view. It has two **variables**, names for values:
 
@@ -44,7 +44,7 @@ print(distance)
 
 ## Say it in a sentence
 
-`2.7143...` is hard to read. Put an `f` in front of a text, and Python fills in whatever stands in braces. `:.2f` means two digits after the point:
+`2.7143...` is hard to read. Put an `f` in front of a text, and Python fills in whatever is in the braces. `:.2f` means two digits after the point:
 
 ```py
 print(f'The radius is {radius:.2f} m')
@@ -161,7 +161,7 @@ while level > 20:
 print(minutes)
 ```
 @key 1 python3 drain.py
-@hint Inside the loop: minutes = minutes + 10. The print stands below the loop, without spaces in front.
+@hint Inside the loop: minutes = minutes + 10. The print is below the loop, without spaces in front.
 
 ## Repeat a number of times
 
@@ -215,7 +215,7 @@ In Python the spaces at the start of a line say what belongs to what. Run `broke
 
 ## A loop without an end
 
-Robot programs often run until somebody stops them: `while True:`. That is no mistake.
+Robot programs often run until somebody stops them: `while True:`. That is not a mistake.
 
 @do Start forever.py, watch it, and stop it with Ctrl+C.
 @run 1 python3 forever.py
@@ -369,7 +369,7 @@ print(ranges[0])     # straight ahead
 
 ## Find the nearest
 
-`min(ranges)` gives the smallest value of a list, and `ranges.index(x)` tells you at which index `x` stands.
+`min(ranges)` gives the smallest value of a list, and `ranges.index(x)` tells you at which index `x` is.
 
 Write a program that says what is nearest and where. It will give a strange answer. That is part of the lesson.
 
@@ -564,9 +564,9 @@ class Kit(Robot):
 @run 1 pytest test_kit.py
 @hint The first line of __init__ is super().__init__('kit')
 @deep
-**What if you forget `super().__init__()` in a node?** Then the part that belongs to ROS was never built. The error comes later, at the first `create_publisher` or `get_logger`, and it speaks of a name with an underscore that you have never written: `'Talker' object has no attribute '_logger'`. Now you know where to look.
+**What if you forget `super().__init__()` in a node?** Then the part that belongs to ROS was never built. The error comes later, at the first `create_publisher` or `get_logger`, and it mentions a name with an underscore that you have never written: `'Talker' object has no attribute '_logger'`. Now you know where to look.
 
-**A trap with lists.** A value that you write directly under `class`, outside of `__init__`, belongs to the blueprint and not to one object:
+**A trap with lists.** A value that you write directly under `class`, outside `__init__`, belongs to the blueprint and not to one object:
 
 ```py
 class Robot:
@@ -622,7 +622,7 @@ bus.subscribe('battery', on_battery)
 
 A function that somebody else calls is a **callback**.
 
-@do Complete listen.py: write a function on_pose(x) that prints at and the value, and subscribe it to 'pose'. Then run the file.
+@do Complete listen.py: write a function on_pose(x) that prints the word at and the value, and subscribe it to 'pose'. Then run the file.
 @file ~/code/listen.py
 ```py
 import bus
@@ -731,7 +731,7 @@ When Python stops, it prints a **traceback**. Read it from the **bottom**: the l
 
 ## Only when it is started
 
-Python runs a file from top to bottom also when another file **imports** it. `use.py` only wants a function from `lamp.py`, but suddenly a test text appears.
+Python runs a file from top to bottom even when another file only **imports** it. `use.py` only wants a function from `lamp.py`, but suddenly a test text appears.
 
 ```py
 if __name__ == '__main__':
@@ -809,7 +809,7 @@ class DistanceFilter:
 @debrief
 Six different mistakes, and all of them appear in real robot code:
 
-1. `history = []` in the class body is **shared** by all objects. It belongs into `__init__`.
+1. `history = []` in the class body is **shared** by all objects. It belongs in `__init__`.
 2. `list.sort()` returns `None` and changes the order. `sorted()` gives a new list.
 3. `pop()` removed the newest reading instead of the oldest.
 4. The list was one entry too long: `>` against `>=` and `+ 1` deserve a second look.

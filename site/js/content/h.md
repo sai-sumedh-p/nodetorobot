@@ -98,7 +98,7 @@ Functions are easy to test, so put as much logic as you can into functions. But 
 
 # h2
 
-So far there was one computer. A real robot has its own, and you sit at another one. They find each other by themselves, which is wonderful in your lab and terrible on a trade fair.
+So far there was one computer. A real robot has its own, and you sit at another one. They find each other by themselves, which is wonderful in your lab and terrible at a trade fair.
 
 ## Two computers, no setup
 
@@ -241,7 +241,7 @@ exec ros2 launch /home/kit/robot/robot.launch.xml
 
 Never hand something to systemd that you have not seen running.
 
-@do Log in to the robot and run ~/robot/start.sh. Look from terminal 2 whether /kit_status arrives. Then stop it with Ctrl+C.
+@do Log in to the robot and run ~/robot/start.sh. Check in terminal 2 whether /kit_status arrives. Then stop it with Ctrl+C.
 @run 1 ssh robot
 @run 1 ~/robot/start.sh
 @run 2 ros2 topic echo /kit_status --once
@@ -282,7 +282,7 @@ RestartSec=2
 WantedBy=multi-user.target
 ```
 @key 2 scp ~/robot/robot.service robot:robot/
-@hint ExecStart=/home/kit/robot/start.sh. A path with ~ does not work here, systemd does not know whose home is meant.
+@hint ExecStart=/home/kit/robot/start.sh. A path with ~ does not work here: systemd does not know whose home is meant.
 @hint Copy it from the laptop: scp ~/robot/robot.service robot:robot/
 
 ## Install and start it
@@ -359,7 +359,7 @@ ros2 launch kit_navigation navigation.launch.py use_sim_time:=false params_file:
 
 @goal Commands on /cmd_vel reach the motors through the limiter
 @goal The speed limit is 0.4 m/s, also after a restart
-@goal The scan lies on the walls
+@goal The scan matches the walls
 @goal The obstacle monitor reports on /nearest
 @goal Kit has driven itself to shelf B at (6.8, 2.8)
 @goal Kit is back at the dock and has touched nothing

@@ -1,5 +1,5 @@
 {
-  "asked": "2026-12-25",
+  "asked": "2026-12-26",
   "distros": {
     "lyrical": {
       "versions": {
@@ -10,17 +10,17 @@
       },
       "now": {
         "commands": 540,
-        "same": 489,
+        "same": 492,
         "numbers": 20,
-        "partly": 29,
+        "partly": 26,
         "different": 2
       },
       "first": {
         "known": {
           "commands": 406,
-          "same": 363,
+          "same": 364,
           "numbers": 18,
-          "partly": 23,
+          "partly": 22,
           "different": 2
         },
         "fresh": {
@@ -304,16 +304,16 @@
         "a workspace": {
           "now": {
             "commands": 25,
-            "same": 23,
+            "same": 24,
             "numbers": 0,
-            "partly": 2,
+            "partly": 1,
             "different": 0
           },
           "first": {
             "commands": 25,
-            "same": 23,
+            "same": 24,
             "numbers": 0,
-            "partly": 2,
+            "partly": 1,
             "different": 0
           },
           "old": {
@@ -419,9 +419,9 @@
         "a program of my own": {
           "now": {
             "commands": 9,
-            "same": 3,
+            "same": 6,
             "numbers": 1,
-            "partly": 5,
+            "partly": 2,
             "different": 0
           },
           "first": {
@@ -580,9 +580,9 @@
         "launch files with mistakes": {
           "now": {
             "commands": 8,
-            "same": 8,
+            "same": 7,
             "numbers": 0,
-            "partly": 0,
+            "partly": 1,
             "different": 0
           },
           "first": {
@@ -611,9 +611,9 @@
       },
       "now": {
         "commands": 540,
-        "same": 400,
+        "same": 399,
         "numbers": 19,
-        "partly": 105,
+        "partly": 106,
         "different": 16
       },
       "first": {
@@ -1181,9 +1181,9 @@
         "launch files with mistakes": {
           "now": {
             "commands": 8,
-            "same": 8,
+            "same": 7,
             "numbers": 0,
-            "partly": 0,
+            "partly": 1,
             "different": 0
           },
           "first": {
@@ -1212,9 +1212,9 @@
       },
       "now": {
         "commands": 540,
-        "same": 352,
+        "same": 351,
         "numbers": 18,
-        "partly": 141,
+        "partly": 142,
         "different": 29
       },
       "first": {
@@ -1782,9 +1782,9 @@
         "launch files with mistakes": {
           "now": {
             "commands": 8,
-            "same": 8,
+            "same": 7,
             "numbers": 0,
-            "partly": 0,
+            "partly": 1,
             "different": 0
           },
           "first": {

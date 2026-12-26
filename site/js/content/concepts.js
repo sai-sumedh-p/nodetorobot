@@ -27,7 +27,7 @@ export const GROUPS = [
       [
         'topics',
         'Topics',
-        'A topic is a named channel. Some nodes send messages into it, others listen.',
+        'A topic is a named channel. Some nodes send messages to it, others listen.',
         ['a3', 'a4', 'c2', 'c3'],
         'publish, subscribe, publisher, subscriber, pub, sub, echo',
       ],

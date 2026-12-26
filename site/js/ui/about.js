@@ -151,15 +151,30 @@ export async function about(root, part) {
         'ul',
         {},
         LI(
-          'A program plays all 70 levels, 126 broken robots and 12 challenges with their solutions. It also checks that a step does not count before the work is done.',
+          'A program plays all 70 levels, 126 broken robots, 72 broken workspaces and 12 challenges with their solutions, and exercises of every kind. It also checks that a step does not count before the work is done.',
         ),
         LI('Every program in the explanations is run, and all C++ code is compiled.'),
         LI(
-          'The real ROS 2 Lyrical understands all 467 ',
+          'The ',
           h('code', {}, 'ros2'),
           ' and ',
           h('code', {}, 'colcon'),
-          ' commands in the lessons. The nine programs for the lab exam ran on the real Humble, Jazzy and Lyrical, with the right result each time.',
+          ' commands in the lessons, more than 460 of them, were all given to the real ROS 2 Lyrical, and it understands them. The nine programs for the lab exam ran on the real Humble, Jazzy and Lyrical, with the right result each time.',
+        ),
+        LI(
+          'All 72 broken workspaces were repaired on the real ROS 2 with the same commands as here. Of the 493 answers on the way, 98 % are the same on Lyrical.',
+        ),
+        LI(
+          'The solutions of 26 exercises, and six packages from the node maker, ran on the real Humble, Jazzy and Lyrical: every node was connected as its table says, and the messages arrived.',
+        ),
+        LI(
+          '189 small Python programs, most of them with a typical mistake, ran here and on the real Lyrical. 95 % of the answers are the same, with the whole traceback. The last line, which names the mistake, is the same in 99 %.',
+        ),
+        LI(
+          'What the terminal says about mistakes in .msg, .srv and .action files is the same as what the original program says, in 162 of 162 cases.',
+        ),
+        LI(
+          'The projects from the project generator, and the tracks to take home, were built and started on a fresh computer with the real ROS 2, in Docker.',
         ),
         LI(
           'Shell and Git are compared with the real Bash and the real Git, Xacro with the original program, and YAML with PyYAML on 334 files from twelve robot projects.',
@@ -181,9 +196,6 @@ export async function about(root, part) {
         LI('Whether people learn well with this site. A study is planned, but nobody has done it yet.'),
         LI(
           'How close Nav2, MoveIt 2, SLAM and Gazebo are. Their commands and settings look like the originals. Paths, times and numbers do not, and they are not part of the comparison above.',
-        ),
-        LI(
-          'The projects from the project starter and the tracks that you can download have been checked here, but not in Docker.',
         ),
         LI(
           'The site is developed in Chrome. In December 2026 it also ran without faults in Edge 159, Firefox 162 and WebKit 27, the engine of Safari: pages, a level, Python, C++, physics and 3D. Nobody has tested it on a real iPhone, iPad or Android phone yet, only with their window sizes. The levels with C++ need at least Chrome or Edge 137, Firefox 153 or Safari 27.',

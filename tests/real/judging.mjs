@@ -11,6 +11,7 @@ const mask = (s) =>
     .replace(/\bpid \[\d+\]/g, 'pid [P]')
     .replace(/GID: [\w.]+/g, 'GID: G')
     .replace(/goal accepted with ID: \w+/gi, 'Goal accepted with ID: I')
+    .replace(/goal ID: \[[\d ]+\]/gi, 'goal ID: [I]')
     // colcon 0.21 counts from the wrong clock in its own error messages: [-1798229774429109760.000s]
     .replace(/\[-?\d+\.\d+s\]/g, '[S]')
     .replace(/\[\d+\.\d+s, exited/g, '[S, exited')
@@ -19,6 +20,8 @@ const mask = (s) =>
     .replace(/0x[0-9a-f]+/g, '0xA')
     .replace(/\{(\w+(?:,\w+)+)\}/g, (m, l) => `{${l.split(',').sort().join(',')}}`)
     .replace(/^\^C/gm, '')
+    // Says the shell and not the program, and only if it has something else to do afterwards.
+    .replace(/^(bash: line 1: +\d+ )?Aborted +\(core dumped\).*/gm, '')
     .replace(/^bash: line 1: +\d+ (\w+) +\(core dumped\).*/gm, '$1 (core dumped)')
     .replace(
       /(static_transform_publisher|rosbag2_recorder|rosbag2_player|ros2cli|launch_ros)_[A-Za-z0-9]+/g,
@@ -58,6 +61,14 @@ const linesOf = (s) =>
     .filter((l) => l !== '' && !/^(\^C|Terminated|\[ros2run\]: Interrupt)/.test(l) && !SIGNAL.test(l));
 export const shape = (l) => l.replace(/-?\d+(\.\d+)?(e[-+]?\d+)?/g, 'N');
 
+/** The last line of an answer, which says what went wrong. Numbers and the place of Python do not count. */
+export const lastLine = (out) =>
+  shape(
+    linesOf(out)
+      .filter((l) => !/^\s+[~^]+\s*$/.test(l))
+      .at(-1) || '',
+  ).replace(/\/opt\/ros\/D\/(local\/)?lib\/pythonN\/(site|dist)-packages/, 'PYTHON');
+
 /** How many lines stand in both, in the same order. */
 function common(a, b) {
   const L = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
@@ -72,8 +83,10 @@ function common(a, b) {
  *   numbers   only measured numbers differ
  *   partly    some lines differ
  *   different no line is the same
+ * rounds: of a program that was stopped, count lines that repeat with other numbers only once. How often
+ * a timer has printed its line until then is chance.
  */
-export function judge(sim, real) {
+export function judge(sim, real, { rounds = false } = {}) {
   const OLD = ['humble', 'iron', 'jazzy', 'kilted'].includes(real.distro);
   const rows = [];
   for (const s of real.scenes) {
@@ -93,6 +106,7 @@ export function judge(sim, real) {
       if (/^ros2 interface package /.test(r.c)) [a, b] = [a.sort(), b.sort()];
       // A program that runs until it is stopped has no fixed number of lines.
       if (m.stopped && r.stopped) {
+        if (rounds) [a, b] = [a, b].map((l) => l.filter((x, k) => !k || shape(x) !== shape(l[k - 1])));
         const n = Math.min(a.length, b.length);
         a = a.slice(0, n);
         b = b.slice(0, n);

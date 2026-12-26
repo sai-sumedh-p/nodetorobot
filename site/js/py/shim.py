@@ -293,9 +293,705 @@ def exit_code(e):
 
 
 HOME = '/lib/n2r/'
+LIB = '/opt/ros/lyrical/lib/python3.14/site-packages/'
+# What a real traceback shows between the lines of the learner: the places in rclpy that an error passes.
+# Made from the original by tests/real/frames.py. Do not change it by hand.
+FRAMES = r'''
+@spin
+  File "$Lrclpy/__init__.py", line 324, in spin
+    executor.spin_once()
+    ~~~~~~~~~~~~~~~~~~^^
+@spin_node_once
+  File "$Lrclpy/__init__.py", line 303, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+@spin_future
+  File "$Lrclpy/__init__.py", line 351, in spin_until_future_complete
+    executor.spin_until_future_complete(future, timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+@x_spin
+  File "$Lrclpy/executors.py", line 403, in spin
+    self._spin_once_impl()
+    ~~~~~~~~~~~~~~~~~~~~^^
+@x_future
+  File "$Lrclpy/executors.py", line 429, in spin_until_future_complete
+    self._spin_once_until_future_complete(future, timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+@x_future_left
+  File "$Lrclpy/executors.py", line 447, in spin_until_future_complete
+    self._spin_once_until_future_complete(future, timeout_left)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+@init
+  File "$Lrclpy/__init__.py", line 137, in init
+    return InitContextManager(args, context, domain_id, signal_handler_options)
+@init2
+  File "$Lrclpy/__init__.py", line 95, in __init__
+    self.context.init(args, domain_id=domain_id)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@init3
+  File "$Lrclpy/context.py", line 93, in init
+    raise RuntimeError('Context.init() must only be called once')
+@shutdown
+  File "$Lrclpy/__init__.py", line 179, in shutdown
+    _shutdown(context=context)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^
+@shutdown2
+  File "$Lrclpy/utilities.py", line 81, in shutdown
+    context.shutdown()
+    ~~~~~~~~~~~~~~~~^^
+@shutdown3
+  File "$Lrclpy/context.py", line 164, in shutdown
+    raise RuntimeError('Context must be initialized before it can be shutdown')
+@no_executor
+  File "$Lrclpy/__init__.py", line 298, in spin_once
+    executor = get_global_executor() if executor is None else executor
+               ~~~~~~~~~~~~~~~~~~~^^
+@no_executor2
+  File "$Lrclpy/__init__.py", line 150, in get_global_executor
+    __executor = SingleThreadedExecutor()
+@no_executor3
+  File "$Lrclpy/executors.py", line 1005, in __init__
+    super().__init__(context=context)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+@no_executor4
+  File "$Lrclpy/executors.py", line 225, in __init__
+    self._guard: Optional[GuardCondition] = GuardCondition(
+                                            ~~~~~~~~~~~~~~^
+        callback=None, callback_group=None, context=self._context)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@no_executor5
+  File "$Lrclpy/guard_condition.py", line 43, in __init__
+    raise RuntimeError('Context must be initialized a GuardCondition can be created')
+@run
+  File "$Lrclpy/executors.py", line 1022, in _spin_once_impl
+    handler()
+    ~~~~~~~^^
+@run2
+  File "$Lrclpy/task.py", line 334, in __call__
+    self._execute_coroutine_step(self._handler)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+@once
+  File "$Lrclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+@once_future
+  File "$Lrclpy/executors.py", line 1042, in _spin_once_until_future_complete
+    self._spin_once_impl(timeout_sec, future.done)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+@raise
+  File "$Lrclpy/executors.py", line 1025, in _spin_once_impl
+    raise exception
+@wait
+  File "$Lrclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@once_m
+  File "$Lrclpy/executors.py", line 1125, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+@once_future_m
+  File "$Lrclpy/executors.py", line 1134, in _spin_once_until_future_complete
+    self._spin_once_impl(timeout_sec, future.done)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+@raise_m
+  File "$Lrclpy/executors.py", line 1116, in _spin_once_impl
+    future.result()  # raise any exceptions
+    ~~~~~~~~~~~~~^^
+@raise_m2
+  File "$Lrclpy/task.py", line 115, in result
+    raise exception
+@wait_m
+  File "$Lrclpy/executors.py", line 1099, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@wait2
+  File "$Lrclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+@wait3
+  File "$Lrclpy/executors.py", line 885, in _wait_for_ready_callbacks
+    wait_set.wait(timeout_nsec)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^
+@subs
+  File "$Lrclpy/executors.py", line 781, in _wait_for_ready_callbacks
+    subscriptions.extend(filter(self.can_execute, node.subscriptions))
+                         ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@ended
+  File "$Lrclpy/executors.py", line 889, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+@guard
+  File "$Lrclpy/executors.py", line 635, in _execute
+    await await_or_execute(gc.callback)
+@step
+  File "$Lrclpy/task.py", line 351, in _execute_coroutine_step
+    result = coro.send(None)
+@task
+  File "$Lrclpy/task.py", line 339, in __call__
+    self.set_result(self._handler(*self._args, **self._kwargs))
+                    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@handler
+  File "$Lrclpy/executors.py", line 683, in handler
+    await call_coroutine()
+@take
+  File "$Lrclpy/executors.py", line 675, in handler
+    call_coroutine = take_from_wait_list(entity)
+@await
+  File "$Lrclpy/executors.py", line 139, in await_or_execute
+    return callback(*args)
+@timer
+  File "$Lrclpy/executors.py", line 535, in _execute
+    await await_or_execute(tmr.callback)
+@sub
+  File "$Lrclpy/executors.py", line 564, in _execute
+    await await_or_execute(sub.callback, *msg_tuple)
+@service
+  File "$Lrclpy/executors.py", line 617, in _execute
+    response = await await_or_execute(srv.callback, request, srv.srv_type.Response())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@waitable
+  File "$Lrclpy/executors.py", line 644, in _execute
+    await waitable.execute(data)
+@timer_kind
+  File "$Lrclpy/executors.py", line 524, in _take_timer
+    arg_name = check_argument_type(tmr.callback, target_type=TimerInfo)
+@timer_kind2
+  File "$Lrclpy/executors.py", line 513, in check_argument_type
+    sig = inspect.signature(callback_func)
+@timer_none
+  File "$Lrclpy/executors.py", line 525, in _take_timer
+    if arg_name is not None:
+       ^^^^^^^^
+@send
+  File "$Lrclpy/executors.py", line 618, in _execute
+    srv.send_response(response, header)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+@send2
+  File "$Lrclpy/service.py", line 199, in send_response
+    self._send_response(response, header)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+@send3
+  File "$Lrclpy/service.py", line 80, in _send_response
+    raise TypeError()
+@node
+  File "$Lrclpy/node.py", line 2123, in __init__
+    super().__init__(
+    ~~~~~~~~~~~~~~~~^
+        node_name=node_name,
+        ^^^^^^^^^^^^^^^^^^^^
+    ...<11 lines>...
+        enable_logger_service=enable_logger_service,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+@no_init
+  File "$Lrclpy/node.py", line 177, in __init__
+    raise NotInitializedException('cannot create node')
+@c_node
+  File "$Lrclpy/node.py", line 183, in __init__
+    self.__node = _rclpy.Node(
+                  ~~~~~~~~~~~^
+        node_name,
+        ^^^^^^^^^^
+    ...<5 lines>...
+        rosout_qos_profile.get_c_qos_profile()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+@node_name
+  File "$Lrclpy/node.py", line 194, in __init__
+    validate_node_name(node_name)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+@node_name2
+  File "$Lrclpy/validate_node_name.py", line 36, in validate_node_name
+    raise InvalidNodeNameException(node_name, error_msg, invalid_index)
+@namespace
+  File "$Lrclpy/node.py", line 200, in __init__
+    validate_namespace(namespace)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+@group
+  File "$Lrclpy/node.py", line 2208, in default_callback_group
+    return self._default_callback_group
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@handle
+  File "$Lrclpy/node.py", line 257, in handle
+    return self.__node
+           ^^^^^^^^^^^
+@logger
+  File "$Lrclpy/node.py", line 320, in get_logger
+    return self._logger
+           ^^^^^^^^^^^^
+@create_node
+  File "$Lrclpy/__init__.py", line 260, in create_node
+    return Node(
+        node_name, context=context, cli_args=cli_args, namespace=namespace,
+    ...<9 lines>...
+        enable_logger_service=enable_logger_service
+        )
+@pub
+  File "$Lrclpy/node.py", line 2261, in create_publisher
+    publisher_object = self._create_publisher_handle(
+        msg_type,
+    ...<2 lines>...
+        qos_overriding_options=qos_overriding_options
+    )
+@pub_group
+  File "$Lrclpy/node.py", line 2259, in create_publisher
+    callback_group = callback_group or self.default_callback_group
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@pub_qos
+  File "$Lrclpy/node.py", line 2257, in create_publisher
+    qos_profile = self._validate_qos_or_depth_parameter(qos_profile)
+@pub_resolve
+  File "$Lrclpy/node.py", line 1935, in _create_publisher_handle
+    final_topic = self.resolve_topic_name(topic)
+@pub_from
+  File "$Lrclpy/node.py", line 1941, in _create_publisher_handle
+    raise ex from None
+@pub_name
+  File "$Lrclpy/node.py", line 1939, in _create_publisher_handle
+    self._validate_topic_or_service_name(topic)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+@pub_type
+  File "$Lrclpy/node.py", line 1952, in _create_publisher_handle
+    check_is_valid_msg_type(msg_type)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+@publish
+  File "$Lrclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+@publish_type
+  File "$Lrclpy/publisher.py", line 71, in publish
+    raise TypeError('Expected {}, got {}'.format(self.msg_type, type(msg)))
+@sub_qos
+  File "$Lrclpy/node.py", line 2368, in create_subscription
+    qos_profile = self._validate_qos_or_depth_parameter(qos_profile)
+@sub_group
+  File "$Lrclpy/node.py", line 2370, in create_subscription
+    callback_group = callback_group or self.default_callback_group
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@sub_handle
+  File "$Lrclpy/node.py", line 2372, in create_subscription
+    subscription_object = self._create_subscription_handle(
+        msg_type,
+    ...<4 lines>...
+        acceptable_buffer_backends=acceptable_buffer_backends
+    )
+@sub_resolve
+  File "$Lrclpy/node.py", line 1975, in _create_subscription_handle
+    final_topic = self.resolve_topic_name(topic)
+@sub_from
+  File "$Lrclpy/node.py", line 1981, in _create_subscription_handle
+    raise ex from None
+@sub_name
+  File "$Lrclpy/node.py", line 1979, in _create_subscription_handle
+    self._validate_topic_or_service_name(topic)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+@sub_type
+  File "$Lrclpy/node.py", line 1992, in _create_subscription_handle
+    check_is_valid_msg_type(msg_type)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+@sub_make
+  File "$Lrclpy/node.py", line 2382, in create_subscription
+    subscription = Subscription(
+        subscription_object, msg_type,
+    ...<2 lines>...
+        callback_group=callback_group,
+        event_callbacks=event_callbacks or SubscriptionEventCallbacks())
+@sub_make2
+  File "$Lrclpy/subscription.py", line 326, in __init__
+    super().__init__(
+    ~~~~~~~~~~~~~~~~^
+        subscription_impl=subscription_impl,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        raw=raw
+        ^^^^^^^
+    )
+    ^
+@sub_make3
+  File "$Lrclpy/subscription.py", line 137, in __init__
+    self.callback = callback
+    ^^^^^^^^^^^^^
+@sub_make4
+  File "$Lrclpy/subscription.py", line 176, in callback
+    self._set_callback_type(value)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+@sub_make5
+  File "$Lrclpy/subscription.py", line 192, in _set_callback_type
+    raise RuntimeError(
+        'Subscription callback should be either be callable with one argument'
+        '(to get only the message) or two (to get message and message info)')
+@srv
+  File "$Lrclpy/node.py", line 2456, in create_service
+    service_impl = self._create_service_handle(
+        srv_type,
+        srv_name,
+        qos_profile=qos_profile
+    )
+@srv_handle
+  File "$Lrclpy/node.py", line 2015, in _create_service_handle
+    with self.handle:
+         ^^^^^^^^^^^
+@srv_type
+  File "$Lrclpy/node.py", line 2012, in _create_service_handle
+    check_is_valid_srv_type(srv_type)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+@srv_name
+  File "$Lrclpy/node.py", line 2024, in _create_service_handle
+    self._validate_topic_or_service_name(srv_name, is_service=True)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@client
+  File "$Lrclpy/node.py", line 2420, in create_client
+    client_impl = self._create_client_handle(
+        srv_type,
+        srv_name,
+        qos_profile=qos_profile
+    )
+@client_group
+  File "$Lrclpy/node.py", line 2418, in create_client
+    callback_group = self.default_callback_group
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@client_type
+  File "$Lrclpy/node.py", line 2035, in _create_client_handle
+    check_is_valid_srv_type(srv_type)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+@client_name
+  File "$Lrclpy/node.py", line 2047, in _create_client_handle
+    self._validate_topic_or_service_name(srv_name, is_service=True)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@call_type
+  File "$Lrclpy/client.py", line 229, in call_async
+    raise TypeError()
+@call_wait
+  File "$Lrclpy/client.py", line 208, in call
+    if not event.wait(timeout_sec):
+           ~~~~~~~~~~^^^^^^^^^^^^^
+@wait_service
+  File "$Lrclpy/client.py", line 285, in wait_for_service
+    time.sleep(sleep_time)
+    ~~~~~~~~~~^^^^^^^^^^^^
+@wait_server
+  File "$Lrclpy/action/client.py", line 755, in wait_for_server
+    time.sleep(sleep_time)
+    ~~~~~~~~~~^^^^^^^^^^^^
+@qos
+  File "$Lrclpy/node.py", line 1446, in _validate_qos_or_depth_parameter
+    raise TypeError(
+        'Expected QoSProfile or int, but received {!r}'.format(type(qos_or_depth)))
+@resolve
+  File "$Lrclpy/node.py", line 1459, in resolve_topic_name
+    return _rclpy.rclpy_resolve_name(self.handle, topic, only_expand, False)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@topic
+  File "$Lrclpy/node.py", line 1434, in _validate_topic_or_service_name
+    validate_topic_name(topic_or_service_name, is_service=is_service)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@topic2
+  File "$Lrclpy/validate_topic_name.py", line 45, in validate_topic_name
+    raise InvalidTopicNameException(name, error_msg, invalid_index)
+@service2
+  File "$Lrclpy/validate_topic_name.py", line 43, in validate_topic_name
+    raise InvalidServiceNameException(name, error_msg, invalid_index)
+@msg_type
+  File "$Lrclpy/type_support.py", line 108, in check_is_valid_msg_type
+    check_for_type_support(msg_type)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+@full
+  File "$Lrclpy/node.py", line 1436, in _validate_topic_or_service_name
+    validate_full_topic_name(expanded_topic_or_service_name, is_service=is_service)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@full2
+  File "$Lrclpy/validate_full_topic_name.py", line 43, in validate_full_topic_name
+    raise InvalidTopicNameException(name, error_msg, invalid_index)
+@full3
+  File "$Lrclpy/validate_full_topic_name.py", line 41, in validate_full_topic_name
+    raise InvalidServiceNameException(name, error_msg, invalid_index)
+@msg_other
+  File "$Lrclpy/type_support.py", line 117, in check_is_valid_msg_type
+    raise RuntimeError(
+    ...<2 lines>...
+    ) from None
+@srv_other
+  File "$Lrclpy/type_support.py", line 131, in check_is_valid_srv_type
+    raise RuntimeError(
+    ...<2 lines>...
+    ) from None
+@srv_type2
+  File "$Lrclpy/type_support.py", line 124, in check_is_valid_srv_type
+    check_for_type_support(srv_type)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+@support
+  File "$Lrclpy/type_support.py", line 93, in check_for_type_support
+    ts = msg_or_srv_type._TYPE_SUPPORT
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@timer_group
+  File "$Lrclpy/node.py", line 2518, in create_timer
+    callback_group = self.default_callback_group
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@timer_period
+  File "$Lrclpy/node.py", line 2516, in create_timer
+    timer_period_nsec = int(float(timer_period_sec) * S_TO_NS)
+                            ~~~~~^^^^^^^^^^^^^^^^^^
+@param
+  File "$Lrclpy/node.py", line 367, in declare_parameter
+    return self.declare_parameters('', [args], ignore_override)[0]
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@param_over
+  File "$Lrclpy/node.py", line 489, in declare_parameters
+    if not ignore_override and name in self._parameter_overrides:
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+@param_only
+  File "$Lrclpy/node.py", line 457, in declare_parameters
+    raise TypeError(
+    ...<6 lines>...
+        '\t- Pass a name and a descriptor with `dynamic_typing=True')
+@param_infer
+  File "$Lrclpy/node.py", line 482, in declare_parameters
+    descriptor.type = Parameter.Type.from_parameter_value(value).value
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+@param_infer2
+  File "$Lrclpy/parameter.py", line 94, in from_parameter_value
+    raise TypeError(
+        'The given value is not a list of one of the allowed types'
+        f" '{parameter_value}'.")
+@param_infer3
+  File "$Lrclpy/parameter.py", line 98, in from_parameter_value
+    raise TypeError(
+        f"The given value is not one of the allowed types '{parameter_value}'.")
+@param_none
+  File "$Lrclpy/node.py", line 484, in declare_parameters
+    raise ValueError(
+        'Cannot declare a statically typed parameter with default value '
+        'of type PARAMETER_NOT_SET')
+@param_unset
+  File "$Lrclpy/node.py", line 669, in get_parameter
+    raise ParameterUninitializedException(name)
+@param_twice
+  File "$Lrclpy/node.py", line 506, in declare_parameters
+    raise ParameterAlreadyDeclaredException(parameters_already_declared)
+@param_common
+  File "$Lrclpy/node.py", line 510, in declare_parameters
+    self._declare_parameter_common(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        parameter_list,
+        ^^^^^^^^^^^^^^^
+        descriptors
+        ^^^^^^^^^^^
+    )
+    ^
+@param_kind
+  File "$Lrclpy/node.py", line 567, in _declare_parameter_common
+    raise InvalidParameterTypeException(
+        param, Parameter.Type(descriptors[param._name].type).name)
+@param_value
+  File "$Lrclpy/node.py", line 569, in _declare_parameter_common
+    raise InvalidParameterValueException(param.name, param.value, result.reason)
+@param_get
+  File "$Lrclpy/node.py", line 673, in get_parameter
+    raise ParameterNotDeclaredException(name)
+@param_set
+  File "$Lrclpy/node.py", line 773, in set_parameters
+    result = self._set_parameters_atomically([param])
+@param_set2
+  File "$Lrclpy/node.py", line 839, in _set_parameters_atomically
+    self._check_undeclared_parameters(parameter_list)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+@param_set3
+  File "$Lrclpy/node.py", line 1022, in _check_undeclared_parameters
+    raise ParameterNotDeclaredException(list(undeclared_parameters))
+@param_own
+  File "$Lrclpy/node.py", line 661, in get_parameter
+    if self.has_parameter(name):
+       ~~~~~~~~~~~~~~~~~~^^^^^^
+@param_own2
+  File "$Lrclpy/node.py", line 596, in has_parameter
+    return name in self._parameters
+                   ^^^^^^^^^^^^^^^^
+@log_debug
+  File "$Lrclpy/impl/rcutils_logger.py", line 415, in debug
+    return self.log(message, LoggingSeverity.DEBUG, **kwargs)
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@log_info
+  File "$Lrclpy/impl/rcutils_logger.py", line 419, in info
+    return self.log(message, LoggingSeverity.INFO, **kwargs)
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@log_warning
+  File "$Lrclpy/impl/rcutils_logger.py", line 423, in warning
+    return self.log(message, LoggingSeverity.WARN, **kwargs)
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@log_error
+  File "$Lrclpy/impl/rcutils_logger.py", line 427, in error
+    return self.log(message, LoggingSeverity.ERROR, **kwargs)
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@log_fatal
+  File "$Lrclpy/impl/rcutils_logger.py", line 431, in fatal
+    return self.log(message, LoggingSeverity.FATAL, **kwargs)
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@log
+  File "$Lrclpy/impl/rcutils_logger.py", line 408, in log
+    _rclpy.rclpy_logging_rcutils_log(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        severity, name, message,
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+        caller_id.function_name, caller_id.file_path, caller_id.line_number)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@act_type
+  File "$Lrclpy/action/server.py", line 355, in __init__
+    check_for_type_support(action_type)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+@act_client_type
+  File "$Lrclpy/action/client.py", line 240, in __init__
+    check_for_type_support(action_type)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+@act_goal
+  File "$Lrclpy/action/server.py", line 637, in execute
+    await self._execute_goal_request(taken_data['goal'])
+@act_goal2
+  File "$Lrclpy/action/server.py", line 401, in _execute_goal_request
+    response = await await_or_execute(self._goal_callback, goal_request.goal)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@act_accepted
+  File "$Lrclpy/action/server.py", line 449, in _execute_goal_request
+    await await_or_execute(self._handle_accepted_callback, goal_handle)
+@act_accepted2
+  File "$Lrclpy/action/server.py", line 270, in default_handle_accepted_callback
+    goal_handle.execute()
+    ~~~~~~~~~~~~~~~~~~~^^
+@act_accepted3
+  File "$Lrclpy/action/server.py", line 211, in execute
+    self._action_server.notify_execute(self, execute_callback)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+@act_no_work
+  File "$Lrclpy/action/server.py", line 680, in notify_execute
+    if self._execute_callback is None:
+       ^^^^^^^^^^^^^^^^^^^^^^
+@act_cancel
+  File "$Lrclpy/action/server.py", line 640, in execute
+    await self._execute_cancel_request(taken_data['cancel'])
+@act_cancel2
+  File "$Lrclpy/action/server.py", line 504, in _execute_cancel_request
+    response = await await_or_execute(self._cancel_callback, goal_handle)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@act_work
+  File "$Lrclpy/action/server.py", line 461, in _execute_goal
+    execute_result = await await_or_execute(execute_callback, goal_handle)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+@act_news
+  File "$Lrclpy/action/server.py", line 215, in publish_feedback
+    raise TypeError()
+@act_send
+  File "$Lrclpy/action/client.py", line 583, in send_goal_async
+    raise TypeError(
+        f'Expected goal type ({type(self._action_type.Goal)}) but received ({type(goal)})')
+@act_feedback
+  File "$Lrclpy/action/client.py", line 462, in execute
+    await await_or_execute(self._feedback_callbacks[goal_uuid], feedback_msg)
+'''
+# The same for the library of Python, copied from the output of a real computer.
+MORE = r'''
+@signature
+  File "/usr/lib/python3.14/inspect.py", line 3323, in signature
+    return Signature.from_callable(obj, follow_wrapped=follow_wrapped,
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                   globals=globals, locals=locals, eval_str=eval_str,
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                   annotation_format=annotation_format)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/inspect.py", line 3038, in from_callable
+    return _signature_from_callable(obj, sigcls=cls,
+                                    follow_wrapper_chains=follow_wrapped,
+                                    globals=globals, locals=locals, eval_str=eval_str,
+                                    annotation_format=annotation_format)
+@signature3
+  File "/usr/lib/python3.14/inspect.py", line 2436, in _signature_from_callable
+    raise TypeError('{!r} is not a callable object'.format(obj))
+@signature2
+  File "/usr/lib/python3.14/inspect.py", line 2444, in _signature_from_callable
+    return _signature_bound_method(sig)
+  File "/usr/lib/python3.14/inspect.py", line 2039, in _signature_bound_method
+    raise ValueError('invalid method signature')
+@event
+  File "/usr/lib/python3.14/threading.py", line 670, in wait
+    signaled = self._cond.wait(timeout)
+  File "/usr/lib/python3.14/threading.py", line 369, in wait
+    waiter.acquire()
+    ~~~~~~~~~~~~~~^^
+'''
+_places = {}
 
 
-def format_exc(e, seen=None):
+def places(names):
+    """The text of these places. A name can also be the text itself."""
+    if not _places:
+        for part in ('\n' + FRAMES.strip('\n') + '\n' + MORE.strip('\n')).split('\n@')[1:]:
+            name, _, lines = part.partition('\n')
+            _places[name] = lines.replace('$L', LIB) + '\n'
+    return ''.join(n if n[0] == ' ' else _places[n] for n in names)
+
+
+def inner(e, *names, cut=None):
+    """Notes the places in rclpy that an error has passed after the last line of the learner. cut: the
+    error came before the callback itself, so the way through the executor ends there."""
+    e._inner = names
+    e._cut = cut
+    return e
+
+
+# Which places stand for a callback of each kind.
+KINDS = {'timer': ('timer', 'await'), 'guard': ('guard', 'await'), 'sub': ('sub', 'await'), 'service': ('service', 'await'),
+         'goal': ('waitable', 'act_goal', 'act_goal2', 'await'), 'cancel': ('waitable', 'act_cancel', 'act_cancel2', 'await'),
+         'news': ('waitable', 'act_feedback', 'await')}
+
+
+def way(e):
+    """The frames of an error: those of the learner as they are, those of the simulator as in the original."""
+    tb = e.__traceback__
+    items = []
+    steps = list(zip(traceback.walk_tb(tb), traceback.extract_tb(tb)))
+    direct = False
+    for i, ((f, _), s) in enumerate(steps):
+        if not s.filename.startswith(HOME):
+            if not s.filename.startswith('<frozen') and '/python3' not in s.filename.replace('/site-packages', '') or '/home/' in s.filename:
+                s.name = s.name.replace('__ainit__', '__init__')
+                items.append(s)
+            continue
+        file, name, mine = s.filename[len(HOME):], s.name, f.f_locals
+        many = '_m' if hasattr(mine.get('self'), '_busy') else ''
+        got = ()
+        if file == 'rclpy/__init__.py':
+            got = {'spin': ('spin',), 'spin_once': ('spin_node_once',), 'spin_until_future_complete': ('spin_future',), 'create_node': ('create_node',), 'shutdown': ('shutdown', 'shutdown2')}.get(name, ())
+        elif file == 'rclpy/executors.py':
+            if name == 'spin':
+                got, direct = ('x_spin',), True
+            elif name == 'spin_once' and not direct:
+                got = ('once' + many,)
+            elif name == 'spin_until_future_complete':
+                got = ('x_future' if mine.get('timeout_sec') is None else 'x_future_left',)
+            elif name == 'spin_once_until_future_complete':
+                got = ('once_future' + many,)
+            elif name == '_next' and not any(x[1].name == '_run' for x in steps[i:]):
+                got = ('wait' + many, 'wait2', 'subs' if '_inner' in e.__dict__ else 'ended' if type(e).__name__ == 'ExternalShutdownException' else 'wait3')
+            elif name in ('_run', '_start') and 'e' in mine:
+                many = hasattr(mine['self'], '_busy')
+                got = ('raise_m', 'raise_m2') if many else ('raise',) if isinstance(e, Exception) else ('run', 'run2')
+                kind = mine['e']._role()
+                cut = getattr(e, '_cut', None)
+                got += ('task',) if kind == 'client' else ('step',) if cut == 'step' else ('step', 'handler') if cut else ('step', 'handler') + KINDS[kind]
+        elif file == 'rclpy/node.py':
+            got = {'call': ('call_wait', 'event'), 'wait_for_service': ('wait_service',)}.get(name, ()) if isinstance(e, KeyboardInterrupt) else ()
+        elif file == 'rclpy/action/__init__.py' and name == 'wait_for_server' and isinstance(e, KeyboardInterrupt):
+            got = ('wait_server',)
+        if got:
+            items.append(places(got))
+    if getattr(e, '_inner', None) and e._inner != ('subs',):
+        items.append(places(e._inner))
+    return items
+
+
+def format_exc(e, seen=None, lead=()):
     seen = seen or set()
     seen.add(id(e))
     text = ''
@@ -303,14 +999,22 @@ def format_exc(e, seen=None):
     if cause is not None and id(cause) not in seen and not isinstance(cause, (StopIteration, GeneratorExit)):
         text = format_exc(cause, seen)
         text += '\nThe above exception was the direct cause of the following exception:\n\n' if e.__cause__ else '\nDuring handling of the above exception, another exception occurred:\n\n'
-    frames = [f for f in traceback.extract_tb(e.__traceback__) if not f.filename.startswith((HOME, '<frozen')) and '/python3' not in f.filename.replace('/site-packages', '') or '/home/' in f.filename]
+    items = [places(lead), *way(e)] if lead else way(e)
+    frames = [x for x in items if not isinstance(x, str)]
     begin = ''
     if frames and cur is not None and cur.start and frames[0].filename == cur.start['path']:
-        begin, frames, e = through_script(cur.start, frames, e)
-    if begin or frames:
-        text += 'Traceback (most recent call last):\n' + begin + ''.join(traceback.StackSummary.from_list(frames).format(colorize=False))
-    text += ''.join(traceback.format_exception_only(type(e), e, colorize=False))
-    return text
+        begin, rest, e = through_script(cur.start, frames, e)
+        items = [x for x in items if isinstance(x, str) or any(x is y for y in rest)]
+    if begin or items:
+        text += 'Traceback (most recent call last):\n' + begin
+        while items:
+            n = next((i for i, x in enumerate(items) if isinstance(x, str)), len(items))
+            text += ''.join(traceback.StackSummary.from_list(items[:n]).format(colorize=False)) + ''.join(items[n:n + 1])
+            items = items[n + 1:]
+    if isinstance(e, ImportError) and e.name == 'rclpy':
+        e.name_from = None    # the original has not loaded rclpy.node at that point, so Python suggests nothing
+    # With the traceback, Python can also suggest a name: "Did you mean: 'self.pub'?"
+    return text + ''.join(traceback.TracebackException(type(e), e, e.__traceback__).format_exception_only(colorize=False)).replace(HOME, LIB)
 
 
 def through_script(s, frames, e):
@@ -652,7 +1356,31 @@ class RosGate(importlib.abc.MetaPathFinder):
     def find_spec(self, name, path, target=None):
         if cur is not None and (name.split('.')[0] in cur.lacks or not cur.ros and name.split('.')[0] in ROS_MODS):
             raise ModuleNotFoundError(f"No module named '{name.split('.')[0]}'", name=name)
+        if name in RCLPY_ONLY:
+            raise ImportError(f'the real ROS 2 has the module {name}, but this lab does not', name=name)
         return None
+
+
+# Modules of the original that nobody has asked for here yet. An honest word is better than "No module named".
+RCLPY_ONLY = {f'rclpy.{m}' for m in ('event_handler', 'expand_topic_name', 'guard_condition', 'logging_service', 'parameter_client', 'parameter_event_handler', 'parameter_service', 'serialization',
+                                     'service_introspection', 'signals', 'time_source', 'topic_endpoint_info', 'topic_or_service_is_hidden', 'type_description_service', 'type_support', 'validate_full_topic_name',
+                                     'validate_namespace', 'validate_node_name', 'validate_parameter_name', 'validate_topic_name', 'waitable', 'action.graph', 'lifecycle.managed_entity', 'lifecycle.node', 'lifecycle.publisher')}
+
+
+class Lacking:
+    """Stands in a class for something that the original has and this lab does not."""
+    def __set_name__(self, owner, name):
+        self.name = f'{owner.__name__}.{name}'
+
+    def __get__(self, obj, cls=None):
+        raise NotImplementedError(f'the real ROS 2 has {self.name}, but this lab does not')
+
+
+def lacks(cls, names):
+    for n in names.split():
+        x = Lacking()
+        x.__set_name__(cls, n)
+        setattr(cls, n, x)
 
 
 class InterfaceLoader(importlib.abc.Loader):
@@ -682,7 +1410,10 @@ class InterfaceFinder(importlib.abc.MetaPathFinder):
             return None
         if len(parts) == 2 and (parts[1] not in ('msg', 'srv', 'action') or not any(k.startswith(f'{parts[0]}/{parts[1]}/') for k in types)):
             return None
-        return importlib.machinery.ModuleSpec(name, InterfaceLoader(), is_package=len(parts) == 1)
+        home = next((p for p in cur.env.get('AMENT_PREFIX_PATH', '').split(':') if p.endswith('/' + parts[0])), '')
+        spec = importlib.machinery.ModuleSpec(name, InterfaceLoader(), origin=f"{home + '/lib/python3.14/site-packages/' if home else LIB}{'/'.join(parts)}/__init__.py", is_package=len(parts) == 1)
+        spec.has_location = True
+        return spec
 
 
 sys.meta_path[:0] = [RosGate(), InterfaceFinder(), UserFinder()]
@@ -1121,25 +1852,43 @@ def check(f, v):
     return v
 
 
-def fit(f, v):
+def fit(f, v, cls):
     """What a message does since Iron when it does not check: it takes almost
     anything. The mistake shows only when the message is sent."""
     if not f.get('arr'):
         return v
     t = f['type']
-    if t in CODE:
-        return v if isinstance(v, array.array) else array.array(CODE[t], v)
-    return v if isinstance(v, list) else list(v)
+    if t in CODE and not isinstance(v, array.array):
+        try:
+            return array.array(CODE[t], v)
+        except (TypeError, OverflowError) as e:
+            code = f"self._{f['name']} = array.array('{CODE[t]}', value)"
+            at = code.index('array')
+            raise rt.inner(e, f"  File \"{rt.LIB}{cls.__module__.replace('.', '/')}.py\", line 217, in {f['name']}\n    {code}  # type: ignore[assignment]\n    {' ' * at}{'~' * 11}{'^' * (len(code) - at - 11)}\n")
+    return list(v) if hasattr(v, '__iter__') and not isinstance(v, (list, array.array)) else v
 
 
 def snake(name):
     return re.sub('([a-z0-9])([A-Z])', r'\1_\2', re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)).lower()
 
 
+def source(full):
+    """The name of the file that the original generates for a type: _twist, _add_two_ints."""
+    _, kind, name = full.split('/')
+    return '_' + snake(re.sub('_(Request|Response|Goal|Result|Feedback|Event)$', '', name) if kind != 'msg' else name)
+
+
+def foreign(cls):
+    """Something else stands where a message of this class has to be."""
+    pkg, kind, _ = cls._type.split('/')
+    mod = f'{pkg}.{kind}.{source(cls._type)}'
+    abort(cls.__new__(cls), -5, f'strncmp("{mod}", (char *)PyUnicode_1BYTE_DATA(module_attr), {len(mod)}) == 0')
+
+
 def abort(m, i, test):
     pkg, kind, name = m._type.split('/')
     low = snake(name)
-    file = re.sub('_(request|response|goal|result|feedback|event)$', '', low) if kind != 'msg' else low
+    file = source(m._type)[1:]
     raise rt.Abort(f"./.obj-x86_64-linux-gnu/rosidl_generator_py/{pkg}/{kind}/_{file}_s.c:{76 + 9 * i}: {pkg}__{kind}__{low}__convert_from_py: Assertion `{test}' failed.")
 
 
@@ -1154,6 +1903,10 @@ def solid(m, i, t, x, item):
         if not isinstance(x, int):
             abort(m, i, f'PyLong_Check({item})')
         lo, hi = INT[t]
+        if lo == 0 and x < 0:
+            raise OverflowError("can't convert negative int to unsigned" if t == 'uint64' else "can't convert negative value to unsigned int")
+        if not -(1 << 63) <= x < 1 << 64:
+            raise OverflowError('int too big to convert' if '64' in t else 'Python int too large to convert to C long')
         return x if lo <= x <= hi else (x - lo) % (1 << WRAP[t]) + lo
     if t == 'bool':
         return x if isinstance(x, bool) else abort(m, i, f'PyBool_Check({item})')
@@ -1162,10 +1915,7 @@ def solid(m, i, t, x, item):
     if t in ('string', 'wstring'):
         return x if isinstance(x, str) else abort(m, i, f'PyUnicode_Check({item})')
     if not isinstance(x, get(t)):
-        pkg, kind, name = t.split('/')
-        mod = f'{pkg}.{kind}._{snake(name)}'
-        inner = get(t).__new__(get(t))
-        abort(inner, -5, f'strncmp("{mod}", (char *)PyUnicode_1BYTE_DATA(module_attr), {len(mod)}) == 0')
+        foreign(get(t))
     return to_wire(x)
 
 
@@ -1178,10 +1928,15 @@ class Message:
 
     def __setattr__(self, k, v):
         f = self._by.get(k)
-        object.__setattr__(self, k, (check if self._check_fields else fit)(f, v) if f else v)
+        if f is None:
+            raise AttributeError(f"'{type(self).__name__}' object has no attribute '{k}' and no __dict__ for setting new attributes", name=k, obj=self)
+        object.__setattr__(self, k, check(f, v) if self._check_fields else fit(f, v, type(self)))
 
     def __repr__(self):
-        return f"{self._pyname}({', '.join(f'{n}={getattr(self, n)!r}' for n in self._by)})"
+        # As in the original: a list of numbers without the word "array" around it.
+        def show(v):
+            return repr(list(v)) if isinstance(v, array.array) else repr(v)
+        return f"{self._pyname}({', '.join(f'{n}={show(getattr(self, n))}' for n in self._by)})"
 
     def __eq__(self, o):
         return type(self) is type(o) and all(getattr(self, n) == getattr(o, n) for n in self._by)
@@ -1190,7 +1945,10 @@ class Message:
 
     @classmethod
     def get_fields_and_field_types(cls):
-        return {f['name']: f['type'].replace('/msg/', '/').replace('float64', 'double').replace('float32', 'float') for f in cls._fields}
+        def kind(f):
+            t, a = f['type'].replace('/msg/', '/').replace('float64', 'double').replace('float32', 'float'), f.get('arr')
+            return t if not a else f"{t}[{a['n']}]" if a['fixed'] else f"sequence<{t}, {a['n']}>" if a.get('bound') else f'sequence<{t}>'
+        return {f['name']: kind(f) for f in cls._fields}
 
 
 def _init(name, by):
@@ -1204,9 +1962,14 @@ def _init(name, by):
                 raise TypeError(f"{name}.__init__() got an unexpected keyword argument '{k}'")
         for n, f in by.items():
             v = kwargs.get(n)
-            put(self, n, default(f) if v is None else (check if on else fit)(f, v))
+            put(self, n, default(f) if v is None else check(f, v) if on else fit(f, v, type(self)))
     __init__.__qualname__ = f'{name}.__init__'
     return __init__
+
+
+def meta(d, mod):
+    """In the original, every class of a message has a class of its own, and people see its name."""
+    return type(f"Metaclass_{d['name']}", (type,), {'__module__': mod})
 
 
 def get(full):
@@ -1216,10 +1979,17 @@ def get(full):
         if d['kind'] == 'msg' or d.get('part'):
             c = make(full, d)
         else:
-            c = type(d['name'], (), {p: make(f'{full}_{p}', rt.types[f'{full}_{p}']) for p in (('Request', 'Response') if d['kind'] == 'srv' else ('Goal', 'Result', 'Feedback'))})
-            c._type = full
-            c._kind = d['kind']
-            c.__module__ = f"{d['pkg']}.{d['kind']}"
+            what, parts = ('Service', ('Request', 'Response')) if d['kind'] == 'srv' else ('Action', ('Goal', 'Result', 'Feedback'))
+            parts = {p: make(f'{full}_{p}', rt.types[f'{full}_{p}']) for p in parts}
+            file = source(full)
+            line = 600 + 4 * sum(len(p._fields) for p in parts.values())
+            why = f'{what} classes can not be instantiated'
+
+            def __init__(self):
+                raise rt.inner(NotImplementedError(why), f"  File \"{rt.LIB}{d['pkg']}/{d['kind']}/{file}.py\", line {line}, in __init__\n    raise NotImplementedError('{why}')\n")
+            __init__.__qualname__ = f"{d['name']}.__init__"
+            mod = f"{d['pkg']}.{d['kind']}.{file}"
+            c = meta(d, mod)(d['name'], (), {'__init__': __init__, '__module__': mod, '_type': full, '_kind': d['kind'], **parts})
         _cache[full] = c
     return c
 
@@ -1227,11 +1997,12 @@ def get(full):
 def make(full, d):
     names = [f['name'] for f in d['fields']] + ['_check_fields']
     by = {f['name']: f for f in d['fields']}
+    mod = f"{d['pkg']}.{d['kind']}.{source(full)}"
     ns = {'__slots__': names, '__init__': _init(d['name'], by), '_fields': d['fields'], '_by': by, '_type': full, '_kind': 'msg',
-          '_pyname': f"{d['pkg']}.{d['kind']}.{d['name']}", '__module__': f"{d['pkg']}.{d['kind']}"}
+          '_pyname': f"{d['pkg']}.{d['kind']}.{d['name']}", '__module__': mod}
     for k in d.get('consts', []):
         ns[k['name']] = float(k['value']) if k['type'] in FLOAT else bytes([int(k['value'])]) if k['type'] == 'byte' else k['value']
-    return type(d['name'], (Message,), ns)
+    return meta(d, mod)(d['name'], (Message,), ns)
 
 
 def to_wire(m):
@@ -1239,6 +2010,8 @@ def to_wire(m):
     for i, f in enumerate(m._fields):
         v = getattr(m, f['name'])
         t = f['type']
+        if f.get('arr') and not hasattr(v, '__iter__'):
+            raise rt.inner(TypeError(f"expected a sequence in '{f['name']}'"), 'publish')
         r[f['name']] = list(v) if isinstance(v, array.array) else [solid(m, i, t, x, 'item') for x in v] if f.get('arr') else solid(m, i, t, v, 'field')
     return r
 
@@ -1293,8 +2066,8 @@ class InitContextManager:
 
 def init(*, args=None, context=None, domain_id=None, signal_handler_options=None):
     ctx = context or get_default_context()
-    if ctx.ok():
-        raise RuntimeError('Context.init() must only be called once')
+    if ctx._started:
+        raise _rt.inner(RuntimeError('Context.init() must only be called once'), 'init', 'init2', 'init3')
     ctx._start()
     return InitContextManager(ctx)
 
@@ -1304,12 +2077,9 @@ def ok(*, context=None):
 
 
 def shutdown(*, context=None, uninstall_handlers=None):
-    ctx = context or get_default_context()
-    if not ctx._started:
-        raise NotInitializedException('rcl_shutdown already called on the given context' if ctx._stopped else 'rclpy.init() has not been called')
-    if not ctx.ok():
-        raise RuntimeError('failed to shutdown: rcl_shutdown already called on the given context')
-    ctx.shutdown()
+    # After Ctrl+C this is allowed, unlike in Jazzy and Humble. Only a second call is a mistake.
+    (context or get_default_context()).shutdown()
+    _rt.cur.executor = None
 
 
 def try_shutdown(*, context=None, uninstall_handlers=None):
@@ -1331,7 +2101,7 @@ def get_global_executor():
 
 def _running():
     if not get_default_context()._started:
-        raise NotInitializedException('rclpy.init() has not been called', get_default_context())
+        raise _rt.inner(RuntimeError('Context must be initialized a GuardCondition can be created'), 'no_executor', 'no_executor2', 'no_executor3', 'no_executor4', 'no_executor5')
 
 
 @_rt.blocking
@@ -1370,42 +2140,76 @@ async def spin_until_future_complete(node, future, executor=None, timeout_sec=No
 
 from rclpy import logging  # noqa: E402,F401
 from rclpy.logging import get_logger  # noqa: E402,F401
+from rclpy.parameter import Parameter  # noqa: E402,F401
 #=== rclpy/exceptions.py
 class NotInitializedException(Exception):
-    def __init__(self, *args):
-        super().__init__(*args)
+    def __init__(self, message=None):
+        super().__init__(f'rclpy.init() has not been called. msg:{message}' if message else 'rclpy.init() has not been called.')
 
 
-class InvalidNodeNameException(Exception):
-    pass
+class NameValidationException(Exception):
+    def __init__(self, name_type, name, error_msg, invalid_index):
+        super().__init__(f"Invalid {name_type}: {error_msg}:\n  '{name}'\n   {' ' * invalid_index}^")
 
 
-class InvalidTopicNameException(Exception):
-    pass
+class InvalidNamespaceException(NameValidationException):
+    def __init__(self, name, error_msg, invalid_index):
+        super().__init__('namespace', name, error_msg, invalid_index)
+
+
+class InvalidNodeNameException(NameValidationException):
+    def __init__(self, name, error_msg, invalid_index):
+        super().__init__('node name', name, error_msg, invalid_index)
+
+
+class InvalidTopicNameException(NameValidationException):
+    def __init__(self, name, error_msg, invalid_index):
+        super().__init__('topic name', name, error_msg, invalid_index)
+
+
+class InvalidServiceNameException(NameValidationException):
+    def __init__(self, name, error_msg, invalid_index):
+        super().__init__('service name', name, error_msg, invalid_index)
 
 
 class ParameterException(Exception):
-    pass
+    def __init__(self, error_msg, parameters):
+        super().__init__(f'{error_msg}: {parameters}')
 
 
 class ParameterNotDeclaredException(ParameterException):
     def __init__(self, parameters):
-        super().__init__(f"Tried to access undeclared parameter(s): {parameters if isinstance(parameters, str) else ', '.join(parameters)}")
+        super().__init__('Invalid access to undeclared parameter(s)', parameters)
 
 
 class ParameterAlreadyDeclaredException(ParameterException):
     def __init__(self, parameters):
-        super().__init__(f"Parameter(s) already declared: {parameters if isinstance(parameters, str) else ', '.join(parameters)}")
+        super().__init__('Parameter(s) already declared', parameters)
+
+
+class InvalidParameterException(ParameterException):
+    def __init__(self, parameter_name):
+        super().__init__('Invalid parameter name', parameter_name)
 
 
 class InvalidParameterTypeException(ParameterException):
     def __init__(self, desired, expected):
-        super().__init__(f"Trying to set parameter '{desired.name}' to '{desired.value}' of type '{desired.type_.name}', expecting type '{expected}': {desired.name}")
+        super().__init__(f"Trying to set parameter '{desired.name}' to '{desired.value}' of type '{desired.type_.name}', expecting type '{expected}'", desired.name)
 
 
 class InvalidParameterValueException(ParameterException):
     def __init__(self, parameter, value, reason):
-        super().__init__(f"Invalid parameter value ({value}) for parameter '{parameter}'. Reason: {reason}")
+        super().__init__(f'Invalid parameter value ({value}) for parameter. Reason: {reason}', parameter)
+
+
+class ParameterImmutableException(ParameterException):
+    def __init__(self, parameter_name):
+        super().__init__('Attempted to modify read-only parameter', parameter_name)
+
+
+class ParameterUninitializedException(ParameterException):
+    def __init__(self, parameter_name):
+        super().__init__(f"The parameter '{parameter_name}' is not initialized", parameter_name)
 
 
 class InvalidHandle(Exception):
@@ -1413,7 +2217,8 @@ class InvalidHandle(Exception):
 
 
 class ROSInterruptException(Exception):
-    pass
+    def __init__(self):
+        super().__init__('rclpy.shutdown() has been called')
 #=== rclpy/context.py
 import n2r_rt as _rt
 
@@ -1434,6 +2239,14 @@ class Context:
         return self._started and not self._stopped
 
     def shutdown(self):
+        if not self._started:
+            raise _rt.inner(RuntimeError('Context must be initialized before it can be shutdown'), 'shutdown3')
+        self._stop()
+        self._started = False
+
+    def _stop(self):
+        if self._stopped:
+            return
         self._stopped = True
         for h in self._hooks:
             h()
@@ -1448,7 +2261,8 @@ class Context:
         self._hooks.append(fn)
 
     def _sigint(self):
-        self.try_shutdown()
+        if self.ok():
+            self._stop()
 
     def __enter__(self):
         return self
@@ -1525,6 +2339,12 @@ class Future:
             self._call(cb)
         else:
             self._cbs.append(cb)
+
+
+    def remove_done_callback(self, cb):
+        n = len(self._cbs)
+        self._cbs = [c for c in self._cbs if c != cb]
+        return n - len(self._cbs)
 
 
 async def _wrap(r):
@@ -1645,6 +2465,8 @@ class Executor:
     # ---- picking work ----
     def _pick(self):
         for node in list(self._nodes):
+            if isinstance(node, type):    # rclpy.spin(Talk) and not rclpy.spin(Talk())
+                raise _rt.inner(TypeError("'property' object is not iterable"), 'subs')
             for kind in ('timer', 'sub', 'client', 'service', 'action'):
                 for e in node._entities[kind]:
                     if e._ready() and e.callback_group.can_execute(e):
@@ -1764,7 +2586,10 @@ class MultiThreadedExecutor(Executor):
 
     @_rt.blocking
     async def spin_once(self, timeout_sec=None):
-        e = await self._next(timeout_sec)
+        try:
+            e = await self._next(timeout_sec)
+        except ExternalShutdownException:    # the original with several threads keeps quiet about it, too
+            return
         if e is not None:
             self._start(e)
 
@@ -1793,7 +2618,7 @@ from rclpy.executors import EventsExecutor  # noqa: F401
 #=== rclpy/experimental/events_executor.py
 from rclpy.executors import EventsExecutor  # noqa: F401
 #=== rclpy/qos.py
-from enum import IntEnum
+from enum import Enum, IntEnum
 
 from rclpy.duration import Duration, Infinite
 
@@ -1877,6 +2702,27 @@ qos_profile_parameters = QoSProfile(depth=1000)
 qos_profile_parameter_events = QoSProfile(depth=1000)
 qos_profile_action_status_default = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 qos_profile_best_available = QoSProfile(depth=10)
+qos_profile_rosout_default = QoSProfile(depth=1000, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+
+
+class QoSPresetProfiles(Enum):
+    DEFAULT = qos_profile_default
+    SYSTEM_DEFAULT = qos_profile_system_default
+    SENSOR_DATA = qos_profile_sensor_data
+    SERVICES_DEFAULT = qos_profile_services_default
+    PARAMETERS = qos_profile_parameters
+    PARAMETER_EVENTS = qos_profile_parameter_events
+    ACTION_STATUS_DEFAULT = qos_profile_action_status_default
+    BEST_AVAILABLE = qos_profile_best_available
+    ROSOUT_DEFAULT = qos_profile_rosout_default
+
+    @classmethod
+    def short_keys(cls):
+        return [k.lower() for k in cls.__members__]
+
+    @classmethod
+    def get_from_short_key(cls, name):
+        return cls[name.upper()].value
 
 
 def get(q):
@@ -1911,37 +2757,34 @@ class Duration:
     def __repr__(self):
         return f'Duration(nanoseconds={self._ns})'
 
+    def __str__(self):
+        return 'Infinite' if self._ns == 9223372036854775807 else f'{self._ns} nanoseconds'
+
     def __eq__(self, o):
-        return isinstance(o, Duration) and self._ns == o._ns
+        return self._ns == o._ns if isinstance(o, Duration) else NotImplemented
 
     def __lt__(self, o):
-        return self._ns < _ns(o)
+        return self._ns < o._ns if isinstance(o, Duration) else NotImplemented
 
     def __le__(self, o):
-        return self._ns <= _ns(o)
+        return self._ns <= o._ns if isinstance(o, Duration) else NotImplemented
 
     def __gt__(self, o):
-        return self._ns > _ns(o)
+        return self._ns > o._ns if isinstance(o, Duration) else NotImplemented
 
     def __ge__(self, o):
-        return self._ns >= _ns(o)
+        return self._ns >= o._ns if isinstance(o, Duration) else NotImplemented
 
     def __add__(self, o):
-        return Duration(nanoseconds=self._ns + _ns(o))
+        return Duration(nanoseconds=self._ns + o._ns) if isinstance(o, Duration) else NotImplemented
 
     def __sub__(self, o):
-        return Duration(nanoseconds=self._ns - _ns(o))
+        return Duration(nanoseconds=self._ns - o._ns) if isinstance(o, Duration) else NotImplemented
 
     def __mul__(self, k):
-        return Duration(nanoseconds=self._ns * k)
+        return Duration(nanoseconds=int(self._ns * k)) if isinstance(k, (int, float)) else NotImplemented
 
     __hash__ = None
-
-
-def _ns(o):
-    if not isinstance(o, Duration):
-        raise TypeError(f"Can't compare duration with {type(o).__name__}")
-    return o._ns
 
 
 Infinite = Duration(nanoseconds=9223372036854775807)
@@ -1952,8 +2795,10 @@ from rclpy.duration import S, Duration
 
 class Time:
     def __init__(self, *, seconds=0, nanoseconds=0, clock_type=ClockType.SYSTEM_TIME):
-        if seconds < 0 or nanoseconds < 0:
-            raise ValueError('Seconds and nanoseconds values must not be negative')
+        if seconds < 0:
+            raise ValueError('Seconds value must not be negative')
+        if nanoseconds < 0:
+            raise ValueError('Nanoseconds value must not be negative')
         self._ns = int(round(seconds * S)) + int(nanoseconds)
         self.clock_type = clock_type
 
@@ -1968,6 +2813,12 @@ class Time:
         from builtin_interfaces.msg import Time as M
         sec, ns = divmod(self._ns, S)
         return M(sec=sec, nanosec=ns)
+
+    def to_datetime(self):
+        from datetime import datetime
+        if self.clock_type not in (ClockType.ROS_TIME, ClockType.SYSTEM_TIME):
+            raise TypeError("Time object's clock type should be either ROS_TIME or SYSTEM_TIME")
+        return datetime.fromtimestamp(self._ns / S)
 
     @classmethod
     def from_msg(cls, m, clock_type=ClockType.ROS_TIME):
@@ -1994,26 +2845,24 @@ class Time:
             raise TypeError("Can't subtract times with different clock types")
 
     def _cmp(self, o):
-        if not isinstance(o, Time):
-            raise TypeError(f"Can't compare time with {type(o).__name__}")
         if self.clock_type != o.clock_type:
             raise TypeError("Can't compare times with different clock types")
         return self._ns - o._ns
 
     def __eq__(self, o):
-        return isinstance(o, Time) and self._cmp(o) == 0
+        return self._cmp(o) == 0 if isinstance(o, Time) else NotImplemented
 
     def __lt__(self, o):
-        return self._cmp(o) < 0
+        return self._cmp(o) < 0 if isinstance(o, Time) else NotImplemented
 
     def __le__(self, o):
-        return self._cmp(o) <= 0
+        return self._cmp(o) <= 0 if isinstance(o, Time) else NotImplemented
 
     def __gt__(self, o):
-        return self._cmp(o) > 0
+        return self._cmp(o) > 0 if isinstance(o, Time) else NotImplemented
 
     def __ge__(self, o):
-        return self._cmp(o) >= 0
+        return self._cmp(o) >= 0 if isinstance(o, Time) else NotImplemented
 
     __hash__ = None
 #=== rclpy/clock_type.py
@@ -2060,6 +2909,7 @@ class ROSClock(Clock):
 from enum import IntEnum
 
 import n2r_rt as _rt
+import sys as _sys
 
 
 class LoggingSeverity(IntEnum):
@@ -2093,6 +2943,16 @@ class RcutilsLogger:
     def log(self, message, severity, throttle_duration_sec=None, throttle_time_source_type=None, skip_first=False, once=False, **kw):
         if severity < self.get_effective_level():
             return False
+        if not isinstance(message, str):
+            import sys
+            f = sys._getframe(1)
+            name = f.f_code.co_name if f.f_code.co_filename.startswith(_rt.HOME) else None
+            f = f.f_back if name else f
+            c = f.f_code
+            raise _rt.inner(TypeError(f"""rclpy_logging_rcutils_log(): incompatible function arguments. The following argument types are supported:
+    1. (arg0: typing.SupportsInt, arg1: str, arg2: str, arg3: str, arg4: str, arg5: typing.SupportsInt) -> None
+
+Invoked with: {severity!r}, {self.name!r}, {message!r}, {c.co_name.replace('__ainit__', '__init__')!r}, {c.co_filename!r}, {f.f_lineno}"""), *([f'log_{name}'] if name else []), 'log')
         if once or skip_first or throttle_duration_sec is not None:
             import sys
             f = sys._getframe(1)
@@ -2112,6 +2972,9 @@ class RcutilsLogger:
                     return False
                 self._last[key] = t
         _rt.post('log', n=self._nid, name=self.name, level=LoggingSeverity(severity).name.lower(), text=str(message))
+        node = _rt.cur.nodes.get(self._nid)
+        if node and not node.context.ok():
+            _sys.stderr.write("Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427\n")
         return True
 
     def debug(self, message, **kw):
@@ -2122,8 +2985,6 @@ class RcutilsLogger:
 
     def warning(self, message, **kw):
         return self.log(message, LoggingSeverity.WARN, **kw)
-
-    warn = warning
 
     def error(self, message, **kw):
         return self.log(message, LoggingSeverity.ERROR, **kw)
@@ -2142,11 +3003,13 @@ def set_logger_level(name, level, detailed_error=False):
             n.get_logger().set_level(level)
 #=== rclpy/parameter.py
 import array
-from enum import Enum
+from enum import IntEnum
+
+import n2r_rt as _rt
 
 
 class Parameter:
-    class Type(Enum):
+    class Type(IntEnum):
         NOT_SET = 0
         BOOL = 1
         INTEGER = 2
@@ -2171,20 +3034,15 @@ class Parameter:
             if isinstance(v, str):
                 return cls.STRING
             if isinstance(v, (list, tuple, array.array)):
-                if all(isinstance(x, bool) for x in v) and len(v):
-                    return cls.BOOL_ARRAY
-                if all(isinstance(x, int) for x in v) and len(v):
-                    return cls.INTEGER_ARRAY
-                if all(isinstance(x, float) for x in v) and len(v):
-                    return cls.DOUBLE_ARRAY
-                if all(isinstance(x, str) for x in v):
-                    return cls.STRING_ARRAY
-                raise TypeError('The given value is not a list of one of the allowed types')
-            raise TypeError(f"The given value is not one of the allowed types '{v}'.")
+                for kind, t in ((bytes, cls.BYTE_ARRAY), (bool, cls.BOOL_ARRAY), (int, cls.INTEGER_ARRAY), (float, cls.DOUBLE_ARRAY), (str, cls.STRING_ARRAY)):
+                    if all(isinstance(x, kind) for x in v):    # so an empty list is a list of bytes, as in the original
+                        return t
+                raise _rt.inner(TypeError(f"The given value is not a list of one of the allowed types '{v}'."), 'param', 'param_infer', 'param_infer2')
+            raise _rt.inner(TypeError(f"The given value is not one of the allowed types '{v}'."), 'param', 'param_infer', 'param_infer3')
 
     def __init__(self, name, type_=None, value=None):
         self._name = name
-        self._type = type_ or Parameter.Type.from_parameter_value(value)
+        self._type = Parameter.Type.from_parameter_value(value) if type_ is None else type_
         self._value = value
 
     name = property(lambda s: s._name)
@@ -2207,9 +3065,6 @@ class Parameter:
     def from_parameter_msg(cls, m):
         return cls(m.name, cls.Type(m.value.type), parameter_value_to_python(m.value))
 
-    def __repr__(self):
-        return f"<rclpy.parameter.Parameter object name='{self._name}' type={self._type.name} value={self._value!r}>"
-
 
 def parameter_value_to_python(v):
     return {0: None, 1: v.bool_value, 2: v.integer_value, 3: v.double_value, 4: v.string_value, 5: list(v.byte_array_value), 6: list(v.bool_array_value), 7: list(v.integer_array_value), 8: list(v.double_array_value), 9: list(v.string_array_value)}[v.type]
@@ -2217,6 +3072,7 @@ def parameter_value_to_python(v):
 import collections
 import inspect
 import re
+import sys
 
 import n2r_msgs as _msgs
 import n2r_rt as _rt
@@ -2224,8 +3080,9 @@ import n2r_rt as _rt
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.clock import Clock, ROSClock
 from rclpy.context import get_default_context
-from rclpy.exceptions import (InvalidNodeNameException, InvalidParameterTypeException, InvalidParameterValueException, InvalidTopicNameException,
-                              NotInitializedException, ParameterAlreadyDeclaredException, ParameterNotDeclaredException)
+from rclpy.exceptions import (InvalidNodeNameException, InvalidParameterTypeException, InvalidParameterValueException, InvalidServiceNameException,
+                              InvalidTopicNameException, NotInitializedException, ParameterAlreadyDeclaredException, ParameterNotDeclaredException,
+                              ParameterUninitializedException)
 from rclpy.logging import RcutilsLogger
 from rclpy.parameter import Parameter, parameter_value_to_python
 from rclpy.qos import get as _qos
@@ -2263,6 +3120,10 @@ class Entity:
     def _where(self):
         return self._loc
 
+    def _role(self):
+        """What stands in a traceback for this kind of callback. See KINDS."""
+        return self.kind
+
     def _complete(self, result):
         pass
 
@@ -2290,8 +3151,12 @@ class Publisher(Entity):
 
     def publish(self, msg):
         if not isinstance(msg, self.msg_type):
-            raise TypeError(f'Expected {self.msg_type}, got {type(msg)}')
-        _rt.post('publish', e=self._id, msg=_msgs.to_wire(msg))
+            raise _rt.inner(TypeError(f'Expected {self.msg_type}, got {type(msg)}'), 'publish_type')
+        try:
+            d = _msgs.to_wire(msg)
+        except OverflowError as e:
+            raise _rt.inner(SystemError(f'<built-in method publish of pybind11_builtins.pybind11_detail_function_record_v1_system_libstdcpp_gxx_abi_1xxx_use_cxx11_abi_1 object at {id(self):#x}> returned a result with an exception set'), 'publish') from OverflowError(*e.args)
+        _rt.post('publish', e=self._id, msg=d)
 
     def get_subscription_count(self):
         return next((t[3] for t in _rt.cur.graph['topics'] if t[0] == self.topic_name), 0)
@@ -2304,8 +3169,17 @@ class Subscription(Entity):
     kind = 'sub'
 
     def __init__(self, node, msg_type, topic, callback, q, group, raw=False):
-        if not callable(callback):
-            raise TypeError(f"'{type(callback).__name__}' object is not callable")
+        # First with one argument, then with two, like the original. Nothing is checked when a message arrives.
+        for n in (1, 2):
+            try:
+                inspect.signature(callback).bind(*[None] * n)
+                self._info = n == 2
+                break
+            except (TypeError, ValueError):
+                pass
+        else:
+            raise _rt.inner(RuntimeError('Subscription callback should be either be callable with one argument(to get only the message) or two (to get message and message info)'),
+                            'sub_make', 'sub_make2', 'sub_make3', 'sub_make4', 'sub_make5')
         super().__init__(node, group)
         self.msg_type = msg_type
         self.callback = callback
@@ -2314,10 +3188,6 @@ class Subscription(Entity):
         self.topic_name = node._resolve(topic)
         self._q = collections.deque(maxlen=q.depth or None)
         self._loc = _lines(callback)
-        try:
-            self._info = len([p for p in inspect.signature(callback).parameters.values() if p.default is p.empty and p.kind in (0, 1)]) == 2
-        except (TypeError, ValueError):
-            self._info = False
         _rt.post('sub', n=node._id, e=self._id, topic=self.topic_name, type=msg_type._type, qos=q._wire())
 
     def _on(self, kind, m):
@@ -2339,12 +3209,16 @@ class Subscription(Entity):
 class Timer(Entity):
     kind = 'timer'
 
-    def __init__(self, node, period, callback, group, clock=None, autostart=True):
-        if isinstance(period, bool) or not isinstance(period, (int, float)):
-            raise TypeError(f'timer_period_sec must be a number, got {type(period).__name__}')
+    def __init__(self, node, period, callback, group, clock=None, autostart=True, rate=False):
+        try:
+            period = float(period)
+        except (TypeError, ValueError) as e:
+            raise _rt.inner(e, 'timer_period')
         super().__init__(node, group)
         self.callback = callback
-        self._period = float(period)
+        self._rate = rate    # a rate has a timer without a callback
+        self._fits = None
+        self._period = period
         self._due = False
         self._cancelled = not autostart
         self._loc = _lines(callback) if callback else None
@@ -2374,7 +3248,17 @@ class Timer(Entity):
             w, self._waits = self._waits, []
             for x in w:
                 x.set()
-        return self.callback or (lambda: None)
+        f = self.callback
+        if f is None and not self._rate:
+            raise _rt.inner(UnboundLocalError("cannot access local variable 'arg_name' where it is not associated with a value"), 'take', 'timer_none', cut='step')
+        if f is not self._fits:
+            # The original looks at the function each time, because it may want to know about the timer.
+            try:
+                inspect.signature(f)
+            except (TypeError, ValueError) as e:
+                raise _rt.inner(e, 'take', 'timer_kind', 'timer_kind2', 'signature', 'signature2' if isinstance(e, ValueError) else 'signature3', cut='step')
+            self._fits = f
+        return f or (lambda: None)
 
     def cancel(self):
         self._cancelled = True
@@ -2446,7 +3330,7 @@ class Service(Entity):
     def _complete(self, result):
         rid = self._rids.popleft()
         if not isinstance(result, self.srv_type.Response):
-            raise TypeError(f"service '{self.srv_name}' callback returned {type(result).__name__}, expected {self.srv_type.__name__}.Response. Does it end with 'return response'?")
+            raise _rt.inner(TypeError(), 'send', 'send2', 'send3', cut='handler')
         _rt.post('srv_res', rid=rid, res=_msgs.to_wire(result))
 
 
@@ -2500,7 +3384,7 @@ class Client(Entity):
 
     def call_async(self, request):
         if not isinstance(request, self.srv_type.Request):
-            raise TypeError(f'Expected {self.srv_type.Request}, got {type(request)}')
+            raise _rt.inner(TypeError(), 'call_type')
         rid = _rt.new_id()
         fut = Future(executor=self.node.executor)
         self._pending[rid] = fut
@@ -2557,6 +3441,9 @@ class GuardCondition(Entity):
         self.callback = callback
         self._due = False
 
+    def _role(self):
+        return 'guard'
+
     def trigger(self):
         self._due = True
         self._changed()
@@ -2574,7 +3461,7 @@ class Node:
                  parameter_overrides=None, allow_undeclared_parameters=False, automatically_declare_parameters_from_overrides=False, enable_logger_service=False):
         ctx = context or get_default_context()
         if not ctx.ok():
-            raise NotInitializedException('rclpy.init() has not been called' if not ctx._started else 'the context has been shut down', ctx)
+            raise _rt.inner(NotInitializedException('cannot create node'), 'node', 'no_init')
         self.context = ctx
         ra = _rt.cur.rosargs
         name, ns = node_name, namespace or ''
@@ -2588,7 +3475,10 @@ class Node:
         if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name or ''):
             bad = re.search(r'[^A-Za-z0-9_]', name or '')
             why = "node name must not contain characters other than alphanumerics or '_'" if bad else 'node name must not be empty' if not name else 'node name must not start with a number'
-            raise InvalidNodeNameException(f"Invalid node name: {why}:\n  '{name}'\n   {' ' * (bad.start() if bad else 0)}^")
+            sys.stderr.write(f'{_rt.LIB}rclpy/node.py:183: RuntimeWarning: Failed to fini rosout publisher: rcl node implementation is invalid, at ./src/rcl/node.c:395\n  self.__node = _rclpy.Node(\n')
+            e = _rt.inner(InvalidNodeNameException(name, why, bad.start() if bad else 0), 'node', 'node_name', 'node_name2')
+            e.__context__ = _rt.inner(ValueError(f'invalid node name: {why}, at ./src/rcl/node.c:153'), 'c_node')
+            raise e
         if not ns.startswith('/'):
             ns = '/' + ns
         self._name = name
@@ -2597,7 +3487,7 @@ class Node:
         self._fq = f'/{name}' if self._ns == '/' else f'{self._ns}/{name}'
         self._id = _rt.new_id()
         self._entities = {k: [] for k in ('timer', 'sub', 'client', 'service', 'action', 'pub')}
-        self.default_callback_group = MutuallyExclusiveCallbackGroup()
+        self._default_callback_group = MutuallyExclusiveCallbackGroup()
         self.executor = None
         self._clock = ROSClock()
         self._params = {}
@@ -2619,10 +3509,33 @@ class Node:
                 if k not in self._params:
                     self.declare_parameter(k, _typed(self._over[k]['value']))
 
+    @property
+    def default_callback_group(self):
+        return self._default_callback_group
+
+    def _born(self, attr, *names):
+        """A class of its own that forgets super().__init__() has none of the things of a node. The original
+        then fails at the first one that it needs."""
+        if '_id' not in self.__dict__:
+            named = {'name': attr, 'obj': self} if attr != '_BaseNode__node' else {}
+            raise _rt.inner(AttributeError(f"'{type(self).__name__}' object has no attribute '{attr}'", **named), *names)
+
     # ---- names ----
-    def _resolve(self, name):
-        if not isinstance(name, str) or not name or re.search(r'[^A-Za-z0-9_/~{}]', name) or re.search(r'(^|/)[0-9]', name) or '//' in name or (len(name) > 1 and name.endswith('/')):
-            raise InvalidTopicNameException(f"Invalid topic name: topic name must not contain characters other than alphanumerics, '_', '~', '{{', or '}}', and no part may start with a number:\n  '{name}'")
+    def _resolve(self, name, kind='topic'):
+        if not isinstance(name, str):
+            e = TypeError(f"""rclpy_resolve_name(): incompatible function arguments. The following argument types are supported:
+    1. (arg0: rclpy::Node, arg1: str, arg2: bool, arg3: bool) -> str
+
+Invoked with: <rclpy._rclpy_pybind11.Node object at {id(self):#x}>, {name!r}, False, {kind != 'topic'}""")
+            raise _rt.inner(e, 'pub', 'pub_resolve', 'resolve')
+        why, at = _name_fault(name)
+        whole = why and 'repeated' in why    # this is only seen in the complete name
+        if whole and name[0] != '/':
+            name, at = '/' + name if self._ns == '/' else f'{self._ns}/{name}', at + 1 + (0 if self._ns == '/' else len(self._ns))
+        if why:
+            e = (InvalidTopicNameException if kind in ('topic', 'sub') else InvalidServiceNameException)(name, why, at)
+            how = {'topic': ('pub', 'pub_from', 'pub_name'), 'sub': ('sub_handle', 'sub_from', 'sub_name'), 'service': ('srv', 'srv_name'), 'client': ('client', 'client_name')}[kind]
+            raise _rt.inner(e, *how, 'full' if whole else 'topic', ('full2' if whole else 'topic2') if kind in ('topic', 'sub') else 'full3' if whole else 'service2')
 
         def full(n):
             if n.startswith('/'):
@@ -2648,6 +3561,7 @@ class Node:
         return self._fq
 
     def get_logger(self):
+        self._born('_logger', 'logger')
         return self._logger
 
     def get_clock(self):
@@ -2659,37 +3573,61 @@ class Node:
     resolve_service_name = resolve_topic_name
 
     # ---- entities ----
-    def _type(self, t, kind):
-        if getattr(t, '_kind', None) != kind:
-            what = {'msg': 'message', 'srv': 'service', 'action': 'action'}[kind]
-            raise AttributeError(f"type object '{getattr(t, '__name__', t)}' has no attribute '_TYPE_SUPPORT'. This might be a ROS 1 {what} type but it should be a ROS 2 {what} type. Make sure to source your ROS 2 workspace after your ROS 1 workspace.")
+    def _type(self, t, kind, *names):
+        is_ = getattr(t, '_kind', None)
+        if is_ != kind and is_ and kind != 'action':
+            what, not_ = ('message', 'service') if kind == 'msg' else ('service', 'message')
+            raise _rt.inner(RuntimeError(f'The {what} type provided is not valid ({t}), this might be a {not_} or action'), *names[:-1], kind + '_other')
+        if is_ != kind:
+            try:
+                getattr(t, '_TYPE_SUPPORT')
+            except AttributeError as e:
+                why = e.args[0]
+            raise _rt.inner(AttributeError(f'{why} This might be a ROS 1 message type but it should be a ROS 2 message type. Make sure to source your ROS 2 workspace after your ROS 1 workspace.'), *names, 'support')
+
+    def _depth(self, q, place):
+        try:
+            return _qos(q)
+        except TypeError as e:
+            raise _rt.inner(e, place, 'qos')
 
     def create_publisher(self, msg_type, topic, qos_profile, *, callback_group=None, event_callbacks=None, qos_overriding_options=None, publisher_class=None):
-        q = _qos(qos_profile)
-        self._type(msg_type, 'msg')
+        q = self._depth(qos_profile, 'pub_qos')
+        self._born('_default_callback_group', 'pub_group', 'group')
+        self._resolve(topic)
+        self._type(msg_type, 'msg', 'pub', 'pub_type', 'msg_type')
         return Publisher(self, msg_type, topic, q, callback_group)
 
     def create_subscription(self, msg_type, topic, callback, qos_profile, *, callback_group=None, event_callbacks=None, qos_overriding_options=None, raw=False, content_filter_options=None):
-        q = _qos(qos_profile)
-        self._type(msg_type, 'msg')
+        q = self._depth(qos_profile, 'sub_qos')
+        self._born('_default_callback_group', 'sub_group', 'group')
+        self._resolve(topic, 'sub')
+        self._type(msg_type, 'msg', 'sub_handle', 'sub_type', 'msg_type')
         return Subscription(self, msg_type, topic, callback, q, callback_group, raw)
 
     def create_service(self, srv_type, srv_name, callback, *, qos_profile=None, callback_group=None):
-        self._type(srv_type, 'srv')
+        self._type(srv_type, 'srv', 'srv', 'srv_type', 'srv_type2')
+        self._born('_BaseNode__node', 'srv', 'srv_handle', 'handle')
+        self._resolve(srv_name, 'service')
         return Service(self, srv_type, srv_name, callback, callback_group)
 
     def create_client(self, srv_type, srv_name, *, qos_profile=None, callback_group=None):
-        self._type(srv_type, 'srv')
+        self._born('_default_callback_group', 'client_group', 'group')
+        self._type(srv_type, 'srv', 'client', 'client_type', 'srv_type2')
+        self._resolve(srv_name, 'client')
         return Client(self, srv_type, srv_name, callback_group)
 
     def create_timer(self, timer_period_sec, callback, callback_group=None, clock=None, autostart=True):
+        if '_id' not in self.__dict__:
+            float(timer_period_sec)
+            self._born('_default_callback_group', 'timer_group', 'group')
         return Timer(self, timer_period_sec, callback, callback_group, clock, autostart)
 
     def create_rate(self, frequency, clock=None):
         if frequency <= 0:
             raise ValueError('frequency must be > 0')
         from rclpy.callback_groups import ReentrantCallbackGroup
-        return Rate(Timer(self, 1.0 / frequency, None, ReentrantCallbackGroup()))
+        return Rate(Timer(self, 1.0 / frequency, None, ReentrantCallbackGroup(), rate=True))
 
     def create_guard_condition(self, callback, callback_group=None):
         return GuardCondition(self, callback, callback_group)
@@ -2722,11 +3660,21 @@ class Node:
     timers = property(lambda s: iter(s._entities['timer']))
     subscriptions = property(lambda s: iter(s._entities['sub']))
     publishers = property(lambda s: iter(s._entities['pub']))
+    clients = property(lambda s: iter(s._entities['client']))
+    services = property(lambda s: iter(e for e in s._entities['service'] if isinstance(e, Service)))
 
     # ---- parameters ----
     def declare_parameter(self, name, value=None, descriptor=None, ignore_override=False):
+        if value is None and not descriptor:
+            raise _rt.inner(TypeError(f"""when declaring parameter named '{name}', declaring a parameter only providing its name is not allowed. You have to either:
+\t- Pass a name and a default value different to "PARAMETER NOT SET" (and optionally a descriptor).
+\t- Pass a name and a parameter type.
+\t- Pass a name and a descriptor with `dynamic_typing=True"""), 'param', 'param_only')
+        if value is None and not descriptor.dynamic_typing:
+            raise _rt.inner(ValueError('Cannot declare a statically typed parameter with default value of type PARAMETER_NOT_SET'), 'param', 'param_none')
+        self._born('_parameter_overrides', 'param', 'param_over')
         if name in self._params:
-            raise ParameterAlreadyDeclaredException(name)
+            raise _rt.inner(ParameterAlreadyDeclaredException([name]), 'param', 'param_twice')
         typed = None
         if isinstance(value, Parameter.Type):
             typed, value = value, None
@@ -2741,11 +3689,11 @@ class Node:
                 t = want
             q = Parameter(name, t, v)
             if not dyn and t != want:
-                raise InvalidParameterTypeException(q, want.name)
+                raise _rt.inner(InvalidParameterTypeException(q, want.name), 'param', 'param_common', 'param_kind')
             p = q
         why = self._range(p, descriptor)
         if why:
-            raise InvalidParameterValueException(name, p.value, why)
+            raise _rt.inner(InvalidParameterValueException(name, p.value, why), 'param', 'param_common', 'param_value')
         self._params[name] = p
         self._descs[name] = descriptor
         d = {'read_only': bool(descriptor and descriptor.read_only), 'dynamic': dyn, 'description': descriptor.description if descriptor else ''}
@@ -2772,10 +3720,14 @@ class Node:
         return name in self._params
 
     def get_parameter(self, name):
+        self._born('_parameters', 'param_own', 'param_own2')
         if name not in self._params:
             if self._allow:
                 return Parameter(name, Parameter.Type.NOT_SET, None)
-            raise ParameterNotDeclaredException(name)
+            raise _rt.inner(ParameterNotDeclaredException(name), 'param_get')
+        d = self._descs.get(name)
+        if self._params[name].type_ == Parameter.Type.NOT_SET and not (d and d.dynamic_typing):
+            raise _rt.inner(ParameterUninitializedException(name), 'param_unset')
         return self._params[name]
 
     def get_parameters(self, names):
@@ -2788,6 +3740,23 @@ class Node:
         pre = prefix + '.' if prefix else ''
         return {k[len(pre):]: v for k, v in self._params.items() if k.startswith(pre)}
 
+    def describe_parameters(self, names):
+        return [self.describe_parameter(n) for n in names]
+
+    def get_parameter_type(self, name):
+        return self.get_parameter(name).type_.value
+
+    def get_parameter_types(self, names):
+        return [self.get_parameter_type(n) for n in names]
+
+    def list_parameters(self, prefixes, depth):
+        from rcl_interfaces.msg import ListParametersResult
+        if not isinstance(prefixes, list):
+            raise TypeError('The prefixes argument must be a list')
+        near = lambda s: depth == 0 or s.count('.') < depth
+        names = [n for n in self._params if (near(n) if not prefixes else any(n == p or n.startswith(p + '.') and near(n[len(p) + 1:]) for p in prefixes))]
+        return ListParametersResult(names=names, prefixes=sorted({n.rpartition('.')[0] for n in names if '.' in n}))
+
     def describe_parameter(self, name):
         from rcl_interfaces.msg import ParameterDescriptor
         return self._descs.get(name) or ParameterDescriptor(name=name, type=self.get_parameter(name).type_.value)
@@ -2795,7 +3764,8 @@ class Node:
     def set_parameters(self, parameters):
         for p in parameters:
             if p.name not in self._params and not self._allow:
-                raise ParameterNotDeclaredException(p.name)
+                # The original has used up the name before it prints it.
+                raise _rt.inner(ParameterNotDeclaredException([]), 'param_set', 'param_set2', 'param_set3')
         return [self._set_one(p) for p in parameters]
 
     def set_parameters_atomically(self, parameters):
@@ -2872,6 +3842,10 @@ class Node:
     def get_service_names_and_types(self):
         return [(s[0], [s[1]]) for s in _rt.cur.graph['services']]
 
+    def count_services(self, name):
+        me = self._resolve(name)
+        return sum(1 for s in _rt.cur.graph['services'] if s[0] == me)
+
     def count_publishers(self, topic):
         return next((t[2] for t in _rt.cur.graph['topics'] if t[0] == self._resolve(topic)), 0)
 
@@ -2883,6 +3857,38 @@ class Node:
 
     def __exit__(self, *e):
         self.destroy_node()
+
+
+_rt.lacks(Node, 'add_pre_set_parameters_callback add_waitable count_clients destroy_guard_condition get_action_client_names_and_types_by_node get_action_names_and_types '
+                'get_action_server_names_and_types_by_node get_client_names_and_types_by_node get_clients_info_by_service get_node_names_and_namespaces_with_enclaves '
+                'get_publisher_names_and_types_by_node get_publishers_info_by_topic get_servers_info_by_service get_service_names_and_types_by_node get_subscriber_names_and_types_by_node '
+                'get_subscriptions_info_by_topic guards handle remove_post_set_parameters_callback remove_pre_set_parameters_callback remove_waitable set_descriptor wait_for_node waitables')
+for _c, _n in ((Publisher, 'wait_for_all_acked handle'), (Subscription, 'get_content_filter set_content_filter is_cft_enabled is_cft_supported handle'),
+               (Client, 'configure_introspection handle'), (Service, 'configure_introspection handle')):
+    _rt.lacks(_c, _n)
+
+
+def _name_fault(name):
+    """What the original has against the name of a topic or service, and where it begins."""
+    if not name:
+        return 'topic name must not be empty string', 0
+    if name.endswith('/') and len(name) > 1:
+        return 'topic name must not end with a forward slash', len(name) - 1
+    bad = re.search(r'[^A-Za-z0-9_/~{}]', name)
+    if bad:
+        return "topic name must not contain characters other than alphanumerics, '_', '~', '{', or '}'", bad.start()
+    if name[0].isdigit():
+        return 'topic name token must not start with a number', 0
+    bad = re.search(r'/[0-9]', name)
+    if bad:
+        return 'topic name token must not start with a number', bad.start() + 1
+    if '~' in name[1:]:
+        return "topic name must not have tilde '~' unless it is the first character", name.index('~', 1)
+    if name[0] == '~' and len(name) > 1 and name[1] != '/':
+        return "topic name must not have a tilde '~' that is not followed by a forward slash '/'", 1
+    if '//' in name:
+        return "topic name must not contain repeated '/'", name.index('//') + 1
+    return None, 0
 
 
 def _wire(p):
@@ -2972,20 +3978,23 @@ class LifecycleNode(Node):
 
 #=== rclpy/action/__init__.py
 import collections
+import sys
+from enum import Enum
 
 import n2r_msgs as _msgs
 import n2r_rt as _rt
 
+from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Entity, _lines, _wait_graph
 from rclpy.task import Future
 
 
-class GoalResponse:
+class GoalResponse(Enum):
     REJECT = 1
     ACCEPT = 2
 
 
-class CancelResponse:
+class CancelResponse(Enum):
     REJECT = 1
     ACCEPT = 2
 
@@ -3013,7 +4022,7 @@ class ServerGoalHandle:
 
     def publish_feedback(self, fb):
         if not isinstance(fb, self._server._type.Feedback):
-            raise TypeError(f'Expected {self._server._type.Feedback}, got {type(fb)}')
+            raise _rt.inner(TypeError(), 'act_news')
         _rt.post('feedback', gid=self.goal_id, msg=_msgs.to_wire(fb))
 
     def execute(self, execute_callback=None):
@@ -3037,12 +4046,16 @@ class _Part(Entity):
     """One queue of an action server or client."""
     kind = 'action'
 
-    def __init__(self, node, group, run, loc=None):
+    def __init__(self, node, group, run, loc=None, part='goal'):
         super().__init__(node, group)
         self._q = collections.deque()
         self._runs = run
         self._loc = loc
+        self._part = part
         self._ctx = collections.deque()
+
+    def _role(self):
+        return self._part
 
     def push(self, x):
         self._q.append(x)
@@ -3069,22 +4082,36 @@ class _Part(Entity):
 class ActionServer(Entity):
     kind = 'action'
 
-    def __init__(self, node, action_type, action_name, execute_callback, *, callback_group=None, goal_callback=None, handle_accepted_callback=None, cancel_callback=None, **kw):
-        node._type(action_type, 'action')
+    def __init__(self, node, action_type, action_name, execute_callback=None, *, callback_group=None, goal_callback=None, handle_accepted_callback=None, cancel_callback=None, **kw):
+        self._log = node.get_logger().get_child('action_server')
+        if execute_callback is None and handle_accepted_callback is None:
+            self._log.warning('Not handling nor executing the goal, this server will do nothing')
+        node._type(action_type, 'action', 'act_type')
         super().__init__(node, callback_group)
         self._type = action_type
         self._handles = {}
         self._execute = execute_callback
         self._goal_cb = goal_callback or (lambda g: GoalResponse.ACCEPT)
-        self._cancel_cb = cancel_callback or (lambda g: CancelResponse.REJECT)
+        self._cancel_callback = cancel_callback or (lambda g: CancelResponse.REJECT)
         self._accepted_cb = handle_accepted_callback or (lambda g: g.execute())
-        self._goals = _Part(node, callback_group, self._do_goal, _lines(self._goal_cb))
-        self._cancels = _Part(node, callback_group, self._do_cancel, _lines(self._cancel_cb))
-        self._works = _Part(node, callback_group, self._do_work, _lines(execute_callback))
+        self._goals = _Part(node, callback_group, self._do_goal, _lines(self._goal_cb), 'goal')
+        self._cancels = _Part(node, callback_group, self._do_cancel, _lines(self._cancel_callback), 'cancel')
+        # rclpy starts the work as a task of the executor. It belongs to no group, so with several
+        # threads everything else goes on, also a request to cancel.
+        self._works = _Part(node, ReentrantCallbackGroup(), self._do_work, _lines(execute_callback), 'work')
         _rt.post('aserver', n=node._id, e=self._id, name=node._resolve(action_name), type=action_type._type)
 
     def register_execute_callback(self, fn):
         self._execute = fn
+
+    def register_goal_callback(self, fn):
+        self._goal_cb = fn or (lambda g: GoalResponse.ACCEPT)
+
+    def register_handle_accepted_callback(self, fn):
+        self._accepted_cb = fn or (lambda g: g.execute())
+
+    def register_cancel_callback(self, fn):
+        self._cancel_callback = fn or (lambda g: CancelResponse.REJECT)
 
     def _ready(self):
         return False
@@ -3102,6 +4129,8 @@ class ActionServer(Entity):
 
         def after(r):
             ok = r == GoalResponse.ACCEPT
+            if not isinstance(r, GoalResponse):
+                self._log.warning('Goal request callback did not return a GoalResponse type. Rejecting goal.')
             _rt.post('goal_res', gid=m['gid'], ok=ok)
             if ok:
                 h = ServerGoalHandle(self, m['gid'], g)
@@ -3117,30 +4146,78 @@ class ActionServer(Entity):
             if ok:
                 h.status = GoalStatus.STATUS_CANCELING
             _rt.post('cancel_res', gid=m['gid'], ok=ok)
-        return (lambda: self._cancel_cb(h) if h else CancelResponse.REJECT), after
+        return (lambda: self._cancel_callback(h) if h else CancelResponse.REJECT), after
 
     def _run_goal(self, h, fn=None):
-        self._works.push((h, fn or self._execute))
+        fn = fn or self._execute
+        if fn is None:
+            raise _rt.inner(AttributeError("'ActionServer' object has no attribute '_execute_callback'", name='_execute_callback', obj=self),
+                            'waitable', 'act_goal', 'act_accepted', 'await', 'act_accepted2', 'act_accepted3', 'act_no_work', cut='handler')
+        self._works.push((h, fn))
 
     def _do_work(self, x):
         h, fn = x
 
         def after(r):
             r = r if r is not None else h._final
-            if r is None:
-                r = self._type.Result()
-            elif not isinstance(r, self._type.Result):
-                raise TypeError(f"execute_callback returned {type(r).__name__}, expected {self._type.__name__}.Result")
             if h.status in (1, 2, 3):
-                self.node.get_logger().warning('Goal state not set, assuming aborted. Goal ID: ' + h.goal_id)
+                self._log.warning(f'Goal state not set, assuming aborted. Goal ID: {_uuid(h.goal_id)}')
                 h.status = GoalStatus.STATUS_ABORTED
+            if not isinstance(r, self._type.Result):
+                return self._break()
             self._handles.pop(h.goal_id, None)
             _rt.post('result', gid=h.goal_id, status=h.status, msg=_msgs.to_wire(r))
-        return (lambda: fn(h)), after
+
+        def call():
+            try:
+                r = fn(h)
+            except Exception as e:
+                return self._failed(e)
+            return (self._hold if _rt.is_blocking(r) else self._watch)(r) if hasattr(r, '__await__') else r
+        return call, after
+
+    @_rt.blocking
+    async def _hold(self, r):
+        try:
+            return await r
+        except Exception as e:
+            return self._failed(e)
+
+    async def _watch(self, r):
+        try:
+            return await r
+        except Exception as e:
+            return self._failed(e)
+
+    def _break(self):
+        """Something else than a result was returned. That shows only when the client asks for it."""
+        async def later():
+            await _rt.sleep_ms(4)
+            ex = self.node.executor
+            try:
+                _msgs.foreign(self._type.Result)
+            except _rt.Abort as e:
+                ex._error = e
+            ex._notify()
+        _rt.Task(later(), _rt.cur)
+
+    def _failed(self, e):
+        """An error in the work does not end the node. The goal is over, and the node goes on."""
+        self._log.error(f'Error raised in execute callback: {e}')
+        sys.stderr.write(_rt.format_exc(e, lead=('act_work', 'await')))
+        return self._type.Result()
 
     def destroy(self):
         for e in (self, self._goals, self._cancels, self._works):
             e._drop()
+
+
+def _uuid(gid):
+    """The number of a goal, as numpy prints it."""
+    try:
+        return '[' + ' '.join(f'{x:3d}' for x in bytes.fromhex(gid.replace('-', ''))) + ']'
+    except ValueError:
+        return gid
 
 
 class _ResultResponse:
@@ -3159,6 +4236,8 @@ class ClientGoalHandle:
         self._cancel = None
 
     def get_result_async(self):
+        if not self.accepted and not self._result.done():    # nobody knows this goal
+            self._result.set_result(_ResultResponse(GoalStatus.STATUS_UNKNOWN, self._client._type.Result()))
         return self._result
 
     @_rt.blocking
@@ -3187,10 +4266,11 @@ class ActionClient(Entity):
     kind = 'action'
 
     def __init__(self, node, action_type, action_name, *, callback_group=None, **kw):
-        node._type(action_type, 'action')
+        node._type(action_type, 'action', 'act_client_type')
         super().__init__(node, callback_group)
         self._type = action_type
         self._name = node._resolve(action_name)
+        self._news = False
         self._q = collections.deque()
         self._sent = {}
         self._handles = {}
@@ -3205,7 +4285,7 @@ class ActionClient(Entity):
 
     def send_goal_async(self, goal, feedback_callback=None, goal_uuid=None):
         if not isinstance(goal, self._type.Goal):
-            raise TypeError(f'Expected {self._type.Goal}, got {type(goal)}')
+            raise _rt.inner(TypeError(), 'act_send')
         rid = _rt.new_id()
         fut = Future(executor=self.node.executor)
         self._sent[rid] = (fut, feedback_callback)
@@ -3224,8 +4304,12 @@ class ActionClient(Entity):
     def _ready(self):
         return bool(self._q)
 
+    def _role(self):
+        return 'news' if self._news else 'client'
+
     def _take(self):
         kind, m = self._q.popleft()
+        self._news = kind == 'feedback'
 
         def call():
             if kind == 'accepted':

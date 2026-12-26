@@ -121,7 +121,7 @@ export default async function model(root, given, actions) {
   const openOwn = () =>
     openDialog({
       title: 'Open your robot',
-      text: 'A URDF or Xacro file together with its shapes: STL, DAE, OBJ or GLB. Best choose the whole folder of the robot, because the URDF only names the shapes.',
+      text: 'A URDF or Xacro file together with its shapes: STL, DAE, OBJ or GLB. It is best to choose the whole folder of the robot, because the URDF only names the shapes.',
       accept: KINDS,
       take,
       hub: (t) => hub(t),

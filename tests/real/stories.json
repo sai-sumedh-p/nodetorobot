@@ -1,0 +1,146 @@
+{
+  "workspaces": {
+    "lyrical": {
+      "scenes": 72,
+      "repaired": 72,
+      "now": {
+        "good": 483,
+        "all": 493,
+        "share": 98
+      },
+      "first": {
+        "good": 327,
+        "all": 424,
+        "share": 77.1
+      }
+    },
+    "jazzy": {
+      "scenes": 72,
+      "repaired": 72,
+      "now": {
+        "good": 464,
+        "all": 493,
+        "share": 94.1
+      },
+      "first": {
+        "good": 327,
+        "all": 424,
+        "share": 77.1
+      }
+    },
+    "humble": {
+      "scenes": 72,
+      "repaired": 72,
+      "now": {
+        "good": 464,
+        "all": 493,
+        "share": 94.1
+      },
+      "first": {
+        "good": 327,
+        "all": 424,
+        "share": 77.1
+      }
+    }
+  },
+  "systems": {
+    "lyrical": {
+      "scenes": 64,
+      "repaired": 64,
+      "now": {
+        "good": 714,
+        "all": 795,
+        "share": 89.8
+      }
+    },
+    "jazzy": {
+      "scenes": 64,
+      "repaired": 63,
+      "now": {
+        "good": 622,
+        "all": 795,
+        "share": 78.2
+      }
+    },
+    "humble": {
+      "scenes": 64,
+      "repaired": 64,
+      "now": {
+        "good": 581,
+        "all": 795,
+        "share": 73.1
+      }
+    }
+  },
+  "programs": {
+    "lyrical": {
+      "first": {
+        "all": 110,
+        "good": 37,
+        "share": 33.6,
+        "last": 66,
+        "lastShare": 60
+      },
+      "second": {
+        "all": 79,
+        "good": 58,
+        "share": 73.4,
+        "last": 66,
+        "lastShare": 83.5
+      },
+      "now": {
+        "all": 189,
+        "good": 180,
+        "share": 95.2,
+        "last": 187,
+        "lastShare": 98.9
+      }
+    },
+    "jazzy": {
+      "first": {
+        "all": 110,
+        "good": 23,
+        "share": 20.9,
+        "last": 66,
+        "lastShare": 60
+      },
+      "second": {
+        "all": 79,
+        "good": 21,
+        "share": 26.6,
+        "last": 59,
+        "lastShare": 74.7
+      },
+      "now": {
+        "all": 189,
+        "good": 49,
+        "share": 25.9,
+        "last": 155,
+        "lastShare": 82
+      }
+    },
+    "humble": {
+      "first": {
+        "all": 110,
+        "good": 6,
+        "share": 5.5,
+        "last": 52,
+        "lastShare": 47.3
+      },
+      "second": {
+        "all": 79,
+        "good": 17,
+        "share": 21.5,
+        "last": 56,
+        "lastShare": 70.9
+      },
+      "now": {
+        "all": 189,
+        "good": 25,
+        "share": 13.2,
+        "last": 128,
+        "lastShare": 67.7
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-// Accounts with a user name and a password, and without an e-mail address.
+// Accounts with a user name and a password, and without an email address.
 //
 //   POST { do: 'join',   name, password }        makes an account
 //   POST { do: 'rescue', name, password, key }   sets a new password
@@ -111,7 +111,7 @@ async function join(name: string, password: unknown) {
   if (name.includes('@'))
     throw new Refused(
       'name_mail',
-      'Please choose a user name, not your e-mail address. We do not want to know it.',
+      'Please choose a user name, not your email address. We do not want to know it.',
     );
   if (!NAME.test(name))
     throw new Refused(

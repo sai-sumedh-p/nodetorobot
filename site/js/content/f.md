@@ -42,7 +42,7 @@ Odometry adds up the turns of the wheels, a hundred small steps every second. It
 + Close to 0, 0, but off, and more so the longer it drives
 - Nothing, it was reset
 - The position of the last wall
-@why Wheels slip, and their size is never known exactly. Odometry is excellent over a few seconds and useless over an hour. Correcting it with the lidar and a map is what localization does, in level F4.
+@why Wheels slip, and their size is never known exactly. Odometry is excellent over a few seconds and useless over an hour. Correcting it with the lidar and a map is what localization does, in {{f4}}.
 
 ## Mind the clock
 
@@ -52,7 +52,7 @@ A simulator has its own time, which starts at zero and can run fast or slow. It 
 @run 3 ros2 topic echo /clock --once
 @run 3 ros2 param get use_sim_time
 @deep
-Mixing the clocks is a classic. One node stamps its data with "December 2026", another believes it is second 42. tf2 then complains about *extrapolation*, and SLAM drops every scan with a message about a *Message Filter*. When data seems to be ignored in simulation, compare `use_sim_time` on every node first.
+Mixing the clocks is a classic mistake. One node stamps its data with "December 2026", another believes it is second 42. tf2 then complains about *extrapolation*, and SLAM drops every scan with a message about a *Message Filter*. When data seems to be ignored in simulation, compare `use_sim_time` on every node first.
 @end
 
 @recap
@@ -217,7 +217,7 @@ The map only lives in memory. The map server's tool writes it to disk.
 @do Show what depot.yaml says.
 @run 4 cat ~/depot.yaml
 @deep
-Two files belong together. `depot.pgm` is an ordinary picture, one pixel for each 5 cm. You can open it in a paint program and erase a person who walked through. `depot.yaml` says how large a pixel is and where the corner of the picture lies in the world.
+Two files belong together. `depot.pgm` is an ordinary picture, one pixel for every 5 cm. You can open it in a paint program and erase a person who walked through. `depot.yaml` says how large a pixel is and where the corner of the picture is in the world.
 @end
 
 @recap

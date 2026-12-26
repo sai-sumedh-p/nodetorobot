@@ -407,8 +407,7 @@ function parseMsg(text, pkg, full) {
     let [, type, max, arrTxt, bound, n, name, rest] = m;
     const c = /^=\s*(.*?)(\s+#.*)?$/.exec(rest);
     if (!isPrim(type)) {
-      if (type === 'Header') type = 'std_msgs/msg/Header';
-      else if (!type.includes('/')) {
+      if (!type.includes('/')) {
         if (/^[a-z]/.test(type))
           throw new TypeError2(`Error processing line ${i + 1} of '${full}': '${type}' is not a valid type`);
         type = `${pkg}/msg/${type}`;

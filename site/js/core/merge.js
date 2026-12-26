@@ -3,6 +3,7 @@
 import { ALL_IDS, TRACKS } from '../content/tracks.js';
 import { BOSSES } from '../content/levels.js';
 import { cleanExam, emptyExam, mergeExam } from './exam.js';
+import { EXERCISE_IDS } from '../content/exerciselist.js';
 
 const DATE = /^\d{4}-\d\d-\d\d$/;
 const KEY = /^[\w-]{1,40}$/;
@@ -34,6 +35,24 @@ export function clean(x) {
       out.done[k] = { at: date(v?.at) || '2026-12-24', clean: v?.clean === true, ms: num(v?.ms, 0, 1e9, 0) };
   for (const [k, v] of Object.entries(obj(d.drills)).slice(0, 200))
     if (KEY.test(k)) out.drills[k] = { n: Math.round(num(v?.n, 1, 1e6, 1)), best: num(v?.best, 0, 1e9, 1e9) };
+  const ex = {};
+  for (const [k, v] of Object.entries(obj(d.exercises)))
+    if (EXERCISE_IDS.includes(k))
+      ex[k] = { n: Math.round(num(v?.n, 1, 1e6, 1)), best: num(v?.best, 0, 1e9, 1e9) };
+  if (Object.keys(ex).length) out.exercises = ex;
+  const papers = {};
+  for (const [k, v] of Object.entries(obj(d.papers))) {
+    const of = Math.round(num(v?.of, 1, 50, 1));
+    if (EXERCISE_IDS.includes(k))
+      papers[k] = {
+        no: Math.round(num(v?.no, 1, 999, 1)),
+        got: Math.round(num(v?.got, 0, of, 0)),
+        of,
+        ms: num(v?.ms, 0, 1e9, 0),
+        at: date(v?.at) || '2026-12-26',
+      };
+  }
+  if (Object.keys(papers).length) out.papers = papers;
   for (const [k, v] of Object.entries(obj(d.best)).slice(0, 200))
     if (KEY.test(k) && typeof v?.score === 'number' && Number.isFinite(v.score))
       out.best[k] = {
@@ -54,6 +73,7 @@ export function clean(x) {
 export const xpOf = (d) =>
   Object.entries(d.done).reduce((n, [k, v]) => n + (BOSSES.includes(k) ? 250 : 100) + (v.clean ? 50 : 0), 0) +
   Object.values(d.drills).reduce((n, v) => n + v.n * 40, 0) +
+  Object.values(d.exercises || {}).reduce((n, v) => n + 100 + v.n * 100, 0) +
   Object.values(d.best).reduce((n, v) => n + ({ bronze: 80, silver: 140, gold: 200 }[v.medal] || 0), 0) +
   Object.values(d.exam?.tasks || {}).reduce((n, v) => n + 150 + (v.clean ? 50 : 0), 0);
 
@@ -87,6 +107,21 @@ export function merge(x, y) {
     xp: 0,
   };
   if (a.exam || b.exam) out.exam = mergeExam(a.exam, b.exam);
+  if (a.exercises || b.exercises) {
+    out.exercises = { ...a.exercises };
+    for (const [k, v] of Object.entries(b.exercises || {})) {
+      const w = out.exercises[k];
+      out.exercises[k] = w ? { n: Math.max(v.n, w.n), best: Math.min(v.best, w.best) } : v;
+    }
+  }
+  if (a.papers || b.papers) {
+    out.papers = { ...a.papers };
+    for (const [k, v] of Object.entries(b.papers || {})) {
+      const w = out.papers[k];
+      const more = w && v.got / v.of - w.got / w.of;
+      if (!w || more > 0 || (more === 0 && v.ms < w.ms)) out.papers[k] = v;
+    }
+  }
   out.xp = Math.max(a.xp, b.xp, xpOf(out));
   return out;
 }

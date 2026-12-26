@@ -120,7 +120,7 @@ function list(root) {
     h(
       'p',
       { class: 'lede' },
-      'Every robot with ROS 2 is built in these floors. Press any brick to read about it.',
+      'Every robot with ROS 2 is built in these layers. Press any brick to read about it.',
     ),
     robotMap(),
   );

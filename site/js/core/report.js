@@ -9,6 +9,7 @@ import { clean, stable } from './merge.js';
 import { BEFORE, KNEW, OPEN, SUS, cleanSurvey, susScore } from './survey.js';
 import { scoreOf } from './exam.js';
 import { TASKS, TEST_SIZE } from '../content/examlist.js';
+import { EXERCISES } from '../content/exerciselist.js';
 
 const KIND = 'nodetorobot-report';
 const KEY = 'nodetorobot.key';
@@ -241,6 +242,21 @@ export async function reportPage(r, site) {
         })
         .join('')}</table>`
     : '';
+  const systems = Object.entries(r.progress.exercises || {});
+  const practised = systems.length
+    ? `<h2>Exercises: whole systems</h2><table><tr><th>What was written</th><th>How often</th><th>Best time</th></tr>${systems
+        .map(([k, e]) => `<tr><td>${esc(EXERCISES[k][0])}</td><td>${e.n}</td><td>${clock(e.best)}</td></tr>`)
+        .join('')}</table>`
+    : '';
+  const papers = Object.entries(r.progress.papers || {});
+  const examined = papers.length
+    ? `<h2>Exercises as in an exam, without help</h2><table><tr><th>What was asked</th><th>Reached</th><th>Time</th><th>When</th></tr>${papers
+        .map(
+          ([k, e]) =>
+            `<tr><td>${esc(EXERCISES[k][0])} <small>no. ${e.no}</small></td><td>${e.got} of ${e.of}</td><td>${clock(e.ms)}</td><td>${esc(day(e.at))}</td></tr>`,
+        )
+        .join('')}</table>`
+    : '';
   const ex = r.progress.exam;
   const [t1, t2] = [scoreOf(ex?.test.before), scoreOf(ex?.test.after)];
   const wrote = Object.keys(ex?.tasks || {});
@@ -248,7 +264,7 @@ export async function reportPage(r, site) {
     ex && (t1 !== null || t2 !== null || wrote.length)
       ? `<h2>Lab exam practice</h2>${t1 !== null || t2 !== null ? `<p>Test of knowledge: ${[t1 === null ? '' : `${t1} of ${TEST_SIZE} before`, t2 === null ? '' : `${t2} of ${TEST_SIZE} after`].filter(Boolean).join(', ')}.</p>` : ''}${wrote.length ? `<p>Programs written from an empty file:</p><ul>${wrote.map((k) => `<li>${esc(TASKS[k][0])}${ex.tasks[k].clean ? '' : ' <small>with help</small>'}</li>`).join('')}</ul>` : ''}`
       : '';
-  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.name)}: ROS 2 work report</title><style>${CSS}</style></head><body>\n<h1>${esc(r.name)}</h1><p>What this person has done on <a href="${esc(site)}">NodeToRobot</a>, a free course for ROS 2. Saved on ${esc(day(r.made))}.</p>\n<p><b>${n}</b> ${n === 1 ? 'level' : 'levels'} finished, <b>${won.filter(([, b]) => b.medal).length}</b> challenges with a medal, <b>${Object.values(r.progress.drills).reduce((a, d) => a + d.n, 0)}</b> broken robots repaired.</p>\n<p class="q">To check this report, open it on the page <a href="${esc(site)}#verify">${esc(site)}#verify</a>. There, the programs below can run again, and you see the score yourself.${r.finger ? ` Number of this learner's browser: ${esc(r.finger)}.` : ''}</p>\n${exam}${work ? `<h2>Programs for the challenges</h2>${work}` : ''}${fixed ? `<h2>Repaired robots</h2>${fixed}` : ''}${levels ? `<h2>Levels</h2>${levels}` : ''}${
+  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.name)}: ROS 2 work report</title><style>${CSS}</style></head><body>\n<h1>${esc(r.name)}</h1><p>What this person has done on <a href="${esc(site)}">NodeToRobot</a>, a free course for ROS 2. Saved on ${esc(day(r.made))}.</p>\n<p><b>${n}</b> ${n === 1 ? 'level' : 'levels'} finished, <b>${won.filter(([, b]) => b.medal).length}</b> challenges with a medal, <b>${Object.values(r.progress.drills).reduce((a, d) => a + d.n, 0)}</b> broken robots repaired.</p>\n<p class="q">To check this report, open it on the page <a href="${esc(site)}#verify">${esc(site)}#verify</a>. There, the programs below can run again, and you see the score yourself.${r.finger ? ` Number of this learner's browser: ${esc(r.finger)}.` : ''}</p>\n${practised}${examined}${exam}${work ? `<h2>Programs for the challenges</h2>${work}` : ''}${fixed ? `<h2>Repaired robots</h2>${fixed}` : ''}${levels ? `<h2>Levels</h2>${levels}` : ''}${
     r.survey
       ? `<h2>How it was</h2><p>${susScore(r.survey) === null ? 'Not all ten statements were answered.' : `Usability: <b>${susScore(r.survey)}</b> of 100 points.`} ${r.survey.study ? 'These answers may be used in a study without the name.' : 'These answers may <b>not</b> be used in a study.'}</p><ul>${BEFORE.filter(
           ([k]) => r.survey[k] !== null,

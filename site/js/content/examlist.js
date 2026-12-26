@@ -46,7 +46,7 @@ export const TASKS = {
     'A long job with a goal, news on the way, and a result.',
     35,
     3,
-    ['b3', 'c5'],
+    ['b3', 'c5', 'e3'],
   ],
 };
 export const TASK_IDS = Object.keys(TASKS);

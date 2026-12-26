@@ -17,9 +17,12 @@ import { GitView, ProcView, TreeView } from './sysviews.js';
 import { ALL_IDS, TRACKS, partName, trackOf, skin } from '../content/tracks.js';
 import { code, goalOf, minutesOf, nickOf, titleOf } from '../content/levels.js';
 import { level } from '../content/index.js';
+import { anyQuestion } from '../content/exerciselist.js';
 import { decode } from '../content/errors.js';
-import { short, strayed } from '../core/folders.js';
+import { explain } from '../content/why.js';
+import { foldersOf, short, strayed } from '../core/folders.js';
 import { TrialPane } from './trialpane.js';
+import { sheet, table } from './worksheet.js';
 import { CONCEPTS, conceptsOf } from '../content/concepts.js';
 import { go } from '../core/go.js';
 
@@ -48,7 +51,7 @@ const TABS = {
 const tabsFor = (id) => [...((/^[a-z]\d$/.test(id) && TABS[id[0]]) || ROS)];
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
-export async function bench(root, id, given) {
+export async function bench(root, id, given, rest = '') {
   const mode =
     id === 'sandbox'
       ? 'sandbox'
@@ -58,22 +61,61 @@ export async function bench(root, id, given) {
           ? 'challenge'
           : id.startsWith('exam-')
             ? 'exam'
-            : 'level';
+            : id.startsWith('exercise-')
+              ? 'exercise'
+              : 'level';
   const def =
     given ||
     (mode === 'level'
       ? await level(id)
       : mode === 'sandbox'
-        ? (await import('../content/sandbox.js')).default
+        ? await sandbox(rest)
         : mode === 'challenge'
           ? await (await import('../content/challenges.js')).challenge(id.slice(10))
           : mode === 'exam'
             ? await (await import('../content/exam.js')).examTask(id.slice(5))
-            : await (await import('../content/drills.js')).drill(id.slice(6)));
+            : mode === 'exercise'
+              ? (await import('../content/exercises/index.js')).exercise(id.slice(9))
+              : await (await import('../content/drills.js')).drill(id.slice(6)));
   const B = new Bench(root, id, mode, def);
   await B.open();
   return () => B.close();
 }
+
+/** The computer without a task. It may come with a node that somebody has made on the page "Write". */
+async function sandbox(rest) {
+  const def = (await import('../content/sandbox.js')).default;
+  const [what, packed] = rest.split('/');
+  if (what !== 'make') return def;
+  const [{ unpackSpec }, { define, make }] = await Promise.all([
+    import('../core/nodespec.js'),
+    import('../content/nodemaker.js'),
+  ]);
+  const spec = unpackSpec(packed);
+  if (!spec) return def;
+  for (const o of spec.own) define(o.type, o.text);
+  const made = make(spec);
+  if (made.problems.length) return def;
+  return {
+    ...def,
+    made,
+    packed,
+    title: `Your node: ${made.node}`,
+    goal: 'Go from step to step, or let all of them run, and read the explanations afterwards. Then change the program in the Code view.',
+    views: ['files', 'graph'],
+    cpp: made.lang === 'cpp',
+  };
+}
+
+/** The exercise that fits, for the levels after which one can be solved. */
+const EXERCISE_AFTER = { a6: 'inspect', c3: 'decide', c4: 'repair', c5: 'report', c7: 'three', e6: 'hard' };
+const AFTER_WORDS = { inspect: 'Examine a running robot', repair: 'Repair somebody’s program' };
+/** Does this command go on until somebody stops it? */
+const stays = (c) =>
+  !/\btimeout\b|--once\b|\s-(1|t \d+)\b/.test(c) &&
+  /\bros2 (run|launch|bag (record|play)|topic (echo|hz|bw|delay|pub)|component standalone)\b|\b(python3?|rviz2|rqt\w*|top|less|nano|vim?|ssh|sleep|watch)\b|\b(tail|journalctl)\b.* -f|(^|&& *)\.\//.test(
+    c,
+  );
 
 class Bench {
   constructor(root, id, mode, def) {
@@ -84,13 +126,15 @@ class Bench {
     this.views = new Map();
     this.shown = [];
     this.terms = new Map();
+    this.turns = new Map(); // what waits for a terminal, in the order in which it was pressed
     this.boss = mode === 'drill' || !!def.boss;
+    /** A program to write, from an empty file: for a lab exam, or as an exercise. */
+    this.task = mode === 'exam' || mode === 'exercise';
     const r =
       mode === 'level'
         ? trackOf(id)
         : TRACKS.find(
-            (x) =>
-              x.id === (mode === 'drill' ? 'b' : mode === 'challenge' ? 'm' : mode === 'exam' ? 'c' : 'a'),
+            (x) => x.id === ({ drill: 'b', challenge: 'm', exam: 'c', exercise: 'c' }[mode] || 'a'),
           );
     this.color = r;
   }
@@ -152,16 +196,27 @@ class Bench {
     S.on('wrong', () => sound('no', store.data.set.sound));
     S.on('tell', (t) => this.tell(t));
     S.on('part', () => {
+      if (this.strict) return;
       this.renderGoals();
+      this.sheet?.update();
       sound('tick', store.data.set.sound);
     });
+    // An exam goes on when the page was closed: the clock on the wall does not wait either.
+    this.paper = this.def.exam ? saved?.paper || { from: Date.now(), done: null } : null;
+    S.hold = this.strict;
     await S.start({
       files: saved?.files || null,
       at: this.mode === 'level' && saved?.at && saved.at < this.def.steps.length ? saved.at : 0,
     });
     const { sys } = S;
     this.sys = sys;
-    if (this.def.py) link.start().catch(() => {});
+    if (this.def.made)
+      S.places = foldersOf(
+        this.def.made.steps.map((s) => ({ seq: s.items })),
+        S.ttys[0].shell.cwd,
+        sys.fs.home,
+      );
+    if (this.def.py || this.def.made?.lang === 'py') link.start().catch(() => {});
     if (this.def.cpp && cpp.can) cpp.start().catch(() => {});
     sys.on('done', (e) => this.coach(e));
     sys.on('window', (w) => {
@@ -184,6 +239,7 @@ class Bench {
     for (const v of want) this.show(v, true, true);
     if (this.def.open)
       (this.views.get('files')?.view || this.make('files')).show(this.def.open.replace('~', sys.fs.home));
+    if (S.at && S.step) this.openFor(S.step);
     this.d = drive(sys, {
       onFrame: (dt) => {
         for (const v of this.shown) this.views.get(v)?.view.frame?.(dt);
@@ -191,6 +247,11 @@ class Bench {
       },
     });
     this.t0 = performance.now();
+    // More than two terminals do not stand side by side. Work begins in the first one.
+    if (S.ttys.length > 2) {
+      [this.active] = S.ttys;
+      this.drawTerms();
+    }
     this.renderLesson();
     this.takeRecording();
     if (this.mode === 'level' && saved?.at)
@@ -211,19 +272,24 @@ class Bench {
           ? 'my_ros2_ws'
           : this.mode === 'exam'
             ? 'lab_exam'
-            : `level_${code(this.id).replace('.', '_')}`,
+            : this.mode === 'exercise'
+              ? this.id.replace(/-/g, '_')
+              : `level_${code(this.id).replace('.', '_')}`,
     });
     if (!files) {
-      toast('There is no package in ~/ros2_ws/src yet');
+      toast('There is no package yet');
       return;
     }
     const { save, zip } = await import('../data/zip.js');
     save(`${files[0].name.split('/')[0]}.zip`, zip(files), 'application/zip');
   }
+  /** In an exam that has not been handed in yet: no help, and no word about what is right. */
+  get strict() {
+    return !!this.paper && !this.paper.done;
+  }
   get hasPackages() {
     const { fs } = this.sys;
-    const d = `${fs.home}/ros2_ws/src`;
-    return fs.isDir(d) && fs.files(d).some((p) => p.endsWith('/package.xml'));
+    return fs.files(fs.home).some((p) => /\/src\/.*\/package\.xml$/.test(p));
   }
 
   // A recording was made: look at it, or take it along as a real file.
@@ -321,8 +387,8 @@ class Bench {
     toast(
       this.mode === 'challenge'
         ? 'The original files are back'
-        : this.mode === 'exam'
-          ? 'You begin with an empty computer'
+        : this.task
+          ? 'You begin again'
           : 'The level starts from the beginning',
     );
   }
@@ -338,11 +404,12 @@ class Bench {
       )
         delete files[k];
     const key = JSON.stringify(files);
-    if (key.length > 900000 || (key === this.lastSave && this.lastAt === this.S.at)) return;
+    const at = this.strict ? 'exam' : this.S.at;
+    if (key.length > 900000 || (key === this.lastSave && this.lastAt === at)) return;
     this.lastSave = key;
-    this.lastAt = this.S.at;
-    if (this.S.at || this.mode === 'sandbox' || this.touched)
-      store.saveFiles(this.id, { at: this.S.at, files });
+    this.lastAt = at;
+    if (this.S.at || this.mode === 'sandbox' || this.touched || this.paper)
+      store.saveFiles(this.id, { at: this.S.at, files, ...(this.paper && { paper: this.paper }) });
   }
 
   bar() {
@@ -409,22 +476,33 @@ class Bench {
         {
           class: 'back',
           href:
-            { drill: '#drills', challenge: '#practice', sandbox: '#practice', exam: '#exam' }[this.mode] ||
-            '#levels',
+            {
+              drill: '#drills',
+              challenge: '#practice',
+              sandbox: '#practice',
+              exam: '#exam',
+              exercise: '#exercises',
+            }[this.mode] || '#levels',
           'aria-label':
             {
               drill: 'All drills',
               challenge: 'Back to practice',
               sandbox: 'Back to practice',
               exam: 'Back to the lab exam',
+              exercise: 'All exercises',
             }[this.mode] || 'All levels',
         },
         icon('left'),
         h(
           'span',
           {},
-          { drill: 'Drills', challenge: 'Practice', sandbox: 'Practice', exam: 'Lab exam' }[this.mode] ||
-            'Levels',
+          {
+            drill: 'Drills',
+            challenge: 'Practice',
+            sandbox: 'Practice',
+            exam: 'Lab exam',
+            exercise: 'Exercises',
+          }[this.mode] || 'Levels',
         ),
       ),
       h('div', { class: 'bench-title' }, t),
@@ -443,8 +521,8 @@ class Bench {
             ? 'Empty the sandbox'
             : this.mode === 'challenge'
               ? 'Bring back the original files'
-              : this.mode === 'exam'
-                ? 'Begin again with an empty computer'
+              : this.task
+                ? 'Begin again'
                 : 'Restart this level',
           'reset',
           () => this.confirmReset(),
@@ -494,7 +572,7 @@ class Bench {
           ? 'Empty the sandbox?'
           : this.mode === 'challenge'
             ? 'Bring back the original files?'
-            : this.mode === 'exam'
+            : this.task
               ? 'Begin again?'
               : 'Start this level again?',
       ),
@@ -503,7 +581,7 @@ class Bench {
         {},
         this.mode === 'sandbox'
           ? 'This stops every program and deletes the files you made here. It cannot be undone.'
-          : this.mode === 'exam'
+          : this.task
             ? 'This stops every program and deletes what you have written here.'
             : `This stops every program and brings back the original files. Changes you made here are lost.${this.mode === 'challenge' ? ' Your medals stay.' : ''}`,
       ),
@@ -532,14 +610,15 @@ class Bench {
   // Says in the bar what is still on its way: Python, or the C++ compiler.
   loading(what, s, x) {
     const pct = (v) => `${Math.round(Math.min(1, v || 0) * 100)} %`;
+    const starts = matchMedia('(max-width: 560px)').matches ? 'Python …' : 'Python is starting';
     const t =
       what === 'py'
         ? x > 0.995 && s !== 'failed' && s !== 'ready' && s !== 'off'
-          ? 'Python is starting'
+          ? starts
           : {
               loading: `Python ${pct(x)}`,
               runtime: `Python ${pct(x)}`,
-              modules: 'Python is starting',
+              modules: starts,
               failed: 'Python could not load',
             }[s]
         : { loading: `C++ compiler ${pct(x)}`, failed: 'The C++ compiler could not load' }[s];
@@ -610,7 +689,7 @@ class Bench {
           ? new Graph(el, sys, {
               onPick: (v) => this.inspect(v),
               // Where finding the fault is the task, the picture does not give it away.
-              explain: !this.def.boss && this.mode !== 'exam',
+              explain: !this.def.boss && !this.task,
             })
           : name === 'frames'
             ? new FramesView(el, sys)
@@ -800,20 +879,52 @@ class Bench {
       ),
     );
   }
-  /** Types a command into terminal n. x: the entry of the lesson, to find the folder it belongs into. */
+  /**
+   * Waits until a terminal is free. A build or a list ends by itself, and what was pressed meanwhile
+   * comes after it. A node, an echo or an editor does not end: then somebody has to stop it first.
+   * What needs a finished build also waits for a build in another terminal.
+   */
+  async free(t, n, cmd) {
+    const builds = () =>
+      /install\/|\bros2 (run|launch)\b/.test(cmd) &&
+      this.S.ttys.find((x) => x !== t && x.busy && /\bcolcon build\b/.test(x.title));
+    for (let i = 0; (t.busy || builds()) && !this.closed; i++) {
+      if (i > 5 && t.busy && stays(t.title)) {
+        toast(
+          `Terminal ${n} is busy with ${this.title(t)}. Press Ctrl+C there first, or use another terminal.`,
+        );
+        return false;
+      }
+      if (i === 15)
+        toast(
+          t.busy
+            ? `Terminal ${n} is still at work. The next command starts right after it.`
+            : 'The build is still running. This command starts right after it.',
+        );
+      await new Promise((r) => {
+        setTimeout(r, 100);
+      });
+    }
+    return !this.closed;
+  }
+  /** Types a command into terminal n. x: the entry of the lesson, to find the folder it belongs in. */
   async runIn(n, cmd, x = null) {
     while (this.S.ttys.length < n) await this.S.addTerm();
     const t = this.S.ttys[n - 1];
     this.active = t;
     this.drawTerms();
     this.pane('term');
-    if (t.busy) {
-      toast(
-        `Terminal ${n} is busy with ${this.title(t)}. Press Ctrl+C there first, or use another terminal.`,
-      );
-      this.terms.get(t).ui?.focus();
-      return;
-    }
+    const turn = (this.turns.get(t) || Promise.resolve()).then(async () => {
+      if (await this.free(t, n, cmd)) await this.typeIn(t, cmd, x);
+      this.terms.get(t)?.ui?.focus();
+    });
+    this.turns.set(
+      t,
+      turn.catch(() => {}),
+    );
+    await turn;
+  }
+  async typeIn(t, cmd, x) {
     const way = x && this.S.wayTo(x, t);
     if (way) {
       const from = short(t.shell.cwd, t.shell.fs.home);
@@ -829,7 +940,6 @@ class Bench {
       );
     }
     t.submit(cmd);
-    this.terms.get(t).ui?.focus();
   }
   touchKeys() {
     const k = (label, data) =>
@@ -932,7 +1042,7 @@ class Bench {
             h(
               'p',
               { class: 'meta' },
-              `“${nickOf(id)}” About ${minutesOf(id)} minutes. Your reward: the ${partName(id).toLowerCase()}.`,
+              `“${nickOf(id)}”, about ${minutesOf(id)} minutes. Your reward: the ${partName(id).toLowerCase()}.`,
             ),
             this.more(id),
           )
@@ -955,7 +1065,7 @@ class Bench {
     if (def.report) L.append(h('div', { class: 'ticket report', html: md(def.report) }));
     if (def.md) L.append(h('div', { class: 'prose', html: md(def.md) }));
     if (mode === 'sandbox') {
-      L.append(this.recipes());
+      L.append(def.made ? this.made(def.made) : this.offerMaker(), this.recipes());
       return;
     }
     if (mode === 'challenge') {
@@ -1030,6 +1140,11 @@ class Bench {
         ),
       );
     if (s.ask) kids.push(this.ask(s, state === 'done'));
+    if (s.sheet) {
+      this.sheet = sheet(S, s, state === 'done');
+      kids.push(this.sheet.el);
+    }
+    if (s.table) kids.push(table(S, s, state === 'done'));
     if (s.do)
       kids.push(
         h(
@@ -1040,7 +1155,7 @@ class Bench {
         ),
       );
     if (s.goals?.length) kids.push((this.goalList = h('ul', { class: 'goals' })));
-    if (state === 'now' && !s.ask) kids.push(this.help(s));
+    if (state === 'now' && !s.ask) kids.push(this.strict ? this.examBox() : this.help(s));
     if (s.deep)
       kids.push(
         h(
@@ -1069,7 +1184,7 @@ class Bench {
   renderGoals() {
     const s = this.S.step;
     if (!s?.goals?.length || !this.goalList) return;
-    const p = this.S.passed || new Set();
+    const p = (!this.strict && this.S.passed) || new Set();
     this.goalList.replaceChildren(
       ...s.goals.map((g, i) =>
         h(
@@ -1145,7 +1260,7 @@ class Bench {
       ),
     );
   }
-  // Lines that belong into a file that is there already.
+  // Lines that belong in a file that is there already.
   insert(x) {
     return h(
       'div',
@@ -1226,14 +1341,17 @@ class Bench {
                 h(
                   'div',
                   { class: 'cmds' },
-                  hidden.map((x) => (x.c ? this.cmd(x) : x.add ? this.insert(x) : this.file(x))),
+                  (this.mode === 'exercise' ? explain(hidden) : hidden).flatMap((x) => [
+                    x.why ? h('p', { class: 'why', html: inline(x.why) }) : null,
+                    x.c ? this.cmd(x) : x.add ? this.insert(x) : this.file(x),
+                  ]),
                 ),
               );
               showBtn.remove();
             },
           },
           icon('eye', 17),
-          this.mode === 'exam' ? 'Show me a solution' : this.boss ? 'Show me the fix' : 'Show me',
+          this.task ? 'Show me a solution' : this.boss ? 'Show me the fix' : 'Show me',
         )
       : null; // Looks at the work so far and names the first thing that is missing.
     const says = h('p', { class: 'hint look', hidden: true });
@@ -1245,6 +1363,7 @@ class Bench {
             class: 'mini',
             onclick: () => {
               this.S.hints++;
+              this.coachBox.hidden = true; // it would lie on top of the answer
               let t;
               try {
                 t = s.look(this.S.ctx);
@@ -1265,6 +1384,114 @@ class Bench {
     if (hintBtn || showBtn) box.append(h('div', { class: 'help-row' }, lookBtn, hintBtn, showBtn));
     box.append(says, out);
     return box;
+  }
+  // ---- as in an exam ----
+  get left() {
+    return Math.max(0, this.paper.from + this.def.exam * 60000 - Date.now());
+  }
+  examTick() {
+    const { left } = this;
+    this.timer.textContent = clock(left);
+    this.timer.classList.toggle('low', left < 300000);
+    if (!left) this.handIn(true);
+  }
+  examBox() {
+    return h(
+      'div',
+      { class: 'exam-box' },
+      h(
+        'p',
+        {},
+        `As in an exam: ${this.def.exam} minutes, no hints, and the goals stay empty until you hand in. The clock also runs while this page is closed.`,
+      ),
+      h('button', { type: 'button', class: 'btn run', onclick: () => this.askHandIn() }, 'Hand in'),
+    );
+  }
+  askHandIn() {
+    const d = h(
+      'dialog',
+      { class: 'sheet ask-exam', 'aria-labelledby': 'ask-t' },
+      h('h2', { id: 'ask-t' }, 'Hand in now?'),
+      h(
+        'p',
+        {},
+        `You have ${Math.ceil(this.left / 60000)} minutes left. Afterwards you see which goals are reached, and the help is there again.`,
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn run',
+            onclick: () => {
+              d.close();
+              this.handIn();
+            },
+          },
+          'Hand in',
+        ),
+        h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'Go on working'),
+      ),
+    );
+    this.dialog(d);
+  }
+  dialog(d) {
+    this.dlg = d;
+    document.body.append(d);
+    d.addEventListener('close', () => d.remove());
+    d.showModal();
+  }
+  handIn(late = false) {
+    if (!this.strict) return;
+    this.dlg?.close();
+    const { S, def } = this;
+    const { got, of } = S.handIn();
+    const ms = def.exam * 60000 - this.left;
+    this.paper.done = { got, of, ms };
+    store.paper(def.kind, { no: def.no, got, of, ms });
+    this.timer.textContent = '';
+    this.timer.classList.remove('low');
+    this.persist();
+    this.renderStep(S.at);
+    this.sheet?.update();
+    sound(got === of ? 'snap' : 'tick', store.data.set.sound);
+    const all = got === of;
+    const what = def.steps[S.at].sheet ? 'answers' : 'goals';
+    const d = h(
+      'dialog',
+      { class: 'sheet ask-exam', 'aria-labelledby': 'ask-t' },
+      h('h2', { id: 'ask-t' }, `${got} of ${of} ${what}`),
+      h(
+        'p',
+        {},
+        `${late ? 'The time is over.' : `Handed in after ${clock(ms)} of ${def.exam}:00.`} ${
+          all
+            ? 'Everything is right. That is what a full mark looks like.'
+            : 'The goals that are still open are the best thing to learn from. There is no clock any more, and the button “What is missing?” is back.'
+        }`,
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          { type: 'button', class: 'btn run', onclick: () => d.close() },
+          all ? 'Go on with the table' : 'Show me what is open',
+        ),
+        h(
+          'a',
+          {
+            class: 'btn ghost',
+            href: `#exercise-${anyQuestion(def.kind, def.no)}-exam`,
+            onclick: () => d.close(),
+          },
+          'Another question',
+        ),
+      ),
+    );
+    this.dialog(d);
   }
   ask(s, done) {
     const wrong = this.S.answers.get(s) || this.S.answers.set(s, new Set()).get(s);
@@ -1299,7 +1526,7 @@ class Bench {
   stepDone(i) {
     const { def, S } = this;
     sound('tick', store.data.set.sound);
-    if (this.mode !== 'level' || def.boss) {
+    if ((this.mode !== 'level' && this.mode !== 'exercise') || def.boss) {
       this.renderStep(i);
       return;
     }
@@ -1309,6 +1536,7 @@ class Bench {
       const el = this.stepEls[S.at];
       const v = S.step.views;
       if (v) for (const x of v) this.show(x, true, true);
+      this.openFor(S.step);
       setTimeout(() => {
         const box = this.lesson.getBoundingClientRect();
         const r = el.getBoundingClientRect();
@@ -1323,6 +1551,14 @@ class Bench {
     });
     this.coachBox.hidden = true;
     this.persist();
+  }
+  /** Opens the file that a step is about, if it is there already, and nobody is typing in another one. */
+  openFor(s) {
+    const { fs } = this.S.sys;
+    const x = s.seq.find((y) => y.put || y.edit);
+    const path = (x?.put || x?.edit)?.replace('~', fs.home);
+    const files = this.views.get('files')?.view;
+    if (this.mode === 'level' && files && path && fs.isFile(path) && !files.view?.hasFocus) files.show(path);
   }
   // Coming back to a level: say so at the current step and scroll to it.
   note(text) {
@@ -1349,6 +1585,7 @@ class Bench {
     this.drawTerms(true);
     this.trial?.tick();
     if (this.boss && !S.over) this.timer.textContent = clock(S.sys.sched.now - S.t0);
+    if (this.strict) this.examTick();
     for (const t of S.ttys) {
       const e = t.log.at(-1);
       if (e && e.code === null && e.out.length !== e.seen) {
@@ -1470,9 +1707,11 @@ class Bench {
     const gain =
       mode === 'exam'
         ? store.examDone(id.slice(5), { clean, ms: S.ms })
-        : mode === 'drill'
-          ? store.drill(def.kind, S.ms, clean)
-          : store.finish(id, { clean, ms: S.ms, xp: def.boss ? 250 : 100 });
+        : mode === 'exercise'
+          ? store.exercise(def.kind, S.ms, clean)
+          : mode === 'drill'
+            ? store.drill(def.kind, S.ms, clean)
+            : store.finish(id, { clean, ms: S.ms, xp: def.boss ? 250 : 100 });
     this.timer.textContent = this.boss ? clock(S.ms) : '';
     await new Promise((r) => {
       setTimeout(r, mode === 'drill' ? 400 : 650);
@@ -1481,6 +1720,15 @@ class Bench {
     const next = mode === 'level' ? ALL_IDS[ALL_IDS.indexOf(id) + 1] : null;
     const cv = h('canvas', { class: 'fit-canvas', 'aria-hidden': 'true' });
     const text = def.debrief || def.recap;
+    // In some levels something is built, and nothing was wrong.
+    const built = /^You (have )?built/.test(text?.trim());
+    const heading = this.task
+      ? 'What somebody may ask you now'
+      : !def.debrief
+        ? 'What you know now'
+        : built
+          ? 'What you have built'
+          : 'What was wrong';
     const d = (this.dlg = h(
       'dialog',
       {
@@ -1497,7 +1745,7 @@ class Bench {
           { id: 'fit-t' },
           mode === 'drill'
             ? `Fixed in ${clock(S.ms)}`
-            : mode === 'exam'
+            : this.task
               ? `Solved in ${clock(S.ms)}`
               : `${partName(id)} fitted`,
         ),
@@ -1508,17 +1756,17 @@ class Bench {
             ? h(
                 'strong',
                 { class: 'clean' },
-                mode === 'drill' ? 'Clean fix' : mode === 'exam' ? 'Without help' : 'Clean build',
+                mode === 'drill' ? 'Clean fix' : this.task ? 'Without help' : 'Clean build',
               )
             : null,
           mode === 'level' ? ` ${store.fitted().size} of ${ALL_IDS.length} levels done. ` : ' ',
-          gain ? `+${gain} XP` : first || mode === 'exam' ? '' : 'You had done this level before.',
+          gain ? `+${gain} XP` : first || this.task ? '' : 'You had done this level before.',
         ),
         clean && h('p', { class: 'fine' }, 'You did it without hints.'),
         text &&
           h('div', {
             class: 'prose',
-            html: `<h3>${mode === 'exam' ? 'What the examiner may ask now' : def.debrief ? 'What was wrong' : 'What you know now'}</h3>${md(text)}`,
+            html: `<h3>${heading}</h3>${md(text)}`,
           }),
         h(
           'div',
@@ -1535,20 +1783,42 @@ class Bench {
               )
             : mode === 'exam'
               ? h('a', { class: 'btn big run', href: '#exam', onclick: () => d.close() }, 'Back to the plan')
-              : next
+              : mode === 'exercise'
                 ? h(
                     'a',
-                    { class: 'btn big run', href: `#${next}`, onclick: () => d.close() },
-                    `Next: ${code(next)} ${titleOf(next)}`,
+                    {
+                      class: 'btn big run',
+                      href: `#exercise-${anyQuestion(def.kind, def.no)}`,
+                      onclick: () => d.close(),
+                    },
+                    'Another question',
                   )
-                : h(
-                    'a',
-                    { class: 'btn big run', href: '#progress', onclick: () => d.close() },
-                    'See your certificate',
-                  ),
+                : next
+                  ? h(
+                      'a',
+                      { class: 'btn big run', href: `#${next}`, onclick: () => d.close() },
+                      `Next: ${code(next)} ${titleOf(next)}`,
+                    )
+                  : h(
+                      'a',
+                      { class: 'btn big run', href: '#progress', onclick: () => d.close() },
+                      'See your certificate',
+                    ),
+          // After these levels, everything is known that a whole system needs.
+          mode === 'level' &&
+            EXERCISE_AFTER[id] &&
+            h(
+              'a',
+              {
+                class: 'btn big ghost',
+                href: `#exercise-${anyQuestion(EXERCISE_AFTER[id])}`,
+                onclick: () => d.close(),
+              },
+              AFTER_WORDS[EXERCISE_AFTER[id]] || 'Write one from an empty folder',
+            ),
           h('button', { class: 'btn big ghost', type: 'button', onclick: () => d.close() }, 'Stay here'),
         ),
-        (mode === 'level' || mode === 'exam') &&
+        (mode === 'level' || this.task) &&
           this.hasPackages &&
           h(
             'div',
@@ -1598,6 +1868,133 @@ class Bench {
     );
   }
 
+  offerMaker() {
+    return h(
+      'section',
+      { class: 'made-offer' },
+      h('h2', {}, 'Write a node of your own'),
+      h(
+        'p',
+        {},
+        'Say what it should do. You get a package that works, every line explained, and it is built and started here.',
+      ),
+      h('a', { class: 'btn', href: '#write' }, icon('plus', 17), 'Make a node'),
+    );
+  }
+  /** A node from the page "Write your own nodes", step by step. */
+  made(x) {
+    const items = (l) =>
+      h(
+        'div',
+        { class: 'cmds' },
+        l.map((i) => (i.c ? this.cmd(i) : i.add ? this.insert(i) : this.file(i))),
+      );
+    const all = h(
+      'button',
+      { type: 'button', class: 'btn', onclick: () => this.doAll(x, all, note) },
+      icon('play', 16),
+      h('span', {}, 'Do all steps for me'),
+    );
+    const note = h('p', { class: 'fine', role: 'status' });
+    const box = h(
+      'section',
+      { class: 'made' },
+      h(
+        'div',
+        { class: 'row' },
+        all,
+        h('a', { class: 'btn ghost', href: `#write/${this.def.packed}` }, 'Change what it does'),
+      ),
+      note,
+      h(
+        'ol',
+        { class: 'made-steps' },
+        x.steps.map((s) =>
+          h(
+            'li',
+            {},
+            h('h3', {}, s.t),
+            h('p', { html: inline(s.md) }),
+            s.program &&
+              h(
+                'details',
+                {},
+                h('summary', {}, 'What every part of it does'),
+                x.program.map((c) =>
+                  h(
+                    'div',
+                    { class: 'made-piece' },
+                    h('pre', { tabindex: 0 }, h('code', { html: paint(x.lang, c.code.replace(/^\n+/, '')) })),
+                    h('p', { html: inline(c.note) }),
+                  ),
+                ),
+              ),
+            items(s.items),
+          ),
+        ),
+      ),
+    );
+    return box;
+  }
+  /** Types all commands and writes all files, one after the other, as a person would. */
+  async doAll(x, button, note) {
+    button.disabled = true;
+    const { fs } = this.sys;
+    const at = (p) => p.replace('~', fs.home);
+    const say = (t) => {
+      note.textContent = t;
+    };
+    const free = async (t, seconds) => {
+      for (let i = 0; i < seconds * 10 && t.busy && !this.closed; i++)
+        await new Promise((r) => {
+          setTimeout(r, 100);
+        });
+      return !t.busy;
+    };
+    if (fs.isDir(at(`~/ros2_ws/src/${x.pkg}`))) {
+      say(`There is a package ${x.pkg} already. Delete it first with: rm -r ~/ros2_ws/src/${x.pkg}`);
+      button.disabled = false;
+      return;
+    }
+    for (const s of x.steps) {
+      say(`${s.t} …`);
+      for (const i of s.items) {
+        if (this.closed) return;
+        if (i.put) fs.put(at(i.put), i.text, { sys: false });
+        else if (i.add) {
+          const p = at(i.edit);
+          const old = fs.isFile(p) ? fs.read(p) : '';
+          if (!old.includes(i.from)) {
+            say('A file is not as expected. Go on by hand from here.');
+            button.disabled = false;
+            return;
+          }
+          fs.write(
+            p,
+            old.replace(i.from, () => i.to),
+          );
+        } else {
+          while (this.S.ttys.length < i.t) await this.S.addTerm();
+          const t = this.S.ttys[i.t - 1];
+          if (!(await free(t, 20))) {
+            say(`Terminal ${i.t} is busy. Stop what runs there with Ctrl+C, and press the button again.`);
+            button.disabled = false;
+            return;
+          }
+          this.runIn(i.t, i.c, i);
+          // A node runs on. Everything else has to be finished before the next line.
+          const node = i.c.startsWith('ros2 run');
+          await new Promise((r) => {
+            setTimeout(r, node ? 2500 : 250);
+          });
+          if (!node) await free(t, x.lang === 'cpp' ? 300 : 90);
+        }
+      }
+      if (s.program) await this.views.get('files')?.view.show(at(`~/ros2_ws/src/${x.path}`));
+    }
+    say('Done. Your node runs in terminal 1. Change the program, build again, and start it again.');
+    button.disabled = false;
+  }
   recipes() {
     const one = (r) =>
       h(

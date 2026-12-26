@@ -17,7 +17,7 @@ All nodes that run right now, and the connections between them. `rqt_graph` draw
 @more nodes
 
 ## languages: In which languages can you write nodes?
-Mostly in Python with the library `rclpy`, and in C++ with `rclcpp`. Both stand on the same core, called `rcl`. That is why a Python node and a C++ node can talk to each other.
+Mostly in Python with the library `rclpy`, and in C++ with `rclcpp`. Both build on the same core, called `rcl`. That is why a Python node and a C++ node can talk to each other.
 @more languages
 
 ## distro: What is a ROS distribution?
@@ -25,15 +25,15 @@ A version of ROS whose packages fit together. It has a name, and it belongs to a
 @more versions
 
 ## dds: What is DDS?
-An industry standard for exchanging data, which ROS 2 uses underneath. It finds the other programs in the network and delivers the messages. There are several implementations. Fast DDS is the usual one, and the variable `RMW_IMPLEMENTATION` chooses another.
+An industry standard for exchanging data, which ROS 2 uses underneath. It finds the other programs on the network and delivers the messages. There are several implementations. Fast DDS is the usual one, and the variable `RMW_IMPLEMENTATION` chooses another.
 @more middleware
 
 ## discovery: How do two nodes find each other without a server?
-Every program announces itself in the network, and says which topics it has. If the name, the type and the QoS fit, publisher and subscriber connect directly.
+Every program announces itself on the network, and says which topics it has. If the name, the type and the QoS fit, publisher and subscriber connect directly.
 @more discovery
 
 ## domain: What is ROS_DOMAIN_ID?
-A number that separates groups in the same network. Only nodes with the same number see each other. Without it, the number is 0. In a classroom, every team takes a number of its own, from 0 to 101.
+A number that separates groups on the same network. Only nodes with the same number see each other. Without it, the number is 0. In a classroom, every team takes a number of its own, from 0 to 101.
 @more discovery
 
 # old ROS 1 and ROS 2
@@ -60,11 +60,11 @@ With `ros1_bridge`. It is a program that is connected to both sides, and passes 
 # topics Topics and messages
 
 ## topic: What is a topic?
-A named channel for messages, for example `/cmd_vel`. Publishers send into it, subscribers receive from it. The sender does not know who is listening, and nobody answers.
+A named channel for messages, for example `/cmd_vel`. Publishers send to it, subscribers receive from it. The sender does not know who is listening, and nobody answers.
 @more topics
 
 ## many: How many publishers and subscribers can a topic have?
-As many as you like, or none. All of them must use the same message type. Careful: if two nodes send into `/cmd_vel`, the robot gets both, mixed. That is a typical fault.
+As many as you like, or none. All of them must use the same message type. Careful: if two nodes send to `/cmd_vel`, the robot gets both, mixed. That is a typical fault.
 @more topics
 
 ## message: What is a message type?
@@ -72,7 +72,7 @@ The description of the fields of a message and their types. It is written in an 
 @more messages
 
 ## twist: What is in a Twist message?
-Two vectors, `linear` and `angular`, each with x, y and z. A robot on two wheels uses `linear.x`, forward in metres per second, and `angular.z`, turning in radians per second. Left is positive. Newer robots often use `TwistStamped`, which is the same with a time.
+Two vectors, `linear` and `angular`, each with x, y and z. A robot on two wheels uses `linear.x`, forward in metres per second, and `angular.z`, turning in radians per second. Left is positive. Newer robots often use `TwistStamped`, which is the same with a time stamp.
 @more messages
 
 ## stdmsgs: Which message packages do you know?
@@ -92,11 +92,11 @@ The depth of the queue: up to 10 messages are kept if the other side is slow. Af
 @more qos
 
 ## latched: What does the durability "transient local" do?
-The publisher keeps its last message for those who come later. Maps and robot models are sent like this. The normal setting is *volatile*: who comes too late gets nothing old.
+The publisher keeps its last message for those who come later. Maps and robot models are sent like this. The normal setting is *volatile*: whoever comes too late gets nothing old.
 @more qos
 
 ## silent: A subscriber receives nothing. What do you check?
-Does the publisher run? `ros2 node list`. Are the name and the type equal, and does the QoS fit? `ros2 topic info /name --verbose`. Does data come at all? `ros2 topic echo` and `ros2 topic hz`. On two computers: is `ROS_DOMAIN_ID` the same?
+Does the publisher run? `ros2 node list`. Are the name and the type the same, and does the QoS fit? `ros2 topic info /name --verbose`. Does data come at all? `ros2 topic echo` and `ros2 topic hz`. On two computers: is `ROS_DOMAIN_ID` the same?
 @more debugging
 
 ## rate: How do you measure how often messages come?
@@ -121,7 +121,7 @@ Something for jobs that take time. The client sends a goal, gets feedback on the
 Of three services and two topics. The services send the goal, cancel it and fetch the result. The topics carry the feedback and the status.
 @more actions
 
-## srvfile: How does a .srv file look?
+## srvfile: What does a .srv file look like?
 First the fields of the request, then a line with three dashes, then the fields of the response. An `.action` file has two such lines: goal, result, feedback.
 @more messages
 
@@ -133,7 +133,7 @@ A setting of a node, such as a speed or a port. It belongs to that node and has 
 First it declares it: `self.declare_parameter('speed', 1.0)`. Then it reads it: `self.get_parameter('speed').value`. If you read it inside the callback, a change takes effect at once.
 @more parameters
 
-## paramfile: How does a parameter file look?
+## paramfile: What does a parameter file look like?
 It is YAML: the name of the node, then `ros__parameters:` with **two** underscores, then the settings. You load it with `--ros-args --params-file my.yaml`.
 @more parameters
 
@@ -194,7 +194,7 @@ A package with `ament_cmake`. The file in the folder `msg`, `srv` or `action`. `
 # code The code of a node
 
 ## steps: What are the steps of a node in Python?
-`rclpy.init()`, make the node, `rclpy.spin(node)`, and at the end `rclpy.shutdown()`. The node is a class that builds on `Node`. In `__init__` it makes its publishers, subscriptions and timers.
+`rclpy.init()`, make the node, `rclpy.spin(node)`, and at the end `rclpy.try_shutdown()`. Most programs also catch `KeyboardInterrupt`, so that Ctrl+C ends them quietly. The node is a class that builds on `Node`. In `__init__` it makes its publishers, subscriptions and timers.
 @more nodes
 
 ## spin: What does rclpy.spin() do?
@@ -248,7 +248,7 @@ It draws all nodes and topics, and shows who is connected with whom. It is the f
 @more rviz
 
 ## notmoving: The robot does not move. How do you search for the fault?
-From the outside to the inside. Do all nodes run? Is anything published on `/cmd_vel`, and are the values more than zero? Who listens to it? Are the name, the type and the QoS equal? Then the driver of the motors, and the power.
+From the outside to the inside. Do all nodes run? Is anything published on `/cmd_vel`, and are the values different from zero? Who listens to it? Are the name and the type the same, and does the QoS fit? Then the driver of the motors, and the power.
 @more debugging
 
 # model Robot models and frames
@@ -258,7 +258,7 @@ An XML file that describes a robot. *Links* are the rigid parts, *joints* are th
 @more urdf
 
 ## joints: Which types of joints are there?
-`fixed` does not move, `revolute` turns between two limits, `continuous` turns without an end, like a wheel, and `prismatic` slides. The rare ones are `floating` and `planar`.
+`fixed` does not move, `revolute` turns between two limits, `continuous` turns without end, like a wheel, and `prismatic` slides. The rare ones are `floating` and `planar`.
 @more urdf
 
 ## xacro: What is Xacro?
@@ -278,7 +278,7 @@ The part of ROS that knows where every coordinate frame is compared to the other
 @more frames
 
 ## odometry: What is odometry?
-The guess of the robot how far it has moved, usually from the turning of its wheels. Wheels slip, and the small errors add up. That is why a robot also needs a map or another sensor.
+The robot's own guess of how far it has moved, usually from the turning of its wheels. Wheels slip, and the small errors add up. That is why a robot also needs a map or another sensor.
 @more odometry
 
 # robots Maps, driving, arms
@@ -312,7 +312,7 @@ The list `ranges` with the distances, the angle of the first beam, the angle bet
 @more moveit
 
 ## dof: What are degrees of freedom?
-The number of independent movements. An arm needs six of them to bring its hand to any place in any direction. The small arm SO-101 has five, and the gripper.
+The number of independent movements. An arm needs six of them to bring its hand to any place in any direction. The small arm SO-101 has five, plus the gripper.
 @more moveit
 
 ## moveit: What is MoveIt 2?

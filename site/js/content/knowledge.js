@@ -158,7 +158,7 @@ export const PAIRS = [
   {
     about: 'Making a program known',
     a: [
-      '`ros2 run my_pkg talker` says: No executable found. The file `talker.py` is in the package. What is missing most likely?',
+      '`ros2 run my_pkg talker` says: No executable found. The file `talker.py` is in the package. What is most likely missing?',
       [
         'A line in `console_scripts` in `setup.py`, and then a new build',
         'A line in `package.xml`',
@@ -175,18 +175,18 @@ export const PAIRS = [
         'The node must be called `hear`',
         '`hear.py` is a package of its own',
       ],
-      'Left is the name for `ros2 run`, right are the file and the function.',
+      'On the left is the name for `ros2 run`, on the right are the file and the function.',
     ],
   },
   {
     about: 'Publisher and subscriber in Python',
     a: [
-      "What belongs into the gap?\n```py\nself.pub = self.____(String, 'chatter', 10)\n```",
+      "What belongs in the gap?\n```py\nself.pub = self.____(String, 'chatter', 10)\n```",
       ['`create_publisher`', '`new_publisher`', '`advertise`', '`publish`'],
       'The node makes the publisher once. After that you call `self.pub.publish(msg)`.',
     ],
     b: [
-      "What belongs into the gap?\n```py\nself.____(String, 'chatter', self.on_text, 10)\n```",
+      "What belongs in the gap?\n```py\nself.____(String, 'chatter', self.on_text, 10)\n```",
       ['`create_subscription`', '`create_subscriber`', '`subscribe`', '`listen`'],
       'The method is called `create_subscription`, and it gets the function that is called for every message.',
     ],
@@ -235,7 +235,7 @@ export const PAIRS = [
       'Links are the parts, joints connect them.',
     ],
     b: [
-      'Which type of joint does a wheel have, if it can turn without an end?',
+      'Which type of joint does a wheel have, if it can turn without end?',
       ['`continuous`', '`revolute`', '`fixed`', '`prismatic`'],
       '`revolute` has two limits, `continuous` has none.',
     ],
@@ -258,7 +258,7 @@ export const PAIRS = [
         'Two programs send different commands, and the robot obeys the last one',
         'The battery is empty',
         'The topic has the wrong type',
-        'Two robots are in the same network',
+        'Two robots are on the same network',
       ],
       'ROS has no priorities between publishers. One of the two probably sends zeros.',
     ],

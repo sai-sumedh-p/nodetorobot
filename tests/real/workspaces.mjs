@@ -2,23 +2,14 @@
 // the same fault, and are repaired with the same commands.
 // node tests/real/workspaces.mjs out [KIND]   writes out/workspaces.json (what to do, for
 // workspaces.py) and out/workspaces-sim.json (what the simulator answers).
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { rng } from '../../site/js/engine/util.js';
 import { WORKSPACES, write } from '../../site/js/content/workspaces.js';
+import { HOME, both, command, withFlag } from './scene.mjs';
 
-if (!process.execArgv.includes('--experimental-wasm-jspi') && typeof WebAssembly.Suspending !== 'function')
-  process.exit(
-    spawnSync(
-      process.execPath,
-      ['--experimental-wasm-jspi', '--no-warnings', fileURLToPath(import.meta.url), ...process.argv.slice(2)],
-      { stdio: 'inherit' },
-    ).status,
-  );
+withFlag(fileURLToPath(import.meta.url));
 const [out = 'out', only] = process.argv.slice(2);
 const SEEDS = [1, 2, 3, 4, 5, 6];
-const HOME = '/home/kit';
 
 /** A file system that only remembers texts, so the changes of a past can be written down. */
 class Notes {
@@ -41,14 +32,6 @@ class Notes {
     return Object.keys(files).length || gone.length ? [{ files, gone }] : [];
   }
 }
-const LASTS = /\bros2 (run|launch|topic pub -r)\b/;
-const command = (t, c) => ({
-  t,
-  c,
-  secs: /colcon build/.test(c) ? 170 : /rosdep|apt/.test(c) ? 120 : 25,
-  lasts: LASTS.test(c) && !/^timeout/.test(c),
-});
-
 /** One broken workspace as a list of things to do, the same for both computers. */
 export function scene(kind, no) {
   const r = rng(no * 104729 + 11);
@@ -97,92 +80,7 @@ export function scene(kind, no) {
   };
 }
 
-/** The simulator goes through a scene. */
-async function simulate(s) {
-  const { createMachine } = await import('../../site/js/engine/index.js');
-  await import('../../site/js/sim/index.js');
-  const { settle } = await import('../../site/js/engine/sched.js');
-  const { strip } = await import('../../site/js/engine/shell.js');
-  const { pythonHost } = await import('../lab.mjs');
-  const { DirectLink, PyClient } = await import('../../site/js/py/client.js');
-  const sys = createMachine({ epoch: 1798087304204 });
-  sys.py = new PyClient(sys, new DirectLink(await pythonHost()));
-  if (s.cpp) (await import('../cpphost.mjs')).attachCpp(sys);
-  sys.fs.rm(`${HOME}/.bashrc`);
-  for (const m of s.lacks) sys.missing.add(`laptop:py:${m}`);
-  const terms = new Map();
-  const open = async (k) => {
-    if (!terms.has(k)) {
-      const t = sys.newTty({ cols: 110, rows: 40 });
-      terms.set(k, t);
-      await t.boot();
-      await settle();
-    }
-    return terms.get(k);
-  };
-  const ask = async (t, c, { secs, lasts }) => {
-    if (t.busy) {
-      t.interrupt();
-      for (let i = 0; i < 100 && t.busy; i++) await sys.sched.run(50);
-    }
-    t.submit(c);
-    await settle(40);
-    const e = t.log.at(-1);
-    const end = sys.sched.now + (lasts ? 6000 : secs * 1000);
-    while (t.busy && sys.sched.now < end) {
-      await sys.sched.run(50);
-      if (s.cpp)
-        await new Promise((r) => {
-          setTimeout(r, 4);
-        });
-    }
-    return { c, code: e.code, stopped: t.busy, out: strip(e.out) };
-  };
-  const answers = [];
-  let k = 0;
-  for (const x of s.steps) {
-    if (x.files) {
-      for (const [p, t] of Object.entries(x.files)) sys.fs.put(p, t);
-      for (const p of x.gone) if (sys.fs.exists(p)) sys.fs.rm(p);
-    } else if (x.sh)
-      answers.push({
-        past: true,
-        ...(await ask(await open(`past${++k}`), `source /opt/ros/lyrical/setup.bash; ${x.sh}`, x)),
-        c: x.sh,
-      });
-    else if (x.stop) {
-      const t = await open(x.stop);
-      t.interrupt();
-      for (let i = 0; i < 100 && t.busy; i++) await sys.sched.run(50);
-    } else answers.push(await ask(await open(x.t), x.c, x));
-  }
-  const proof = [];
-  for (const x of s.proof) proof.push({ say: x.say, ...(await ask(await open(`proof${++k}`), x.c, x)) });
-  for (const p of [...sys.procs.values()]) p.signal('SIGKILL');
-  sys.py.dispose?.();
-  return { id: s.id, answers, proof };
-}
-
 const kinds = Object.keys(WORKSPACES).filter((k) => !only || only.split(',').includes(k));
 const scenes = kinds.flatMap((k) => SEEDS.map((n) => scene(k, n)));
-mkdirSync(out, { recursive: true });
-writeFileSync(`${out}/workspaces.json`, JSON.stringify(scenes, null, 1));
-const done = [];
-for (const s of scenes) done.push(await simulate(s));
-writeFileSync(
-  `${out}/workspaces-sim${only ? `-${only}` : ''}.json`,
-  JSON.stringify({ distro: 'simulator', scenes: done }, null, 1),
-);
-const good = done.filter((s) => s.proof.every((p) => new RegExp(p.say, 'm').test(p.out)));
-console.log(
-  `${scenes.length} scenes, ${done.reduce((n, s) => n + s.answers.length + s.proof.length, 0)} commands. Repaired in the simulator: ${good.length}.`,
-);
-for (const s of done)
-  if (!good.includes(s))
-    console.log(
-      `  ${s.id}: ${s.proof
-        .filter((p) => !new RegExp(p.say, 'm').test(p.out))
-        .map((p) => `${p.c} -> ${p.out.slice(-160).replace(/\n/g, ' | ')}`)
-        .join(' ;; ')}`,
-    );
+await both(scenes, out, 'workspaces', only);
 process.exit(0);

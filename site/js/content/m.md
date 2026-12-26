@@ -44,7 +44,7 @@ The launch file does the same with `Command(['xacro ', model])`. It puts the fin
 
 ## A block with a name
 
-Upper arm and lower arm only differ in a few words. A **macro** is a block with parameters:
+The upper arm and the lower arm differ only in a few words. A **macro** is a block with parameters:
 
 ```xml
 <xacro:macro name="segment" params="name parent at length color">
@@ -71,7 +71,7 @@ And this is how it is used:
 <xacro:segment name="upper" parent="base" at="0.08" length="0.20" color="blue"/>
 ```
 
-@do Put the macro into the file, and replace both joints and both links by two calls of it. The lower arm is 0.25 long, sits at 0.20 and is ivory.
+@do Put the macro into the file, and replace both joints and both links with two calls to it. The lower arm is 0.25 long, sits at 0.20 and is ivory.
 @hint First the macro, then <xacro:segment name="upper" .../> and <xacro:segment name="lower" parent="upper" .../>.
 @hint The base_link stays as it is.
 @solve do macro
@@ -113,7 +113,7 @@ Some arms of this kind carry a gripper, others do not. An **argument** is a prop
 
 # m2
 
-The motors know angles. You think in positions: "the cup on the left". Between the two stands a little geometry. You will write it yourself once, and then never have to be afraid of it again.
+The motors know angles. You think in positions: "the cup on the left". Between the two is a little geometry. You will write it yourself once, and then never have to be afraid of it again.
 
 ## From angles to a place
 
@@ -150,7 +150,7 @@ def inverse(x, z):
 
 ## Ask tf2
 
-The real arm runs in the background. Its shoulder and elbow stand at 0.3 and 1.2 now, all other joints at 0. Its shoulder is 0.16 m above the table.
+The real arm runs in the background. Its shoulder and elbow are at 0.3 and 1.2 now, all other joints at 0. Its shoulder is 0.16 m above the table.
 
 @do Let tf2 tell you where the hand is, and compare it with your formula.
 @run 2 python3 -c "from planar import forward; print(forward(0.3, 1.2))"
@@ -169,7 +169,7 @@ Now the other way round: the ball hangs at x = 0.45, z = 0.26. Which angles do w
 @ask For a point in the middle of the arm's reach, how many pairs of angles are there?
 - Exactly one
 + Two: elbow up, or elbow down
-- Endlessly many
+- Infinitely many
 - None
 @why Hold your hand still on the table and move your elbow. This is why it is harder than the forward direction: there can be two answers, or eight with six joints, or none at all.
 
@@ -231,7 +231,7 @@ You can bring the hand to a point. But **how** does it get there? Six joints, li
 
 ## Plan, then execute
 
-On the right side of the robot view is a small version of the panel you find in RViz. **Plan** only thinks: the orange shadow shows what would happen. **Execute** moves the arm.
+On the right side of the robot view, there is a small version of the panel that you find in RViz. **Plan** only thinks: the orange shadow shows what would happen. **Execute** moves the arm.
 
 @do Choose the goal ready, press Plan, watch the shadow, and press Execute.
 @solve do panel
@@ -264,7 +264,7 @@ if plan:
     moveit.execute(plan.trajectory, controllers=[])
 ```
 
-`up`, `ready` and `home` are names for fixed poses. They stand in the SRDF, a second file next to the URDF.
+`up`, `ready` and `home` are names for fixed poses. They are defined in the SRDF, a second file next to the URDF.
 
 @do Add the four steps to reach.py and run it. The arm has to go to up.
 @hint They go below the comment, at the same indentation.
@@ -335,7 +335,7 @@ There is a shelf in front of the arm. `reach_in.py` first moves the hand above i
 - The planner has made a mistake
 + In MoveIt's world there is no shelf
 - The controller was too fast
-- The shelf stands in the wrong place
+- The shelf is in the wrong place
 @why The planner did its job perfectly, in an empty world. A real robot fills this gap with a depth camera, or you describe the fixed things yourself. We will do that now.
 
 ## Describe the shelf
@@ -360,7 +360,7 @@ with moveit.get_planning_scene_monitor().read_write() as scene:
 
 @do Complete add_box() in reach_in.py with this block. Run it: the hand has to get in without touching the shelf.
 @hint add_box() is already called for every board. Only its body is missing.
-@hint Everything in the block belongs into the function, indented by four spaces.
+@hint Everything in the block belongs in the function, indented by four spaces.
 @solve do box
 @key 2 python3 reach_in.py
 
@@ -368,7 +368,7 @@ with moveit.get_planning_scene_monitor().read_write() as scene:
 
 What the robot sees and what it believes are two different things. In the 3D view, MoveIt's boxes are drawn in green around the real shelf.
 
-@ask In the view, one green box lies next to the board it should cover. What does that mean?
+@ask In the view, one green box is next to the board that it should cover. What does that mean?
 - Nothing, it is only a drawing
 + MoveIt has a wrong idea of the shelf and will bump into the real one
 - The board has been moved by the arm
@@ -377,7 +377,7 @@ What the robot sees and what it believes are two different things. In the 3D vie
 
 ## A centimetre of caution
 
-No measurement is exact. The shelf stands a few millimetres off, the arm bends a little.
+No measurement is exact. The shelf is a few millimetres off, the arm bends a little.
 
 @do Make every box 2 cm bigger in each direction, inside add_box(). Run it again.
 @hint size is a list of three numbers: [s + 0.02 for s in size]
@@ -520,7 +520,7 @@ The night shift tried it by hand and gave up: the shelf is narrow, and the cans 
 @hint Write a function pick(can) and a function place(ring), test them with one can, and only then loop over all three.
 @hint Tell MoveIt about the boards and all three cans before the first movement. Then it stays clear of the neighbours, too.
 @hint For each can: open, 14 cm in front of it, straight in, attach, close, lift by 2 cm, straight back out by 16 cm.
-@hint The rings are at the left side of the arm: hand='left'. Above the ring at z = 0.17, straight down to 0.05, open, detach, straight back by 12 cm.
+@hint The rings are on the left side of the arm: hand='left'. Above the ring at z = 0.17, straight down to 0.05, open, detach, straight back by 12 cm.
 @hint If a step returns False, the next one starts from the wrong place. Stop there: if not reach.go(...): raise SystemExit('stuck').
 @hint If you want to start again, use Restart in the bar above. It puts the cans back.
 @solve do clear

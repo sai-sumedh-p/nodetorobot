@@ -309,11 +309,97 @@ If you write `async def ask(self)`, you can `await` the call. The executor then 
 - future.add_done_callback(self.done)
 @why It waits for something that only the executor can deliver, from inside the executor. The same goes for client.call(), time.sleep() and any loop that waits for a flag set by another callback.
 
+## Write a job that takes time
+
+Now you can write a good **action server**. `fib_server.py` has a simple one. It calculates a list of numbers, one every half second. The `sleep` stands for real work, such as driving.
+
+- `ActionServer(self, Fibonacci, '/fibonacci', self.work)` makes ROS call `work` for every goal
+- `goal.request.order` is what somebody asked for
+- `goal.publish_feedback(...)` sends news on the way
+- `goal.succeed()` says how it ended, and `return` sends the result
+
+@do Stop router and run fib_server in terminal 1. Then send it a goal from terminal 2, and watch the news come in.
+@solve stop 1
+@run 1 ros2 run kit_py fib_server
+@run 2 ros2 action send_goal /fibonacci example_interfaces/action/Fibonacci "{order: 6}" --feedback
+@solve wait 3000
+
+## Let somebody cancel it
+
+Now send a goal with `order: 30`, and press Ctrl+C in terminal 2 after a moment. Terminal 1 goes on counting. There are two reasons: the server has never said that a goal may be cancelled, and its only thread is busy in `work`, so nobody hears the wish.
+
+Three changes help:
+
+1. Give `ActionServer(...)` one more argument, `cancel_callback=self.on_cancel`. The new method `on_cancel(self, goal)` returns `CancelResponse.ACCEPT`.
+2. In the loop, before each number, look at `goal.is_cancel_requested`. If it is true, call `goal.canceled()`, and return what is done so far.
+3. In `main`, use several threads: `rclpy.spin(FibServer(), executor=MultiThreadedExecutor())`.
+
+@do Make the three changes and run fib_server again. Then send a goal of 30 and cancel it with Ctrl+C. The answer has to be "Goal canceled."
+@solve stop 1
+@file ~/ros2_ws/src/kit_py/kit_py/fib_server.py
+```py
+import time
+
+import rclpy
+from example_interfaces.action import Fibonacci
+from rclpy.action import ActionServer, CancelResponse
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
+
+
+class FibServer(Node):
+    def __init__(self):
+        super().__init__('fib_server')
+        self.server = ActionServer(self, Fibonacci, '/fibonacci', self.work,
+                                   cancel_callback=self.on_cancel)
+
+    def on_cancel(self, goal):
+        return CancelResponse.ACCEPT
+
+    def work(self, goal):
+        numbers = [0, 1]
+        while len(numbers) <= goal.request.order:
+            if goal.is_cancel_requested:
+                goal.canceled()
+                self.get_logger().info('Cancelled')
+                return Fibonacci.Result(sequence=numbers)
+            time.sleep(0.5)  # a real robot would work here
+            numbers.append(numbers[-1] + numbers[-2])
+            self.get_logger().info(f'The next number is {numbers[-1]}')
+            goal.publish_feedback(Fibonacci.Feedback(sequence=numbers))
+        goal.succeed()
+        return Fibonacci.Result(sequence=numbers)
+
+
+def main():
+    rclpy.init()
+    rclpy.spin(FibServer(), executor=MultiThreadedExecutor())
+
+
+if __name__ == '__main__':
+    main()
+```
+@key 1 colcon build --symlink-install && ros2 run kit_py fib_server
+@key 2 ros2 action send_goal /fibonacci example_interfaces/action/Fibonacci "{order: 30}" --feedback
+@solve wait 2200
+@solve stop 2
+@solve wait 1500
+@hint Does it say "Failed to cancel goal"? Then on_cancel is missing, or it is not named in ActionServer(...).
+@hint Imports: CancelResponse from rclpy.action, MultiThreadedExecutor from rclpy.executors.
+@deep
+**Cancelling is only a request.** ROS never stops your function from outside. That would be dangerous, because an arm may be holding something. Your code decides when it is safe to stop, and then calls `goal.canceled()`.
+
+**Bad goals can be refused before the work begins.** `goal_callback=self.on_goal` lets you look at every goal first. Return `GoalResponse.ACCEPT` or `GoalResponse.REJECT`.
+
+**A type of your own** is a file `action/Name.action` in a package for interfaces, as in {{c5}}. It has three parts with `---` between them: goal, result, feedback. [Actions](#concepts/actions) shows more, also in C++.
+@end
+
 @recap
 - `spin()` runs one callback at a time, on one thread
 - Waiting inside a callback for another callback is a deadlock
 - `MultiThreadedExecutor` plus a separate callback group solves it
 - `call_async()` with a done callback avoids it altogether
+- An action server that can be cancelled needs a second thread, and has to look at `is_cancel_requested`
 @end
 
 # e4

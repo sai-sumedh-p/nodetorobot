@@ -2,7 +2,7 @@
 
 There is no ROS 2 in the browser. What answers in the terminal is a model that was
 written for learning. If it answers wrongly, people learn mistakes. So we measure how
-close it is, and publish what we find, also when it is not flattering.
+close it is, and publish what we find, even when it is not flattering.
 
 ![Every square is one of the 540 commands. Red ones differ from ROS 2 Lyrical](pictures/commands.svg)
 
@@ -12,14 +12,14 @@ close it is, and publish what we find, also when it is not flattering.
 
 | In agreement with the real ROS 2 | Lyrical | Jazzy | Humble |
 |:--|--:|--:|--:|
-| **All 540 commands**, today | 94.3 % | 77.6 % | 68.5 % |
+| **All 540 commands**, today | 94.8 % | 77.4 % | 68.3 % |
 | **134 fresh commands**, asked for the first time | 83.6 % | 78.4 % | 70.9 % |
 | The other 406 commands, before anything was corrected | 50.5 % | 48.3 % | 49.8 % |
 
 <!-- /short -->
 
 *In agreement* means that every line of the answer is the same, apart from times, process
-numbers and measured values. The simulator is made after **Lyrical**. The older
+numbers and measured values. The simulator is modelled on **Lyrical**. The older
 versions have other commands, other texts and other templates, so lower numbers are
 expected there. They tell you how much of what you see here fits an older installation.
 
@@ -73,19 +73,19 @@ How many of the commands agree:
 | components | 9 | 9 | 9 | 9 |
 | frames | 6 | 6 | 4 | 5 |
 | recordings | 7 | 6 | 1 | 1 |
-| a workspace | 25 | 23 | 17 | 17 |
+| a workspace | 25 | 24 | 17 | 17 |
 | help | 89 | 86 | 43 | 34 |
 | Python nodes | 14 | 12 | 9 | 5 |
 | quality of service | 15 | 15 | 12 | 12 |
 | launch files | 12 | 8 | 7 | 7 |
-| a program of my own | 9 | 4 | 4 | 3 |
+| a program of my own | 9 | 7 | 4 | 3 |
 | robot models | 7 | 7 | 6 | 4 |
 | settings from files | 13 | 12 | 11 | 10 |
 | drawn message types *(fresh)* | 50 | 49 | 50 | 47 |
 | settings of a stranger *(fresh)* | 20 | 20 | 19 | 15 |
 | two turtles *(fresh)* | 20 | 19 | 20 | 15 |
 | more mistakes *(fresh)* | 36 | 32 | 21 | 20 |
-| launch files with mistakes *(fresh)* | 8 | 8 | 8 | 8 |
+| launch files with mistakes *(fresh)* | 8 | 7 | 7 | 7 |
 
 <!-- /long -->
 
@@ -109,16 +109,72 @@ printed the definition of `CompressedImage`, and two marker types were mixed up 
 ## Differences that stay
 
 - `ros2 control` is always there, although it is a package of its own in the real ROS 2.
-- Long tracebacks of Python are shortened to the lines that help.
 - The simulated computer has its own set of packages. A list of all packages or of all types differs for that reason.
 - Humble and Jazzy have older texts. The simulator always speaks Lyrical.
+
+## Whole stories: broken workspaces and systems
+
+A learner does not ask single questions. A learner builds, makes a mistake, reads the message and repairs it. So
+two more comparisons play whole stories on both sides, command by command, in terminals that stay open:
+
+| | Lyrical | Jazzy | Humble |
+|:--|--:|--:|--:|
+| 72 broken workspaces, repaired with the commands from the site | 72 | 72 | 72 |
+| The answers on the way that agree, of 493 | 98.0 % | 94.1 % | 94.1 % |
+| The same before anything was corrected, of 424 | 77.1 % | 77.1 % | 77.1 % |
+| 64 systems, written on the site, that do what they should | 64 | 63 | 64 |
+
+- **[Broken workspaces](../tests/real/workspaces.mjs)**: twelve kinds of faults, six examples of each. A package that is
+  built and nowhere to be found, an old program that still runs, a header that CMake does not find, a dependency
+  that `package.xml` does not name.
+- **[Systems](../tests/real/exercises.mjs)**: the solutions of 26 exercises with several nodes, message types, services,
+  actions, parameters and launch files, three levels from the first step to the last, six packages from the node maker
+  in Python and C++, and 29 packages with a typical mistake in a message type. At the end, a real ROS 2 has to show
+  the connections, and the messages have to arrive. In the one that is missing, a command with a limit of four seconds
+  gave up before it had met the other nodes.
+- **[Mistakes in message types](../tests/messages.mjs)**: we also asked the original program that reads `.msg`, `.srv` and
+  `.action` files directly. In 162 of 162 cases, the simulator prints the same text, with the whole traceback.
+
+The first round found much that was wrong here: how `colcon` counts packages without `package.xml`, what `colcon test`
+says when there is no test, that a type inside a `.msg` file must not be written `geometry_msgs/msg/Point`, and that
+the build of a type with an unknown package ends with a `KeyError` of Python instead of a friendly sentence.
 
 ## Programs, not only commands
 
 Nine complete solutions of typical lab tasks were written on the site: publisher and subscriber, a service, an
-action, parameters, an own interface, a launch file, and turtlesim controlled from Python. The files ran in the
+action, parameters, an interface of its own, a launch file, and turtlesim controlled from Python. The files ran in the
 containers of Humble, Jazzy and Lyrical. All 27 runs gave the right result, checked there with the original tools:
 [files.mjs](../tests/real/files.mjs), [run.py](../tests/real/run.py).
+
+## Programs with mistakes
+
+What does a learner read after forgetting `self`, or after writing `1` where a field wants `1.0`? This decides whether
+the time in the simulator helps later. So we wrote **[189 small programs in Python](../tests/real/programs.mjs)**, most of
+them with one typical mistake, and ran them on both sides.
+
+| Lyrical | Same answer, line by line | Same last line, which names the mistake |
+|:--|--:|--:|
+| 110 programs, asked for the first time | 34 % | 60 % |
+| 79 more, written after the first corrections, asked for the first time | 73 % | 84 % |
+| **All 189 programs**, today | **95 %** | **99 %** |
+
+The first round was the worst result of all our comparisons. The simulator had shortened the tracebacks, and worded many
+errors in its own way. That was friendly, but not true. Now it prints the complete way of an error through `rclpy`, line
+by line. The lines come [from the original source](../tests/real/frames.py). On Jazzy and Humble, the last line is
+the same in 82 % and 68 % of the programs. The lines above it have other numbers there.
+
+What we had wrong, and learners would have noticed later:
+
+- An error in the work of an **action** does not stop the node. The real one writes it down, gives up the goal and goes on.
+- A **cancel request** needs a second thread, but no special callback group.
+- `self.get_logger().warn()` does not exist in Lyrical any more. Our own pages had used it. `warning()` works everywhere.
+- `rclpy.shutdown()` after Ctrl+C is an error in Jazzy and Humble, but not in Lyrical. `rclpy.try_shutdown()` works everywhere.
+- A parameter without a value cannot be declared.
+
+If a program uses a part of `rclpy` that the simulator does not have, it says exactly that.
+
+The answers of the real Lyrical are [kept in the project](../tests/data/programs-lyrical.json), and a
+[test](../tests/programs.mjs) compares every change of the simulator with them.
 
 ## What is not compared
 

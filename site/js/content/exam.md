@@ -138,7 +138,7 @@ if __name__ == '__main__':
 
 **What happens if you start the listener later?** It hears only what is sent from then on. The earlier messages are gone.
 
-**What must be equal, so that the two find each other?** The name of the topic and the type of the message. They do not have to know anything else about each other.
+**What has to be the same, so that the two find each other?** The name of the topic and the type of the message. They do not have to know anything else about each other.
 
 **How do you prove that they are connected?** `ros2 topic info /chatter --verbose` names both, `ros2 topic echo /chatter` shows the messages, and `rqt_graph` draws the picture.
 @end
@@ -234,7 +234,7 @@ if __name__ == '__main__':
 @debrief
 **What is the difference to a topic?** A topic goes on and on, and nobody answers. A service is one question and one answer.
 
-**Why does the client wait for the service first?** The server may start later, or not at all. Without `wait_for_service()` the question can get lost, and the program waits for ever.
+**Why does the client wait for the service first?** The server may start later, or not at all. Without `wait_for_service()` the question can get lost, and the program waits forever.
 
 **What does call_async() give back?** A *future*: a box in which the answer will be. `spin_until_future_complete` lets ROS work until it is there.
 
@@ -312,9 +312,9 @@ if __name__ == '__main__':
 
 **Why send the same command again and again?** A robot should stop when commands stop coming, for example because a program has crashed. Turtlesim stops after one second.
 
-**Why is the parameter read inside the timer?** So that a change takes effect at once, while the node runs. In `__init__` it would be read only one time.
+**Why is the parameter read inside the timer?** So that a change takes effect at once, while the node runs. In `__init__` it would be read only once.
 
-**How long does one round take?** The way is 2 π r, that is 12.6. At speed 1.0 it takes 12.6 seconds.
+**How long does one round take?** The distance is 2 π r, which is 12.6. At speed 1.0 it takes 12.6 seconds.
 @end
 
 # square
@@ -527,7 +527,7 @@ The workspace `~/ros2_ws` is there, and it is empty. You write no node in this t
 @goal ros2 launch lab6 twins.launch.py starts all three programs
 @goal mimic is connected to both turtles
 @goal The left turtle drives, and the right one copies it
-@hint The package: ros2 pkg create lab6 --build-type ament_python. The launch file belongs into a folder launch inside the package.
+@hint The package: ros2 pkg create lab6 --build-type ament_python. The launch file belongs in a folder called launch, inside the package.
 @hint The function has to be called generate_launch_description, and returns LaunchDescription([...]) with three Node(...) in it.
 @hint Node(package='turtlesim', executable='turtlesim_node', namespace='left')
 @hint remappings=[('/input/pose', '/left/turtle1/pose'), ('/output/cmd_vel', '/right/turtle1/cmd_vel')]
@@ -572,7 +572,7 @@ from glob import glob
 
 **What is the difference between a namespace and a remapping?** A namespace puts a name in front of everything that a node uses. A remapping changes one single name.
 
-**Why the line in setup.py?** `ros2 launch` looks into the installed package. `data_files` copies the launch file there.
+**Why the line in setup.py?** `ros2 launch` looks in the installed package. `data_files` copies the launch file there.
 
 **What happens with Ctrl+C?** The launch stops, and with it every program that it has started.
 @end
@@ -583,7 +583,7 @@ from glob import glob
 Describe a robot base with two wheels as a URDF, in the file `~/base.urdf`.
 
 - The link `base_link` is a box: 0.4 long, 0.3 wide and 0.1 high.
-- The links `left_wheel` and `right_wheel` are cylinders with a radius of 0.08 and a width of 0.04. One is at the left side of the box, one at the right side.
+- The links `left_wheel` and `right_wheel` are cylinders with a radius of 0.08 and a width of 0.04. One is on the left side of the box, one on the right side.
 - Each wheel is connected to `base_link` with a joint of the type `continuous`. It turns around the axis that points to the side.
 
 Check the file, show the robot, and turn both wheels.
@@ -595,7 +595,7 @@ The **Robot** view shows the model as soon as `robot_state_publisher` runs. On y
 
 @goal robot_state_publisher shows a robot with base_link and two wheels
 @goal Each wheel has a continuous joint around the y axis, one wheel on each side
-@goal The wheels lie in the right direction: they could roll forward
+@goal The wheels point in the right direction: they could roll forward
 @goal Both wheels have turned
 @hint In ROS, x points forward, y to the left and z up. The box is size="0.4 0.3 0.1". The left wheel is at y = +0.17, the right one at y = -0.17.
 @hint A cylinder stands upright, along z. To make a wheel of it, turn the picture: <origin rpy="1.5708 0 0"/> inside <visual>.

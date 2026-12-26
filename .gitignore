@@ -12,4 +12,4 @@ promo/*.mp4
 
 # Made from the documents with docs/scripts/pdf.mjs
 NodeToRobot-helpful-files.zip
-helpful-files/*.mp4
+helpful-files/**/*.mp4

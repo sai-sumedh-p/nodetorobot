@@ -197,7 +197,7 @@ export default async function container(root) {
       h(
         'p',
         {},
-        'A small robot with two wheels that runs at once, also without hardware: a base driver with a safety stop, a model for RViz, a launch file, settings, tests. Replace one function by your own motor code, and it drives for real.',
+        'A small robot with two wheels that runs at once, also without hardware: a base driver with a safety stop, a model for RViz, a launch file, settings, tests. Replace one function with your own motor code, and it drives for real.',
       ),
       h('h2', {}, 'How to start it'),
       h(
@@ -231,7 +231,7 @@ export default async function container(root) {
       h(
         'p',
         { class: 'fine' },
-        'The packages are built and tested in the simulated computer of this site. The container files follow the official documentation, but we have not run them on every system. If something does not start, please tell us on GitHub.',
+        'All kinds of projects, in Python and C++, for Lyrical and Jazzy, were built, tested and started with the real ROS 2 in Docker on a fresh Linux computer. Nobody has tried them on Windows or on a Mac yet. If something does not start, please tell us.',
       ),
       h(
         'p',

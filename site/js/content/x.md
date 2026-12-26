@@ -127,7 +127,7 @@ double turns = ticks / 1440;
 
 ## Lists and loops
 
-`std::vector` is the list of C++. All its entries have the same type, which stands in `< >`:
+`std::vector` is the list of C++. All its entries have the same type, which is written in `< >`:
 
 ```cpp
 std::vector<double> ranges = {1.2, 0.4, 3.0};
@@ -172,7 +172,7 @@ int main()
 @recap
 - `g++ file.cpp -o name` compiles, `./name` runs. After every change: compile again
 - Every name has a type: `int`, `double`, `bool`, `std::string`, `std::vector<double>`
-- Statements end with `;`, blocks stand in `{ }`
+- Statements end with `;`, blocks are in `{ }`
 - Read the first error first: file, line, column, reason
 - `5000 / 1440` is 3, `5000 / 1440.0` is 3.47
 @end
@@ -219,7 +219,7 @@ pub_ = create_publisher<std_msgs::msg::String>("beacon", 10);
 timer_ = create_wall_timer(500ms, [this]() { send(); });
 ```
 
-The message type stands in `< >`. `[this]() { send(); }` is a small function without a name, a **lambda**. It says: when the time comes, call my `send()`.
+The message type goes in `< >`. `[this]() { send(); }` is a small function without a name, a **lambda**. It says: when the time comes, call my `send()`.
 
 @do Fill the two gaps in beacon.cpp: create the publisher and the timer, and publish the message in send().
 @hint In the constructor go the two C++ lines from above.
@@ -365,7 +365,7 @@ sub_ = create_subscription<sensor_msgs::msg::Image>(
   "image", 10, [this](sensor_msgs::msg::Image::ConstSharedPtr msg) { on_image(msg); });
 ```
 
-`msg` is a **pointer**: not the picture itself, but the place where it lies. With a pointer you write an arrow instead of a point: `msg->width`.
+`msg` is a **pointer**: not the picture itself, but the place where it is. With a pointer you write an arrow instead of a dot: `msg->width`.
 
 `watcher.cpp` is nearly ready. A camera is running in the background.
 
@@ -428,7 +428,7 @@ int main(int argc, char ** argv)
 
 | You see | It means |
 |---|---|
-| `Image image` | an own picture. Passing one along **copies** it |
+| `Image image` | a picture of its own. Passing it along **copies** it |
 | `const Image & image` | the original under a second name. Nothing is copied, and you promise not to change it |
 | `ConstSharedPtr msg` | a pointer. Several can share one picture. It is deleted when the last one is gone |
 | `*msg` | from the pointer to the picture itself |
@@ -448,7 +448,7 @@ int main(int argc, char ** argv)
 double brightness(sensor_msgs::msg::Image image)
 ```
 
-It wants an own picture. So C++ makes a complete copy for each call, and throws it away at the end. Nothing warns you.
+It wants a picture of its own. So C++ makes a complete copy for each call, and throws it away at the end. Nothing warns you.
 
 @do Change brightness so that it takes the original, without a copy. Build and run again.
 @solve stop 1
@@ -460,7 +460,7 @@ It wants an own picture. So C++ makes a complete copy for each call, and throws 
 
 ## Two nodes in one program
 
-Between two programs, a message always has to be copied: it is packed, sent and unpacked. Two nodes in the **same** program can simply pass the picture on. `pipeline.cpp` has a camera and a viewer in one program, and both print where the picture lies in memory.
+Between two programs, a message always has to be copied: it is packed, sent and unpacked. Two nodes in the **same** program can simply pass the picture on. `pipeline.cpp` has a camera and a viewer in one program, and both print where the picture is in memory.
 
 @do Stop the watcher and start the pipeline. Compare the two addresses.
 @solve stop 1
@@ -510,7 +510,7 @@ RCLCPP_INFO(get_logger(), "sent %u x %u", image->width, image->height);
 
 # x4
 
-This node is complete enough for a real robot. It stands between the driver and the turtle and makes sure nobody drives too fast. It has a setting, a service, a class in its own files, and a test.
+This node is complete enough for a real robot. It sits between the driver and the turtle, and makes sure nobody drives too fast. It has a setting, a service, a class in its own files, and a test.
 
 ## A setting with a type
 
@@ -564,7 +564,7 @@ return result;
 @hint Replace the whole body of on_params() with the block above.
 @hint Stop, build and start the limiter in terminal 1. Use terminal 2 for ros2 param set.
 @deep
-The callback only runs because somebody holds on to it: `on_set_ = add_on_set_parameters_callback(...)`. Without storing the result, the callback is removed again at once. That is a classic: everything compiles, and nothing happens.
+The callback only runs because somebody holds on to it: `on_set_ = add_on_set_parameters_callback(...)`. Without storing the result, the callback is removed again at once. That is a classic mistake: everything compiles, and nothing happens.
 @end
 
 ## An emergency stop
@@ -698,7 +698,7 @@ The report shows both sides: `Write of size 4 ... by thread T1` and `Previous re
 
 ## Lock it
 
-A **mutex** is a key that only one thread can hold. Who wants it while it is taken has to wait. `std::lock_guard` takes the key, and gives it back at the end of the block, whatever happens:
+A **mutex** is a key that only one thread can hold. Whoever wants it while it is taken has to wait. `std::lock_guard` takes the key, and gives it back at the end of the block, whatever happens:
 
 ```cpp
 {
@@ -750,7 +750,7 @@ A leg, a drone or a fast arm needs its next command every 5 ms. Coming at 6 ms i
 
 ## Measure first
 
-`control.cpp` runs a loop 200 times per second. Every second it reports how punctual it was. A cycle counts as late when it starts more than 1 ms after its plan.
+`control.cpp` runs a loop 200 times per second. Every second it reports how punctual it was. A cycle counts as late when it starts more than 1 ms after its planned time.
 
 @do Build kit_rt, run the controller and watch the reports.
 @run 1 colcon build --packages-select kit_rt
@@ -806,7 +806,7 @@ The group, the timer and `rate_` are already there. Only the loop does not use t
 
 ## Get your memory beforehand
 
-No cycle is late any more. But the worst case still is about half a millisecond, for a few sums. `smooth()` needs room for its numbers, and each cycle creates 3 MB for it and throws them away again. Asking the system for memory takes time, and never the same time.
+No cycle is late any more. But the worst case is still about half a millisecond, for a few sums. `smooth()` needs room for its numbers, and each cycle creates 3 MB for it and throws them away again. Asking the system for memory takes time, and never the same time.
 
 Create the room once, before the loop starts, and use it again and again.
 
@@ -859,7 +859,7 @@ What helps: `colcon build --cmake-args -DCMAKE_CXX_FLAGS="-fsanitize=address"` m
 @hint Start it and wait. It dies before anybody has sent a command. What does on_timer() do with cmd_ at that moment?
 @hint A pointer without a value: if (!cmd_) return; before the first use.
 @hint A message comes from outside. Never trust its length: check msg.data.size() before you use [0] and [1].
-@hint last_text_ remembers where a text lies, not the text itself. When on_cmd() ends, that text is gone. Store it as a std::string.
+@hint last_text_ remembers where a text is, not the text itself. When on_cmd() ends, that text is gone. Store it as a std::string.
 @hint Wheel speed in rad/s is speed in m/s divided by the radius in metres. The radius is 36 mm. What is 36 / 1000 when both are whole numbers?
 @solve do repair
 @key 1 colcon build --packages-select kit_motor
@@ -876,7 +876,7 @@ Four mistakes, and all of them are typical for C++:
 
 1. **A pointer without a value.** `cmd_->linear` was used before the first command had arrived. A check, or a value to begin with, prevents it.
 2. **A list that was too short.** `data[1]` does not ask whether there is an entry 1. Everything that comes from outside can be empty.
-3. **A dangling pointer.** `const char *` only remembers a place. When the `std::string` it belonged to was gone, something else lay there. This is the nastiest one, because it often seems to work.
+3. **A dangling pointer.** `const char *` only remembers a place. When the `std::string` it belonged to was gone, something else was there. This is the nastiest one, because it often seems to work.
 4. **A division of whole numbers.** `36 / 1000` is 0, and the speed became infinite.
 
 AddressSanitizer shows the line for the first three. Build with it before you search for a crash by reading.

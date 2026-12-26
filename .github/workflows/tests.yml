@@ -28,7 +28,11 @@ jobs:
               run: node tests/all.mjs plays project physics tools trackhome robots stand download,
             }
           - { name: lab exam, run: node tests/exam.mjs }
-          - { name: computer, run: node tests/all.mjs shell git xacro cpp choose sandbox }
+          - { name: exercises 1, run: node tests/exercises.mjs report decide inspect three hard exam }
+          - { name: exercises 2, run: node tests/exercises.mjs stop ask job repair }
+          - { name: mistakes in exercises, run: node tests/exercises.mjs mistakes:1/1 }
+          - { name: node maker, run: node tests/nodemaker.mjs }
+          - { name: computer, run: node tests/all.mjs shell git messages programs xacro cpp choose sandbox }
           - { name: site, run: node tests/all.mjs account feedback course report search site routes }
           - { name: build, run: npm ci --ignore-scripts=false && npx prettier --check . && npm run build }
           - {

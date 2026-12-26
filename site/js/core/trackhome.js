@@ -42,7 +42,7 @@ const REAL = {
       'sudo apt update && sudo apt install -y ros-$ROS_DISTRO-moveit ros-$ROS_DISTRO-moveit-resources-panda-moveit-config',
       'ros2 launch moveit_resources_panda_moveit_config demo.launch.py',
     ],
-    'In RViz, pull the hand to another place and press "Plan & Execute". Then put a box into the way, as in level 11.4.',
+    'In RViz, pull the hand to another place and press "Plan & Execute". Then put a box in the way, as in level 11.4.',
     'https://moveit.picknik.ai/',
   ],
 };

@@ -30,7 +30,7 @@ export function reports(root) {
     const at = placeOf(r.page);
     const box = h(
       'article',
-      { class: `report${r.state === 'done' ? ' done' : ''}` },
+      { class: `sent${r.state === 'done' ? ' done' : ''}` },
       h('h2', {}, `Report ${r.id}`),
       h(
         'p',
@@ -39,7 +39,7 @@ export function reports(root) {
         at && ' · ',
         at && h('a', { href: at }, r.page.replace(/\s*\(.*?\)/, '')),
       ),
-      h('p', { class: 'report-text' }, r.text),
+      h('p', { class: 'sent-text' }, r.text),
       r.answer && h('p', {}, 'Would like an answer: ', h('b', {}, r.answer)),
       r.facts && h('details', {}, h('summary', {}, 'What came with it'), h('pre', { tabindex: 0 }, r.facts)),
       h(

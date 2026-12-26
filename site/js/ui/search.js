@@ -12,6 +12,7 @@ import { COMMANDS, GLOSSARY } from '../content/commands.js';
 import { ERRORS, decodeAll } from '../content/errors.js';
 import { MAN } from '../content/man.js';
 import { TASKS } from '../content/examlist.js';
+import { EXERCISES } from '../content/exerciselist.js';
 import { challenges } from '../content/challenges.js';
 import { go as visit } from '../core/go.js';
 import { asset } from '../core/where.js';
@@ -36,6 +37,18 @@ const PAGES = [
     'certificate xp save load file account sign in report',
   ],
   ['Check a report', 'See what somebody has done, and run their programs again', 'verify', 'proof portfolio'],
+  [
+    'Write your own nodes',
+    'Say what a node should do, and get a package that works, every line explained',
+    'write',
+    'node maker generator template create new package publisher subscriber service action parameter python cpp boilerplate',
+  ],
+  [
+    'Exercises',
+    'Whole systems to write from an empty folder, checked for you',
+    'exercises',
+    'exercise question practice problem lab assignment homework three nodes custom message solution mock exam test clock timer',
+  ],
   ['Sandbox', 'A whole ROS 2 computer without a task', 'sandbox', 'terminal playground try free'],
   [
     'Practise for a lab exam',
@@ -52,6 +65,18 @@ const PAGES = [
     'sources real simulation licence',
   ],
 ];
+// Words that people search for when they need such an exercise.
+const EXERCISE = {
+  report: 'publisher custom message msg nested geometry_msgs rclpy lab question',
+  decide: 'subscriber publisher threshold limit parameter guard monitor lab question',
+  repair: 'debug fix broken program error traceback exception mistakes bug find lab question',
+  inspect: 'ros2 node topic param doctor cli commands qos duplicate name lab question',
+  three: 'publisher subscriber logger custom message msg parameter guard three node system lab question',
+  stop: 'emergency stop obstacle range twist pose bool interlock safety monitor lab question',
+  ask: 'service client server custom srv lab question',
+  job: 'action server custom action feedback cancel lab question',
+  hard: 'watchdog timeout latched stop reset trigger qos transient local yaml launch safety lab question',
+};
 // What lab lists call these programs.
 const EXAM = {
   commands: 'lab turtlesim spawn bag command line tools',
@@ -90,6 +115,8 @@ export async function index() {
   for (const c of (await challenges()).values())
     add('Challenge', c.title, c.goal, `#challenge-${c.id}`, c.what, 1);
   for (const [k, [t, x]] of Object.entries(TASKS)) add('Exam program', t, x, `#exam-${k}`, EXAM[k], 2);
+  for (const [k, [t, x]] of Object.entries(EXERCISES))
+    add('Exercise', t, x, `#exercise-${k}`, EXERCISE[k], 2);
   for (const [k, v] of Object.entries(FAULTS))
     add(
       WORKSPACES[k] ? 'Broken workspace' : 'Broken robot',

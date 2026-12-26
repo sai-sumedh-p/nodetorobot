@@ -16,6 +16,9 @@ export class Session extends Emitter {
     this.ms = 0;
     this.over = false;
     this.answers = new Map();
+    this.sheet = new Map();
+    /** In an exam, nothing moves on and no answer is judged before the work is handed in. */
+    this.hold = false;
   }
 
   async start({ files = null, at = 0 } = {}) {
@@ -87,7 +90,21 @@ export class Session extends Emitter {
     if (this.over || !this.step) return false;
     const { step } = this;
     let ok = false;
-    if (step.checks) {
+    if (step.sheet) {
+      // Some lines of a sheet are not questions, but something to do.
+      step.sheet.forEach((x, i) => {
+        if (!x.check || this.sheet.get(i)?.right) return;
+        try {
+          if (!x.check(this.ctx)) return;
+        } catch (e) {
+          this.oops(e);
+          return;
+        }
+        this.sheet.set(i, { value: '', right: true });
+        this.emit('part', i);
+      });
+      ok = step.sheet.every((_, i) => this.sheet.get(i)?.right);
+    } else if (step.checks) {
       let n = 0;
       this.passed ??= new Set();
       step.checks.forEach((c, i) => {
@@ -115,8 +132,20 @@ export class Session extends Emitter {
         this.oops(e);
       }
     }
-    if (ok) this.advance();
+    if (ok && !this.hold) this.advance();
     return ok;
+  }
+  /** The end of an exam: how many goals or questions of this step are right? */
+  handIn() {
+    this.hold = false;
+    const { step } = this;
+    if (step.sheet)
+      for (const [i, x] of this.sheet) if (x.right === null) x.right = !!step.sheet[i].ok(x.value);
+    const of = (step.sheet || step.checks).length;
+    const got = step.sheet
+      ? [...this.sheet.values()].filter((x) => x.right).length
+      : (this.passed?.size ?? 0);
+    return { got, of };
   }
   oops(e) {
     this.lastError = e;
@@ -133,6 +162,40 @@ export class Session extends Emitter {
       this.emit('wrong', i);
     }
     return ok;
+  }
+  /** Writes an answer into a sheet of questions. Returns whether it is right. */
+  write(i, value) {
+    const x = this.step?.sheet?.[i];
+    if (!x?.ok) return false;
+    if (this.hold) {
+      this.sheet.set(i, { value, right: null });
+      return null;
+    }
+    const right = !!x.ok(value);
+    if (!right) this.hints++;
+    this.sheet.set(i, { value, right });
+    this.emit('part', i);
+    return right;
+  }
+  /**
+   * The table of the messages: which node sends, and which one receives? cells is
+   * { topic: { type, node: 'sends' | 'receives' | '' } }. Returns what is wrong: [[topic, column], ...].
+   */
+  fill(cells) {
+    const t = this.step?.table;
+    if (!t) return [];
+    const wrong = [];
+    for (const { topic, type, sends, gets } of t.topics) {
+      const c = cells[topic] || {};
+      if (c.type !== type) wrong.push([topic, 'type']);
+      for (const n of t.nodes) {
+        const want = sends.includes(n) ? 'sends' : gets.includes(n) ? 'receives' : '';
+        if ((c[n] || '') !== want) wrong.push([topic, n]);
+      }
+    }
+    if (wrong.length) this.hints++;
+    else this.advance();
+    return wrong;
   }
   advance() {
     const was = this.at;

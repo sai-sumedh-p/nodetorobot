@@ -47,7 +47,7 @@ A workspace is just a folder with a folder called `src` in it. Your packages go 
 
 ## Find your way around
 
-Open the **Code** view and look into the new package. `package.xml` says who made it and what it needs. The inner folder `kit_py` holds your code. `setup.py` says how to install it.
+Open the **Code** view and look at the new package. `package.xml` says who made it and what it needs. The inner folder `kit_py` holds your code. `setup.py` says how to install it.
 
 @ask You add a second program to the package. Which file has to know about it, so that ros2 run can find it?
 - package.xml
@@ -205,7 +205,7 @@ The terminals here are already in your workspace and source it when they open.
 @do Build the workspace and run your beacon in terminal 1.
 @run 1 colcon build
 @run 1 ros2 run kit_py beacon
-@hint If Python complains, read the last line of the error first. It names the problem. The lines above say where.
+@hint If Python complains, read the last line of the error first. It names the problem. Then go up to the lowest line with your own file: there it happened. The lines from /opt/ros between them are not your mistake.
 @deep
 Watch the Code view while it runs. The lines of `tick` light up each time the timer fires. Between two ticks your program does nothing at all. That is normal: a good node sleeps until something happens.
 @end
@@ -235,10 +235,44 @@ Make the beacon faster: five times a second. Change the timer, then build and st
 @hint Five times a second is every 0.2 seconds.
 @hint Stop the old node with Ctrl+C, build, then run it again. A running node never picks up changes.
 
+## End it quietly
+
+Ctrl+C stops the node, but with a long message. Its last line is `KeyboardInterrupt`, and that is only Python's word for Ctrl+C. Most programs catch it. So you find these lines in almost every example:
+
+```py
+def main():
+    rclpy.init()
+    node = Beacon()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+```
+
+`except KeyboardInterrupt` says what happens after Ctrl+C: nothing. The lines below `finally` run in every case, also after an error.
+
+@do Write main() in this way and start the beacon again. Then stop it with Ctrl+C. It has to end without an error message.
+@solve stop 1
+@solve sub ~/ros2_ws/src/kit_py/kit_py/beacon.py     rclpy.spin(node) =>     try:\n        rclpy.spin(node)\n    except KeyboardInterrupt:\n        pass\n    finally:\n        node.destroy_node()\n        rclpy.try_shutdown()
+@key 1 ros2 run kit_py beacon
+@solve wait 1200
+@solve stop 1
+@solve wait 400
+@hint You do not have to build this time, because of the links. Starting it again is enough.
+@deep
+**Why `try_shutdown()` and not `shutdown()`?** Ctrl+C has already closed ROS at that point. Lyrical does not mind if you close it again. Jazzy and Humble stop with the error "rcl_shutdown already called". `try_shutdown()` works in every version.
+
+**Do you need all this?** Not for the work itself. A node that ends with `KeyboardInterrupt` has done nothing wrong. The programs in this course leave these lines out, so that you see more of what matters. In an exam or in your own project, write them.
+@end
+
 @recap
 - A node is a class: set things up in `__init__`, react in callbacks
 - `create_publisher(type, topic, 10)` and `publish(msg)`
 - `create_timer(seconds, callback)` for anything regular
+- `try`, `except KeyboardInterrupt` and `rclpy.try_shutdown()` end it quietly
 - Edit, build, restart: in that order, every time
 @end
 
@@ -261,7 +295,7 @@ There is no loop and no waiting in your code.
 + You hand over the function itself, so that ROS can call it later
 - The brackets are added automatically
 - Because it has no arguments
-@why With brackets you would call it right now, once, and hand over its result. Leaving them off is one character that beginners lose an evening to.
+@why With brackets you would call it right now, once, and hand over its result. Those two characters have cost many beginners an evening.
 
 ## Write the callback
 
@@ -538,6 +572,8 @@ ament_package()
 @hint Build one package with: colcon build --packages-select kit_interfaces
 @deep
 `package.xml` needs one unusual line, `<member_of_group>rosidl_interface_packages</member_of_group>`. Without it the build stops with a clear message. Have a look at the file: it lists what is needed to *generate* the code and what is needed to *run* it.
+
+A field can have a type of another package, for example `geometry_msgs/Point goal`. Then `CMakeLists.txt` also needs `find_package(geometry_msgs REQUIRED)`, and `DEPENDENCIES geometry_msgs` as the last line inside `rosidl_generate_interfaces`. [Messages and types](#concepts/messages) shows every file.
 @end
 
 ## Check that ROS knows it
@@ -631,10 +667,77 @@ if __name__ == '__main__':
 @do Ask for a place outside the window and check that the driver refuses.
 @key 2 ros2 service call /drive_to kit_interfaces/srv/DriveTo "{x: 50.0, y: 2.0}"
 
+## Ask from a program
+
+`ros2 service call` is for people. A program asks with a **client**, and the four steps are always the same:
+
+```py
+client = node.create_client(DriveTo, '/drive_to')
+client.wait_for_service()
+future = client.call_async(request)
+rclpy.spin_until_future_complete(node, future)
+```
+
+The question goes out at once, but the answer comes later. Until then, `future` is like an empty box. `spin_until_future_complete` lets ROS work until the answer is in the box, and `future.result()` takes it out.
+
+The place comes from the terminal. After `ros2 run kit_py send_turtle 8 3`, the list `sys.argv` holds the name of the program, then `'8'` and `'3'`. They are text, so `float(sys.argv[1])` makes a number of the first one.
+
+@do Finish send_turtle.py: make the client, fill in the request, send it, and log the answer.
+@hint The request is an object, too: request = DriveTo.Request(). Then set request.x and request.y.
+@hint The four lines from the text above fit as they are. The answer has the fields of your .srv file: future.result().message.
+@file ~/ros2_ws/src/kit_py/kit_py/send_turtle.py
+```py
+import sys
+
+import rclpy
+from kit_interfaces.srv import DriveTo
+
+
+def main():
+    rclpy.init()
+    node = rclpy.create_node('send_turtle')
+    client = node.create_client(DriveTo, '/drive_to')
+    client.wait_for_service()
+
+    request = DriveTo.Request()
+    request.x = float(sys.argv[1])
+    request.y = float(sys.argv[2])
+    future = client.call_async(request)
+    rclpy.spin_until_future_complete(node, future)
+
+    node.get_logger().info(future.result().message)
+
+
+if __name__ == '__main__':
+    main()
+```
+@deep
+**This program may wait,** because it has nothing else to do. Inside a callback, the same line stops the whole node: {{e3}} shows why, and what helps.
+
+**What if the server is not running?** `wait_for_service()` waits forever and says nothing. With `client.wait_for_service(timeout_sec=1.0)` it gives up after a second and returns `False`. So good programs wait in a loop, and write a line each time.
+@end
+
+## Send the turtle with it
+
+A new program needs its line in `setup.py`, and then a build. `driver` can go on running in terminal 1.
+
+@do List send_turtle in setup.py and build. Then send the turtle to (8, 3) with your own program.
+@add ~/ros2_ws/src/kit_py/setup.py after 'driver = kit_py.driver:main',
+```
+            'send_turtle = kit_py.send_turtle:main',
+```
+@key 2 colcon build --symlink-install
+@key 2 source install/setup.bash
+@key 2 ros2 run kit_py send_turtle 8 3
+@solve wait 6000
+@hint Does it say "No executable found"? Then the line in setup.py is missing, or you have not built since you added it.
+@hint Does nothing happen? Then driver is not running, and the client waits for it.
+
 @recap
 - Interfaces go into their own `ament_cmake` package
 - `rosidl_generate_interfaces` turns `.msg`, `.srv` and `.action` files into code
 - `create_service(type, name, callback)`, and the callback must return the response
+- A client: `create_client`, `wait_for_service`, `call_async`, then spin until the answer is there
 - Source again after building new interfaces, in every terminal that uses them
 @end
 
@@ -786,11 +889,83 @@ def generate_launch_description():
 @hint You need two more imports: DeclareLaunchArgument from launch.actions, LaunchConfiguration from launch.substitutions.
 @hint Pass the value with := and no spaces.
 
+## Settings from a file
+
+A real node has twenty settings, and people change them often. They go into a YAML file, usually in a folder `config` in the package:
+
+```yaml
+go_to:
+  ros__parameters:
+    goal_x: 5.0
+    goal_y: 9.0
+```
+
+The first line is the name of the node, and the second line is always `ros__parameters`. Then two things are left to do. The folder has to be installed, with one more line in `setup.py`:
+
+```py
+('share/' + package_name + '/config', glob('config/*.yaml')),
+```
+
+And the launch file has to find the installed file:
+
+```py
+share = get_package_share_directory('kit_py')
+settings = os.path.join(share, 'config', 'patrol.yaml')
+```
+
+Now the node gets the file and no numbers: `parameters=[settings]`.
+
+@do Write config/patrol.yaml, install it, and give it to go_to in the launch file. The turtle has to end at (5, 9).
+@solve stop 1
+@file ~/ros2_ws/src/kit_py/config/patrol.yaml
+```yaml
+go_to:
+  ros__parameters:
+    goal_x: 5.0
+    goal_y: 9.0
+```
+@add ~/ros2_ws/src/kit_py/setup.py after ('share/' + package_name, ['package.xml']),
+```
+        ('share/' + package_name + '/config', glob('config/*.yaml')),
+```
+@file ~/ros2_ws/src/kit_py/launch/patrol.launch.py
+```py
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+
+def generate_launch_description():
+    share = get_package_share_directory('kit_py')
+    settings = os.path.join(share, 'config', 'patrol.yaml')
+    return LaunchDescription([
+        Node(package='turtlesim', executable='turtlesim_node',
+             parameters=[{'background_r': 120}]),
+        Node(package='kit_py', executable='go_to', parameters=[settings]),
+    ])
+```
+@key 1 colcon build --symlink-install
+@key 1 ros2 launch kit_py patrol.launch.py
+@solve wait 6000
+@hint In the Code view, "New file" also makes the folder: write ~/ros2_ws/src/kit_py/config/patrol.yaml.
+@hint Two imports are new: os, and get_package_share_directory from ament_index_python.packages.
+@hint Does the turtle go somewhere else? Then the first line of the file is not the name of the node. ROS ignores such a file without a word.
+@deep
+**Why not the path in `src`?** It works on your computer, and nowhere else. `get_package_share_directory` finds the file wherever the package is installed.
+
+**Several nodes, one file.** Write one block for each node. `/**:` in the place of a name means every node.
+
+**A file and single values.** In `parameters=[settings, {'kp': 2.0}]`, the later one wins.
+@end
+
 @recap
 - A launch file returns a `LaunchDescription` with a list of actions
-- It must be installed through `data_files` in `setup.py`
+- It must be installed through `data_files` in `setup.py`, and so must every YAML file
 - `parameters=[{...}]` sets parameters, `namespace=` and `remappings=` work too
 - `DeclareLaunchArgument` and `name:=value` make it adjustable
+- `get_package_share_directory` finds the settings wherever the package is installed
 @end
 
 # c7
@@ -927,7 +1102,7 @@ setup(
 @debrief
 You built a complete ROS 2 package from an empty folder: a node with a subscription, two publishers, a timer and a live parameter, plus a launch file that starts the whole system.
 
-This is the shape of most robot software. The state (`which corner is next`) lives in the class. Callbacks are short. Settings are parameters. One command starts it all.
+This is the shape of most robot software. The state (which corner is next) lives in the class. Callbacks are short. Settings are parameters. One command starts it all.
 
 Two things worth keeping: move on to the next corner when you are *close enough*, because an exact position is never reached. And read parameters where you use them, so the robot can be tuned while it works.
 @end

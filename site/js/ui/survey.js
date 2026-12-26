@@ -71,7 +71,7 @@ export function survey(root) {
         }),
       ),
       h('h2', {}, 'Ten statements'),
-      h('p', {}, 'Do not think long. Take what comes to mind first.'),
+      h('p', {}, 'Do not think too long. Take what comes to mind first.'),
       SUS.map((t, i) =>
         choice(
           `sv-s${i}`,

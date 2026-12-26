@@ -234,7 +234,7 @@ text 586,178 "knows ros2" anchor=middle size=15
 @end
 Installing ROS 2 puts it into the folder `/opt/ros/lyrical`. Your terminal does not look there by itself. The file `setup.bash` contains the paths, and `source` reads them into the terminal that is open right now. Only this one. The next terminal starts empty again.
 
-So one line belongs into the file `~/.bashrc`, which every new terminal reads:
+So one line belongs in the file `~/.bashrc`, which every new terminal reads:
 
 ```sh
 echo "source /opt/ros/lyrical/setup.bash" >> ~/.bashrc
@@ -277,7 +277,7 @@ And this is why your terminals here already know ROS 2.
 - **It works in the terminal but not on boot, in cron or in VS Code.** Those do not read `~/.bashrc`. They must source by themselves. See [Running without you](#concepts/deploy).
 
 @deep what exactly is set, and in which order
-`setup.bash` changes four search paths: `PATH` (programs), `PYTHONPATH` (Python modules), `LD_LIBRARY_PATH` (libraries for C++) and `AMENT_PREFIX_PATH` (packages). The folder that was sourced last stands in front, and the first hit wins. That is all the magic behind overlays.
+`setup.bash` changes four search paths: `PATH` (programs), `PYTHONPATH` (Python modules), `LD_LIBRARY_PATH` (libraries for C++) and `AMENT_PREFIX_PATH` (packages). The folder that was sourced last comes first, and the first hit wins. That is all the magic behind overlays.
 
 Other shells have their own files: `setup.zsh`, `setup.sh`, on Windows `setup.bat` and `setup.ps1`. Lyrical added `setup.fish`.
 
@@ -330,7 +330,7 @@ rosdep install --from-paths src --ignore-src -y
 Ubuntu protects its own Python. This message is not a bug.
 @see !externally-managed-environment
 @try 1 mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src && ros2 pkg create kit_talk --dependencies rclcpp std_msgs && cd ~/ros2_ws
-A package that needs two others. They stand in its `package.xml`.
+A package that needs two others. Its `package.xml` names them.
 @see going to create a new package
 @try 1 rosdep install --from-paths src --ignore-src -y
 Let rosdep check the workspace. (Nothing is really installed in this demo.)
@@ -370,7 +370,7 @@ source venv/bin/activate
 pip install some-library
 ```
 
-Use the Python of the system. Conda brings its own Python, and `rclpy` from `apt` does not fit to it. (RoboStack is the way to have both: ROS 2 itself as conda packages.) One trap remains: `ros2 run` starts your program with the Python that is written in its first line, and that is `/usr/bin/python3`. Two lines in the `setup.cfg` of your package change this to whatever is active:
+Use the Python of the system. Conda brings its own Python, and `rclpy` from `apt` does not fit it. (RoboStack is the way to have both: ROS 2 itself as conda packages.) One trap remains: `ros2 run` starts your program with the Python that is written in its first line, and that is `/usr/bin/python3`. Two lines in the `setup.cfg` of your package change this to whatever is active:
 
 ```ini
 [build_scripts]
@@ -385,7 +385,7 @@ A project with several repositories keeps a list, usually named `project.repos`.
 - `sudo pip install --break-system-packages pyserial`
 + `sudo apt install python3-serial`
 - Install an older Ubuntu
-@why Many Python libraries exist as Ubuntu packages with the name `python3-...`. They fit to the rest of the system and are kept up to date.
+@why Many Python libraries exist as Ubuntu packages with the name `python3-...`. They fit the rest of the system and are kept up to date.
 @next packages docker versions
 @doc ROS-Framework/client-libraries/Working-with-Client-Libraries/Rosdep | Managing dependencies with rosdep
 @doc Developer-Tools/Build/Using-Python-Packages | Using Python packages with ROS 2
@@ -500,9 +500,9 @@ class Greedy(Node):
         self.create_timer(3.0, self.slow)
 
     def slow(self):
-        self.get_logger().warn('slow work begins, everybody waits')
+        self.get_logger().warning('slow work begins, everybody waits')
         time.sleep(2.0)
-        self.get_logger().warn('slow work is done')
+        self.get_logger().warning('slow work is done')
 
 
 def main():
@@ -521,7 +521,7 @@ if __name__ == '__main__':
 
 - **`time.sleep()` or a long loop in a callback.** The node is deaf during that time. Use a timer, or a thread of its own.
 - **`while True:` instead of a timer.** The program never gets to `spin`, so no message ever arrives.
-- **Brackets too many.** `create_timer(1.0, self.tick)` hands over the function. `create_timer(1.0, self.tick())` calls it right now and hands over the result, which is `None`.
+- **Too many brackets.** `create_timer(1.0, self.tick)` hands over the function. `create_timer(1.0, self.tick())` calls it right now and hands over the result, which is `None`.
 - **Waiting for a service inside a callback.** The answer needs the same worker that is waiting. See [Executors](#concepts/executors).
 
 @deep what spin does, timers that fall behind, and callbacks of a message that is already old
@@ -529,7 +529,7 @@ if __name__ == '__main__':
 
 `rclpy.spin_once(node, timeout_sec=0.1)` does one round. You need it when another library already owns the main loop, for example a window toolkit.
 
-If a timer callback takes longer than its period, the missed calls are not made up. The timer jumps to the next regular moment. A timer is regular on average, not exact: expect fractions of a millisecond of shaking in C++ on a calm computer, a few milliseconds in Python, and much more under load. See [Real-time](#concepts/realtime).
+If a timer callback takes longer than its period, the missed calls are not made up. The timer jumps to the next regular moment. A timer is regular on average, not exact: expect a jitter of fractions of a millisecond in C++ on a calm computer, of a few milliseconds in Python, and much more under load. See [Real-time](#concepts/realtime).
 
 Messages wait in the line of the subscriber. A slow callback with depth 10 therefore works on data that is up to ten messages old. For driving, that is dangerous. Use depth 1 and always take the newest: old positions have no value.
 
@@ -639,7 +639,7 @@ You can write launch files in Python, XML or YAML. **For most robots XML is enou
 
 - **`file 'x.launch.py' was not found in the share directory`.** The file is not installed. List the `launch` folder in `setup.py` or `CMakeLists.txt`, and [build](#concepts/packages).
 - **`print()` shows nothing useful.** The launch file only *describes* what will happen. An argument has no value yet while the file is read. Use `LogInfo`, or an `OpaqueFunction`.
-- **Waiting by `sleep` until another node is ready.** It works until the computer is busy. Let nodes wait for each other themselves (`wait_for_service`), or use [lifecycle nodes](#concepts/lifecycle).
+- **Waiting with `sleep` until another node is ready.** It works until the computer is busy. Let nodes wait for each other themselves (`wait_for_service`), or use [lifecycle nodes](#concepts/lifecycle).
 
 @deep how a launch file is read, groups, containers, and large projects
 `generate_launch_description` returns a list of *actions*. The launch system then works through it. Everything written with `LaunchConfiguration` or another *substitution* is filled in only at that moment, which is why you cannot use it in a Python `if`. `OpaqueFunction` gives you a normal function that runs late enough to see the values.
@@ -648,7 +648,7 @@ You can write launch files in Python, XML or YAML. **For most robots XML is enou
 
 `ComposableNodeContainer` loads several C++ nodes into one process. See [Components](#concepts/composition).
 
-Every node writes to the screen only with `output='screen'`, otherwise into the log folder `~/.ros/log`. For nodes started by launch the default sends warnings and errors to the screen too. `emulate_tty=True` brings the colours back.
+A node writes to the screen only with `output='screen'`, otherwise to the log folder `~/.ros/log`. For nodes started by launch the default sends warnings and errors to the screen too. `emulate_tty=True` brings the colours back.
 
 For a large robot, keep three levels: one file per device, one per subsystem, and one *bringup* file at the top with only a few arguments (`sim`, `rviz`, `robot_name`). Keep the numbers in YAML files, not in the launch files.
 
@@ -711,7 +711,7 @@ class Talkative(Node):
         log = self.get_logger()
         log.debug('raw value 1023')
         log.info('driving to shelf 3')
-        log.warn('battery is low: 11 %')
+        log.warning('battery is low: 11 %')
         log.error('motor does not answer', throttle_duration_sec=5.0)
 
 
@@ -764,6 +764,7 @@ int main(int argc, char ** argv)
 ## Mistakes people make
 
 - **`print()` in a node.** It has no time and no name, does not reach `/rosout`, and under `ros2 launch` it often appears late.
+- **`warn()` in Python.** Lyrical has removed this short name, and the node stops with an `AttributeError`. `warning()` works in every version.
 - **Debug lines do not appear.** The level is INFO. Start with `--log-level debug`, or only for one node: `--log-level talkative:=debug`.
 
 @deep settings by variable, changing the level of a running node, and the price
@@ -935,7 +936,7 @@ Python packages use `pytest` and the folder `test/`. C++ packages use GoogleTest
 - **Two test runs that hear each other.** Give them different domains, or use the isolation that ROS offers.
 
 @deep testing nodes, launch tests, recorded data, and style checks
-**A node in a test:** create it in the same process together with a helper node, publish into it, and spin both with a time limit. No launch file needed. This catches wrong names, types and QoS settings.
+**A node in a test:** create it in the same process together with a helper node, publish to it, and spin both with a time limit. No launch file needed. This catches wrong names, types and QoS settings.
 
 **`launch_testing`** starts real processes from a launch description and runs checks while they live and after they end, for example that all exit codes are 0. `WaitForTopics` from `launch_testing_ros` waits for first messages.
 
@@ -997,6 +998,28 @@ Then where does the listener listen? Read the name slowly.
 A second listener with the right name proves it.
 @see I heard
 @end
+
+## When a node stops with an error
+
+Then there is a message. It is long, because the error passes through `rclpy` on its way out:
+
+```
+Traceback (most recent call last):
+  File "/home/kit/talk.py", line 22, in main
+    rclpy.spin(Talk())
+  ...
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 139, in await_or_execute
+    return callback(*args)
+  File "/home/kit/talk.py", line 16, in tick
+    self.pub.publish(msg.text)
+AttributeError: 'String' object has no attribute 'text'
+```
+
+1. Read the **last line**. It says what went wrong.
+2. Go up to the lowest line with a file of **your own**, here `/home/kit/talk.py`, line 16. It says where.
+3. Skip everything from `/opt/ros`. Those lines only show the way through `rclpy`.
+
+The [error helper](#reference) explains many of these last lines.
 
 ## Tools for the job
 
@@ -1086,7 +1109,7 @@ self.both = ApproximateTimeSynchronizer([self.image, self.scan], 10, slop=0.05)
 self.both.registerCallback(self.on_pair)      # def on_pair(self, image, scan)
 ```
 
-**Call a service inside a callback.** Never spin in a callback, that blocks the node. Make the callback `async`, wait with `await`, and give the client a callback group of its own. Otherwise the answer waits for the callback, and the callback for the answer:
+**Call a service inside a callback.** Never spin in a callback: that blocks the node. Make the callback `async`, wait with `await`, and give the client a callback group of its own. Otherwise the answer waits for the callback, and the callback for the answer:
 
 @code 1 python3 ~/ask_inside.py
 @see 2 \+ 3 = 5
@@ -1120,7 +1143,7 @@ rclpy.spin(Ask())
 ```
 @end
 
-**Use code from another file of my package.** Name the package, also inside of it: `from my_robot.wheels import speed_of`. The file lies next to your node, in `src/my_robot/my_robot/wheels.py`.
+**Use code from another file of my package.** Name the package, also inside it: `from my_robot.wheels import speed_of`. The file is next to your node, in `src/my_robot/my_robot/wheels.py`.
 
 **Stop listening to a topic.** `self.destroy_subscription(self.sub)`. With a new `create_subscription` you listen again.
 
@@ -1128,7 +1151,7 @@ rclpy.spin(Ask())
 
 ## Launch files
 
-**Give values to another launch file.** In XML, write them inside of `<include>`:
+**Give values to another launch file.** In XML, write them inside `<include>`:
 
 ```xml
 <include file="$(find-pkg-share my_robot)/launch/camera.launch.xml">
@@ -1192,7 +1215,7 @@ The other package then links `my_robot::wheels`.
 - The answer comes faster, because the node spins twice
 + The node hangs, because the callback waits for an answer that only the blocked spin could fetch
 - Nothing, the line is ignored
-@why While a callback runs, nobody fetches new messages, also not the answer. `await` gives the node back until the answer is here, if the client has a callback group of its own.
+@why While a callback runs, nobody fetches new messages, and nobody fetches the answer either. `await` gives the node back until the answer is here, if the client has a callback group of its own.
 @next debugging callbacks launch
 @doc ROS-Framework/interfaces/services/Working-with-services/Sync-Vs-Async | Synchronous and asynchronous calls
 @doc Developer-Tools/Launch/Using-Event-Handlers | Event handlers in launch files

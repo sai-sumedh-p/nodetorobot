@@ -45,6 +45,8 @@ const chosen = [...CONCEPTS.values()]
   .filter((c) => WRITTEN.has(c.group.id))
   .filter((c) => !want.length || want.includes(c.id) || want.includes(c.group.id));
 const PAGES = new Set([
+  'write',
+  'exercises',
   'about',
   'start',
   'check',

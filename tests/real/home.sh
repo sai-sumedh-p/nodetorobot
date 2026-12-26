@@ -28,7 +28,7 @@ if [ "$WHAT" != tracks ]; then
   grep -h "stderr\|warning" /tmp/step.txt | head -5 | tee -a "$LOG"
   check "colcon test, and every test passes" bash -c "stay 'colcon test && colcon test-result --verbose'"
   tail -3 /tmp/step.txt | tee -a "$LOG"
-  check "the robot starts, drives and says where it is" bash -c "stay 'ros2 launch my_robot_bringup robot.launch.py > /tmp/launch.txt 2>&1 & sleep 8; timeout 6 ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist \"{linear: {x: 0.3}}\" > /dev/null; timeout 10 ros2 topic echo --once /odom --field pose.pose.position | tee /tmp/odom.txt; cat /tmp/launch.txt; kill %1; grep -q \"base is ready\" /tmp/launch.txt && awk \"/^x:/{ok = \\\$2 > 0.5} END{exit !ok}\" /tmp/odom.txt'"
+  check "the robot starts, drives and says where it is" bash -c "stay 'ros2 launch my_robot_bringup robot.launch.py > /tmp/launch.txt 2>&1 & sleep 8; timeout 6 ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist \"{linear: {x: 0.3}}\" > /dev/null; timeout 10 ros2 topic echo --once /odom nav_msgs/msg/Odometry --field pose.pose.position | tee /tmp/odom.txt; cat /tmp/launch.txt; kill %1; grep -q \"base is ready\" /tmp/launch.txt && awk \"/^x:/{ok = \\\$2 > 0.5} END{exit !ok}\" /tmp/odom.txt'"
   docker rm -f vscode > /dev/null
   # The container for the robot itself.
   if [ -f $P/docker/compose.yaml ]; then

@@ -7,6 +7,7 @@ import { FAULTS, WORKSPACES } from '../content/drills.js';
 import { challenges } from '../content/challenges.js';
 import { trackOf } from '../content/tracks.js';
 import { CODES, TASKS } from '../content/examlist.js';
+import { EXERCISES } from '../content/exerciselist.js';
 import { cleanExam } from '../core/exam.js';
 import { store } from '../core/store.js';
 import { cleanCourse, unpack } from '../core/course.js';
@@ -20,6 +21,8 @@ const PART = {
 const PLACE = {
   exam: ['Practise for a lab exam', 0],
   sandbox: ['Sandbox: try things out', 15],
+  write: ['Write your own nodes', 10],
+  exercises: ['Exercises: whole systems to write', 0],
   practice: ['Practice', 0],
   start: ['Start here', 5],
   reference: ['Reference', 0],
@@ -49,6 +52,16 @@ export async function describe(it) {
       href: `#${it}`,
       min: TASKS[k][2],
       done: !!e.tasks[k],
+    };
+  }
+  if (it.startsWith('exercise-')) {
+    const [, k, n] = it.split('-');
+    return {
+      kind: 'Exercise',
+      title: `${EXERCISES[k][0]}${n ? `, question ${n}` : ''}`,
+      href: `#${it}`,
+      min: EXERCISES[k][2],
+      done: !!d.exercises?.[k]?.n,
     };
   }
   const [a, b, c] = it.split('/');
@@ -93,11 +106,13 @@ export const minutesFor = (it) =>
     ? minutesOf(it)
     : it.startsWith('exam-')
       ? TASKS[it.slice(5)][2]
-      : it.startsWith('exam/code/')
-        ? 12
-        : it.startsWith('exam/')
-          ? PART[it.slice(5)][1]
-          : 8;
+      : it.startsWith('exercise-')
+        ? EXERCISES[it.split('-')[1]][2]
+        : it.startsWith('exam/code/')
+          ? 12
+          : it.startsWith('exam/')
+            ? PART[it.slice(5)][1]
+            : 8;
 export const span = (min) => {
   const h2 = Math.round(min / 30) / 2;
   return min < 58

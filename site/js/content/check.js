@@ -36,7 +36,7 @@ export const QUESTIONS = [
   },
   {
     track: 'a',
-    q: 'A camera node sends pictures into the topic `/image`. How many nodes may listen to it?',
+    q: 'A camera node sends pictures to the topic `/image`. How many nodes may listen to it?',
     a: [
       'Exactly one',
       'As many as you like',
@@ -99,7 +99,7 @@ export const QUESTIONS = [
   {
     track: 'e',
     q: 'In a callback, a node calls a service and waits for the answer. The node has a single-threaded executor. What happens?',
-    a: ['It waits for ever', 'It works', 'The answer comes twice', 'ROS starts a second thread by itself'],
+    a: ['It waits forever', 'It works', 'The answer comes twice', 'ROS starts a second thread by itself'],
     ok: 0,
     why: 'The only thread is busy waiting, so nobody is left to receive the answer. That is a deadlock.',
   },

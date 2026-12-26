@@ -474,6 +474,8 @@ function doors() {
       h('a', { href: '#check' }, 'Twelve questions find your level'),
       '. A lab exam soon? ',
       h('a', { href: '#exam' }, 'Make a plan for it'),
+      '. An idea of your own? ',
+      h('a', { href: '#write' }, 'Write a node'),
       '.',
     ),
   );
@@ -587,7 +589,7 @@ function measured() {
       'ul',
       {},
       h('li', {}, h('b', {}, commands - odd.length), ` get the same answer as in ROS 2 ${name}`),
-      h('li', { class: 'odd' }, h('b', {}, odd.length), ' do not, mostly in details'),
+      h('li', { class: 'odd' }, h('b', {}, odd.length), ' do not, mostly in small details'),
     ),
   );
   $('#measured-text').textContent =

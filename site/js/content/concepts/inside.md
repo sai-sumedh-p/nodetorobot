@@ -17,7 +17,7 @@ There is no right answer for everything, so each publisher and each subscriber s
 
 **Reliability.** *Reliable*: lost messages are sent again. *Best effort*: sent once, and that is it. Sensors use best effort, because a new reading is better than an old one.
 
-**Durability.** *Volatile*: who comes late has missed it. *Transient local*: the publisher keeps the last messages for latecomers. Maps and the robot model use this.
+**Durability.** *Volatile*: whoever comes late has missed it. *Transient local*: the publisher keeps the last messages for latecomers. Maps and the robot model use this.
 
 **The rule:** the publisher must offer at least what the subscriber wants. A best-effort listener is happy with everything. A reliable listener needs a reliable sender.
 
@@ -127,7 +127,7 @@ Depth and reliability work together: with *keep last 1* and *reliable*, a new me
 @doc ROS-Framework/interfaces/topics/About-Quality-of-Service-Settings | About quality of service settings
 
 # discovery
-@pic Everybody in the same network and with the same number finds each other. By themselves.
+@pic Everybody on the same network and with the same number finds each other, all by themselves.
 size 660x214
 box 12,14 380x186 yellow alpha=0.28
 text 32,42 "domain 0" bold
@@ -142,9 +142,9 @@ text 200,186 "found each other" anchor=middle mute
 @end
 You start a node on the laptop and one on the robot, and they talk. You never typed an address. How does that work?
 
-Every node calls into the network: "I am here, and these are my topics." The others answer. This is called **discovery**. There is no central server, so nothing can fail in the middle.
+Every node calls out to the network: "I am here, and these are my topics." The others answer. This is called **discovery**. There is no central server, so nothing can fail in the middle.
 
-The other side of the coin: *everybody* in the network finds you, also the robot of the group next door. In a classroom with twenty turtles, that gets funny quickly.
+The other side of the coin: *everybody* on the network finds you, including the robot of the group next door. In a classroom with twenty turtles, that gets funny quickly.
 
 **The domain number** separates groups. Nodes only see others with the same number:
 
@@ -152,7 +152,7 @@ The other side of the coin: *everybody* in the network finds you, also the robot
 export ROS_DOMAIN_ID=7
 ```
 
-Take a number between 0 and 101, the same on the robot and on your laptop, and another than your neighbours.
+Take a number between 0 and 101, the same on the robot and on your laptop, and a different one from your neighbours.
 
 @lab graph
 @try 1 ROS_DOMAIN_ID=7 ros2 run demo_nodes_py talker
@@ -267,7 +267,7 @@ export RMW_IMPLEMENTATION=rmw_zenoh_cpp     # in every terminal, on every comput
 
 **In a container**, shared memory needs `--ipc host` as well as `--network host`. With only the second one, Fast DDS finds the partner, tries shared memory, and nothing arrives. A classic.
 
-**Configuration** happens in files outside of ROS: `FASTDDS_DEFAULT_PROFILES_FILE` (XML), `CYCLONEDDS_URI` (XML), `ZENOH_SESSION_CONFIG_URI` and `ZENOH_ROUTER_CONFIG_URI` (JSON5). Frequent uses: only one network card, larger buffers, a fixed list of peers.
+**Configuration** happens in files outside ROS: `FASTDDS_DEFAULT_PROFILES_FILE` (XML), `CYCLONEDDS_URI` (XML), `ZENOH_SESSION_CONFIG_URI` and `ZENOH_ROUTER_CONFIG_URI` (JSON5). Frequent uses: only one network card, larger buffers, a fixed list of peers.
 
 **Large messages over UDP.** A picture is cut into many packets, and Linux throws all of them away when one is missing. Larger kernel buffers help: `net.core.rmem_max`, `net.ipv4.ipfrag_high_thresh`, and `net.ipv4.ipfrag_time=3`. The documentation has a page about it.
 
@@ -310,7 +310,7 @@ A `MultiThreadedExecutor` has several threads. But that alone changes nothing! B
 
 ## The famous trap
 
-A callback calls a [service](#concepts/services) and waits for the answer. The answer can only be received by a free thread, and in a free group. There is none. Both wait, for ever, without any error.
+A callback calls a [service](#concepts/services) and waits for the answer. The answer can only be received by a free thread, and in a free group. There is none. Both wait, forever, without any error.
 
 @lab log
 @try 1 python3 ~/frozen.py
@@ -375,7 +375,7 @@ class Frozen(Node):
 
     def tick(self):
         self.get_logger().info('asking')
-        answer = self.client.call(Trigger.Request())   # waits here for ever
+        answer = self.client.call(Trigger.Request())   # waits here forever
         self.get_logger().info(f'answer: {answer.message}')
 
 
@@ -544,7 +544,7 @@ if __name__ == '__main__':
 
 ## Mistakes people make
 
-- **A timer never fires.** The node has `use_sim_time` and nobody sends `/clock`. Its time stands at zero.
+- **A timer never fires.** The node has `use_sim_time` and nobody sends `/clock`. Its time stays at zero.
 - **A Raspberry Pi thinks it is 1970.** It has no battery for a clock and gets the time from the network. Without internet, let it ask your laptop.
 - **`Lookup would require extrapolation into the future`.** Two clocks differ, or you ask a few milliseconds too early.
 
@@ -825,7 +825,7 @@ How much is it?
 And how regular?
 @see average rate
 @try 2 python3 ~/small.py
-A node in between that lets through only every fifth, at half the size.
+A node in between that lets through only every fifth picture, at half the size.
 @try 1 ros2 topic bw /pictures_small
 Twenty times less, and a person watching will hardly notice.
 @see B/s
@@ -880,7 +880,7 @@ rclpy.spin(node)
 
 ## From easy to hard
 
-1. **Send less.** Lower the rate (`topic_tools throttle messages /image 5.0`), the size, or compress. Solves nine of ten cases.
+1. **Send less.** Lower the rate (`topic_tools throttle messages /image 5.0`), the size, or compress. That solves nine out of ten cases.
 2. **One process.** Sender and listener as [components](#concepts/composition) hand over a pointer.
 3. **Shared memory between processes.** Loaned messages, see below.
 4. **Leave it on the graphics card.** Buffers, new in Lyrical.
@@ -945,7 +945,7 @@ box 538,126 14x34 lime r=3
 box 610,126 14x34 lime r=3
 text 326,30 "a gap: the arm jerks" anchor=middle bold color=red
 @end
-*Real-time* does not mean fast. It means **never late**. A drummer who plays 60 beats per minute is slow, but he may not miss a single one.
+*Real-time* does not mean fast. It means **never late**. A drummer who plays 60 beats per minute is slow, but must not miss a single one.
 
 A motor controller must calculate a new value every millisecond. If one is 20 ms late, the arm jerks, or a balancing robot falls over. It does not help that the other 999 were on time.
 
@@ -1032,7 +1032,7 @@ text 158,148 "4 ms" anchor=middle bold
 text 330,148 "118 ms" anchor=middle bold color=red
 text 502,148 "9 ms" anchor=middle bold
 @end
-"The robot reacts slowly." Everybody has an opinion why. Usually all of them are wrong. Measuring takes ten minutes and saves days.
+"The robot reacts slowly." Everybody has an opinion about the reason. Usually all of them are wrong. Measuring takes ten minutes and saves days.
 
 Four questions, four commands:
 
@@ -1046,7 +1046,7 @@ Four questions, four commands:
 @lab graph
 @bg ros2 launch kit_sim world.launch.py world:=room
 @try 1 ros2 topic hz /scan
-The rate. Look at `max` and `std dev` too: a regular 10 Hz is something else than a jumpy one.
+The rate. Look at `max` and `std dev` too: a regular 10 Hz is not the same as a jumpy one.
 @see average rate
 @try 1 ros2 topic bw /scan
 The size.
@@ -1137,7 +1137,7 @@ ros2 trace --session-name slow     # start this, then your robot, Enter to stop
 @doc ROS-Framework/interfaces/topics/About-Topic-Statistics | Topic statistics
 
 # security
-@pic Without keys, everybody in the network may drive. With keys, only those with a pass.
+@pic Without keys, everybody on the network may drive. With keys, only those with a pass.
 size 660x206
 icon person 20,20 78 red
 text 60,124 "stranger" anchor=middle bold
@@ -1149,7 +1149,7 @@ icon lock 296,52 100 yellow
 line 404,102 470,102 dots=1
 icon robot 486,46 112 sky
 @end
-By default, ROS 2 is open. Whoever is in the same network can read your camera and send `/cmd_vel`. In a closed lab that is fine. On a trade fair, in a hospital or on a farm it is not.
+By default, ROS 2 is open. Whoever is on the same network can read your camera and send `/cmd_vel`. In a closed lab that is fine. At a trade fair, in a hospital or on a farm it is not.
 
 **SROS 2** switches on what the DDS middleware already contains: nodes show a passport (*authentication*), messages are encrypted, and for each node it is written down what it may do (*access control*).
 
@@ -1177,16 +1177,16 @@ With a pass it works.
 Encryption is the last step, not the first. Most robots are open because of these:
 
 1. **The password is `raspberry`** or `ubuntu`. Change it. Better, allow [ssh](#concepts/robot-network) only with keys.
-2. **The robot hangs in the company or guest Wi-Fi.** Give it a network of its own.
+2. **The robot is on the company or guest Wi-Fi.** Give it a network of its own.
 3. **A port is open to the internet.** Never do that. Use a VPN.
 4. **The software is three years old.** Install security updates, and test them on a second robot first.
 5. **Nobody can stop it.** A red button that cuts the motor power does not care about hackers or bugs.
 
 ## Mistakes people make
 
-- **Taking `ROS_DOMAIN_ID` for protection.** Anybody can try all 232 numbers in a second.
+- **Mistaking `ROS_DOMAIN_ID` for protection.** Anybody can try all 232 numbers in a second.
 - **The keystore in Git.** The private keys are then public. On the robot, copy only the enclaves it needs, and never the authority's private key.
-- **`Permissive` for ever.** With this strategy, nodes without a pass still start. Good for the change, dangerous as a permanent state.
+- **`Permissive` forever.** With this strategy, nodes without a pass still start. Good for the change, dangerous as a permanent state.
 
 @deep what is encrypted, permissions, costs, and Zenoh
 Three parts of the DDS Security standard are at work. *Authentication*: certificates (X.509) signed by your authority. *Access control*: two signed XML files, `governance.xml` for the whole domain and `permissions.xml` per enclave. *Cryptography*: AES-GCM for the content.
@@ -1197,7 +1197,7 @@ Three parts of the DDS Security standard are at work. *Authentication*: certific
 
 **Costs.** The start takes longer, because everybody checks everybody. For small messages, encryption is hardly noticeable. For raw pictures it costs a good part of a core, and shared memory is not used in every configuration. Measure.
 
-**Certificates end.** They have an expiry date, by default years away. Write it into a calendar, or a whole fleet will stand still on the same morning.
+**Certificates end.** They have an expiry date, by default years away. Put it in a calendar, or a whole fleet will stand still on the same morning.
 
 **Zenoh** protects differently: TLS or mutual TLS between routers, and access rules in the router's configuration. `ros2 security` prepares keys for it as well in newer versions.
 

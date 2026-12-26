@@ -287,7 +287,7 @@ export const PLAYS = {
           T(36, 57, 'where it thinks it is'),
         ],
         say: s.e
-          ? `After ${8 * s.n} metres the robot is wrong by **${f2(e)} m**. The angle does most of the damage: every later metre goes in a wrong direction.`
+          ? `After ${8 * s.n} metres the robot is wrong by **${f2(e)} m**. The angle does most of the damage: every later metre goes in the wrong direction.`
           : 'With perfect wheels both paths are the same. No real robot has perfect wheels.',
       };
     },
@@ -658,7 +658,7 @@ export const PLAYS = {
         ],
         say:
           s.close === 'yes'
-            ? 'The robot sees that this is the place where it began. The gap is shared out over the whole way, and the corridors fit. This is called *loop closure*.'
+            ? 'The robot sees that this is the place where it began. The gap is spread over the whole way, and the corridors fit. This is called *loop closure*.'
             : gap > 0.02
               ? `The robot is back at the start, but its map says it is **${f2(gap)} m** away. The corridor would be drawn twice.`
               : 'No error, no gap. That happens only in books.',
@@ -837,7 +837,7 @@ export const PLAYS = {
           O(...Z(start), 12, 'yellow'),
           O(...Z(goal), 12, 'lime'),
         ],
-        say: `${way.length ? `A way of **${f1(way.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - way[i][0], p[1] - way[i][1]), 0))} cells**. The planner looked at ${seen} cells (light blue) to find it.` : 'There is no way through.'} Draw or erase walls with the mouse. Orange cells are close to a wall and count more, so the way keeps its distance.`,
+        say: `${way.length ? `A path of **${f1(way.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - way[i][0], p[1] - way[i][1]), 0))} cells**. The planner looked at ${seen} cells (light blue) to find it.` : 'There is no way through.'} Draw or erase walls with the mouse. Orange cells are close to a wall and count more, so the way keeps its distance.`,
       };
     },
   },
@@ -1274,7 +1274,7 @@ export const PLAYS = {
           seg(s.m, 'orange', ['b', 'motors']),
           seg(3, 'pink', ['c', 'laser and sensors']),
         ],
-        say: `${s.wh} Wh × 0.8 (do not empty it completely) ÷ ${sum} W. ${t < 0.75 ? 'Too short for a day of testing. A bigger battery, or a second one to swap.' : t > 6 ? 'Plenty. A smaller battery would make the robot lighter.' : 'Good for a first robot.'} The computer runs all the time, also when the wheels stand still. (Rough values for planning.)`,
+        say: `${s.wh} Wh × 0.8 (do not empty it completely) ÷ ${sum} W. ${t < 0.75 ? 'Too short for a day of testing. A bigger battery, or a second one to swap.' : t > 6 ? 'Plenty. A smaller battery would make the robot lighter.' : 'Good for a first robot.'} The computer runs all the time, even when the wheels stand still. (Rough values for planning.)`,
       };
     },
   },

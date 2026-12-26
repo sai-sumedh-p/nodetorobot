@@ -20,6 +20,27 @@ const stay = (s, ok, ms = 700) => {
   return s.now - m.since >= ms;
 };
 
+const SEND_TURTLE = `import sys
+
+import rclpy
+from kit_interfaces.srv import DriveTo
+
+
+def main():
+    rclpy.init()
+    node = rclpy.create_node('send_turtle')
+    # 1. Create the client, and wait for the service
+
+    # 2. Make the request. Its x and y are in sys.argv
+
+    # 3. Send it, and let ROS work until the answer is there
+
+    # 4. Log the message of the answer
+
+
+if __name__ == '__main__':
+    main()
+`;
 const BEACON = `import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
@@ -252,6 +273,15 @@ export default {
       },
       { check: (s) => s.ran(/ros2 topic hz \/?beacon/) && s.saw(/average rate: [12]\.\d+/) },
       { check: (s) => s.rate('/beacon') > 4.4 && s.rate('/beacon') < 5.6 && !!s.python('/beacon') },
+      {
+        check: (s) =>
+          /^\s+except\b.*KeyboardInterrupt/m.test(s.file(P('beacon.py')) || '') &&
+          s
+            .progs()
+            .some(
+              (r) => /\bbeacon(\.py)?$/.test(r.line) && r.code !== null && r.out && !/Traceback/.test(r.out),
+            ),
+      },
     ],
   },
   c3: {
@@ -351,7 +381,7 @@ export default {
     open: P('driver.py'),
     async setup(s) {
       pyPackage(s, 'kit_py', {
-        files: { 'hello.py': HELLO, 'driver.py': DRIVER },
+        files: { 'hello.py': HELLO, 'driver.py': DRIVER, 'send_turtle.py': SEND_TURTLE },
         entries: [
           ['hello', 'hello'],
           ['driver', 'driver'],
@@ -393,6 +423,18 @@ export default {
       },
       { check: (s) => !!s.python('/driver') && s.saw(/accepted=True/) && at(s, 2, 2, 0.4) },
       { check: (s) => s.saw(/accepted=False/) },
+      {
+        check: (s) => {
+          const f = (s.file(P('send_turtle.py')) || '').replace(/#.*/g, '');
+          return [/create_client\(/, /call_async\(/, /\bspin_\w+\(/, /sys\.argv/, /\.result\(\)/].every(
+            (re) => re.test(f),
+          );
+        },
+      },
+      {
+        check: (s) =>
+          s.ran(/\bsend_turtle(\.py)? +8(\.0*)? +3(\.0*)?$/) && !!s.python('/driver') && at(s, 8, 3, 0.4),
+      },
     ],
   },
   c6: {
@@ -429,6 +471,14 @@ export default {
           !!s.python('/go_to') &&
           s.cmds(true).some((e) => /goal_x:=8/.test(e.line)) &&
           near(s.turtle()?.x ?? 0, 8, 0.4),
+      },
+      {
+        check: (s) =>
+          !!s.python('/go_to') &&
+          s.fs.isFile(`${WS}/install/kit_py/share/kit_py/config/patrol.yaml`) &&
+          /get_package_share_directory/.test(s.file('~/ros2_ws/src/kit_py/launch/patrol.launch.py') || '') &&
+          s.param('/go_to', 'goal_y') === 9 &&
+          at(s, 5, 9),
       },
     ],
   },

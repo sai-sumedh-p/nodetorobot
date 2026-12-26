@@ -85,6 +85,9 @@ def main():
         for a in s['ask']:
             c, secs = (a['c'], a.get('secs', 15)) if isinstance(a, dict) else [*a, 15][:2]
             do = a.get('real', c) if isinstance(a, dict) else c
+            for f, text in a.get('write', {}).items() if isinstance(a, dict) else ():
+                with open(os.path.join(where, f), 'w') as out_file:
+                    out_file.write(text)
             answers.append({'c': c, **ask(fit(do), secs, env, where, s.get('cols', 110), f'/scene{n}')})
         nodes = []
         for b in bg:

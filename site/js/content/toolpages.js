@@ -43,15 +43,15 @@ export const TOOL_META = {
 export const TOOL_TEXT = {
   model: `## What it opens
 
-- **URDF** and **Xacro**, also when the Xacro files include each other. Arguments such as \`prefix:=left_\` are possible.
+- **URDF** and **Xacro**, even when the Xacro files include each other. Arguments such as \`prefix:=left_\` are possible.
 - Shapes as **STL**, **OBJ**, **Collada (.dae)** and **glTF (.glb)**, with paths like \`package://my_robot/meshes/base.stl\`.
-- A whole **folder** from your computer, a drop with the mouse, or the address of a project on **GitHub**.
+- A whole **folder** from your computer, files that you drop on the page, or the address of a project on **GitHub**.
 
 Some known robots are one click away: the SO-101 arm of LeRobot, TurtleBot 3 and 4, UR5e, Franka FR3, Kinova Gen3 and the Unitree Go2.
 
 ## What it finds
 
-- A link that hangs on nothing, or on two parents.
+- A link that is connected to nothing, or that has two parents.
 - Joints without limits, with an axis of zero length, or with limits the wrong way round.
 - Masses and inertias that no real part can have. Simulators react to them with shaking or explosions.
 - Shapes that are a thousand times too large, because they were drawn in millimetres.

@@ -1,11 +1,12 @@
-// node tests/real/sim.mjs FOLDER   Writes the scenes for the real ROS 2, and
-// the answers that the simulated one gives to them.
+// node tests/real/sim.mjs FOLDER [programs]   Writes the scenes for the real ROS 2, and the answers that
+// the simulated one gives to them. programs: only the Python programs with typical mistakes.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { Lab } from '../lab.mjs';
 import { FRESH } from './fresh.mjs';
+import { PROGRAMS, SECOND } from './programs.mjs';
 import { SCENES as KNOWN } from './scenes.mjs';
 
-const SCENES = [...KNOWN, ...FRESH];
+const SCENES = process.argv[3] === 'programs' ? [...PROGRAMS, ...SECOND] : [...KNOWN, ...FRESH];
 
 const dir = process.argv[2] || 'out';
 await mkdir(dir, { recursive: true });
@@ -19,6 +20,7 @@ for (const s of SCENES) {
   for (const a of s.ask) {
     const { c, secs = 15 } = Array.isArray(a) ? { c: a[0], secs: a[1] } : a;
     const t = await lab.term({ cols: s.cols || 110 });
+    for (const [f, text] of Object.entries(a.write || {})) lab.sys.fs.put(`${lab.sys.fs.home}/${f}`, text);
     let text = await lab.run(t, c, secs * 1000);
     const stopped = t.busy;
     if (stopped) text = await lab.stop(t);

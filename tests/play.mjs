@@ -26,7 +26,7 @@ export async function loadLevel(id) {
 export async function play(
   id,
   def,
-  { log = false, fake = null, record = null, after = null, lost = false } = {},
+  { log = false, fake = null, record = null, after = null, lost = false, hold = false } = {},
 ) {
   const host = def.py ? await pythonHost() : null;
   const problems = [];
@@ -46,6 +46,7 @@ export async function play(
   });
   S.on('tell', (t) => told.push(t));
   S.on('checkerror', (e) => faults.push(`check failed: ${e.stack}`));
+  S.hold = hold; // as in an exam, before the work is handed in
   await S.start();
   const run = async (ms) => {
     for (let t = 0; t < ms; t += 40) {
@@ -78,6 +79,49 @@ export async function play(
       const wrong = step.ask.ok === 0 ? 1 : 0;
       if (S.answer(wrong)) problems.push(`step ${i + 1} accepts a wrong answer`);
       S.answer(step.ask.ok);
+      continue;
+    }
+    if (step.sheet) {
+      // Every answer has to be found with the command that the hint names.
+      const t = await term(1);
+      const say = async (c) => {
+        t.submit(c);
+        await settle(30);
+        for (let k = 0; k < 120 && t.busy; k++) await run(100);
+        return t.log.at(-1).out.replace(/\x1b\[[0-9;]*m/g, '');
+      };
+      for (const [k, x] of step.sheet.entries()) {
+        if (x.ok && (S.write(k, 'nothing') || S.write(k, '-1')))
+          problems.push(`question ${k + 1} accepts anything`);
+        if (x.ok && !x.hint.includes('`'))
+          if (!x.choice) problems.push(`question ${k + 1} has no command in its hint`);
+        const out = await say(x.how);
+        if (!(x.seen instanceof RegExp ? x.seen.test(out) : out.includes(x.seen)))
+          problems.push(
+            `question ${k + 1} '${x.q}': '${x.how}' does not show the answer:\n${out.slice(0, 900)}`,
+          );
+        if (x.ok && !S.write(k, x.a)) problems.push(`question ${k + 1} does not accept '${x.a}'`);
+      }
+      await run(600);
+      if (S.at === i)
+        problems.push(
+          `the sheet is not finished: ${step.sheet.map((x, k) => (S.sheet.get(k)?.right ? '' : k + 1)).filter(Boolean)}`,
+        );
+      continue;
+    }
+    if (step.table) {
+      const right = Object.fromEntries(
+        step.table.topics.map(({ topic, type, sends, gets }) => [
+          topic,
+          {
+            type,
+            ...Object.fromEntries(sends.map((n) => [n, 'sends'])),
+            ...Object.fromEntries(gets.map((n) => [n, 'receives'])),
+          },
+        ]),
+      );
+      if (!S.fill({}).length) problems.push(`step ${i + 1} accepts an empty table`);
+      if (S.at === i && S.fill(right).length) problems.push(`step ${i + 1} does not accept the right table`);
       continue;
     }
     if (!step.check && !step.checks) {

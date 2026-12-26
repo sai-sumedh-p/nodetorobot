@@ -59,7 +59,7 @@ When you are ready for the real thing, you can download your packages as a proje
     roadmap: true,
     md: `## Three mistakes that cost the most time
 
-- **Beginning with the installation.** Many people lose their first weekend with Ubuntu, a second partition and drivers. Learn the ideas first, in the browser. Install later, when you know what you install it for.
+- **Beginning with the installation.** Many people lose their first weekend to Ubuntu, a second partition and drivers. Learn the ideas first, in the browser. Install later, when you know what you install it for.
 - **Beginning with old tutorials.** If a page tells you to type \`roscore\` or \`catkin_make\`, it is about ROS 1, which ended in May 2025. Look for commands that begin with \`ros2\` and \`colcon\`.
 - **Skipping the terminal.** Most problems of beginners are not ROS problems. They come from a wrong folder, a missing \`source\`, or a file that is not executable.
 
@@ -118,7 +118,7 @@ On a Mac, take the free program UTM, and Ubuntu **for ARM** if you have an Apple
 
 ## 5. RoboStack: half an hour
 
-RoboStack builds ROS 2 for conda and pixi, also for Apple chips and Windows. RViz runs without any virtual machine. Look first whether the packages that you need are there: [robostack.github.io](https://robostack.github.io).
+RoboStack builds ROS 2 for conda and pixi, also for Apple chips and Windows. RViz runs without any virtual machine. Check first whether the packages that you need are there: [robostack.github.io](https://robostack.github.io).
 
 ## 6. Directly on Windows: about an hour
 
@@ -189,6 +189,7 @@ export const ERROR_GROUPS = {
       'killed',
       'cpu-old',
       'elf',
+      'wait-set',
     ],
   ],
   'errors-messages': [
@@ -230,6 +231,25 @@ export const ERROR_GROUPS = {
       'entry',
       'not-init',
       'no-return',
+      'param-object',
+      'no-parentheses',
+      'missing-argument',
+      'name-error',
+      'logger-warn',
+      'no-self',
+      'callback-args',
+      'timer-none',
+      'param-name-only',
+      'log-text',
+      'topic-args',
+      'whole-type',
+      'request-type',
+      'no-field',
+      'work-failed',
+      'goal-state',
+      'foreign-field',
+      'negative',
+      'spin-class',
       'float-field',
       'c-assert',
       'publish-type',
@@ -256,6 +276,21 @@ export const ERROR_GROUPS = {
       'zero-packages',
       'install-perm',
       'iface-group',
+      'msg-three-parts',
+      'msg-bad-type',
+      'msg-bad-field',
+      'msg-one-word',
+      'msg-constant',
+      'msg-value',
+      'msg-twice',
+      'msg-dashes',
+      'msg-list',
+      'iface-file',
+      'iface-after',
+      'iface-find',
+      'iface-generators',
+      'msg-dependency',
+      'msg-unknown',
       'msg-name',
       'package-xml',
       'easy-install',
@@ -288,7 +323,7 @@ export const ERROR_GROUPS = {
   ],
   'errors-launch': [
     'launch files and parameters',
-    'Caught exception in launch, process has died, parameter was not declared, and what stands behind them',
+    'Caught exception in launch, process has died, parameter was not declared, and what is behind them',
     [
       'launch-file',
       'launch-one-word',
@@ -394,6 +429,74 @@ export const ERROR_GROUPS = {
       'win-note',
     ],
   ],
+};
+
+// The whole systems among the example programs: the address, the robot in the question, and title and
+// description for search engines. The questions and solutions are made in site/js/content/exercises.
+export const SYSTEMS = {
+  report: {
+    path: 'custom-message-publisher',
+    robot: 'The drone with a fence',
+    title: 'ROS 2 custom message in Python: publisher with a nested type',
+    about:
+      'Define your own .msg file with a geometry_msgs type in it, build it, and publish it together with a standard message from one rclpy node: every file, complete.',
+  },
+  decide: {
+    path: 'subscriber-with-parameter',
+    robot: 'The hospital cart',
+    title: 'ROS 2 node that subscribes, checks a limit and publishes',
+    about:
+      'A complete rclpy node: it subscribes to a topic, compares every message with a parameter that can be changed at runtime, and publishes the result.',
+  },
+  repair: {
+    path: 'find-the-mistakes',
+    robot: 'The robot dog',
+    title: 'ROS 2 node with three mistakes: find them and repair it',
+    about:
+      'A small rclpy node that does not work: one mistake keeps it from starting, one stops it when a message arrives, and one is silent. With the answers and the repaired program.',
+  },
+  three: {
+    path: 'three-nodes-custom-message',
+    robot: 'The polishing arm',
+    title: 'ROS 2 system with three nodes and a custom message',
+    about:
+      'Sensor, guard and logger: three Python nodes, a message type with a Vector3, a parameter, and all commands to verify it with ros2 node, topic and param. Complete.',
+  },
+  stop: {
+    path: 'emergency-stop',
+    robot: 'The mower on the golf course',
+    title: 'ROS 2 emergency stop with Range, Twist, Pose and Bool',
+    about:
+      'Three Python nodes with standard messages: a simulated robot, a guard that raises an emergency stop when an obstacle is too close, and a logger. Complete and explained.',
+  },
+  inspect: {
+    path: 'inspect-a-running-system',
+    robot: 'The forklift',
+    title: 'Inspect a running ROS 2 system with commands only',
+    about:
+      'Which node publishes what, how often, and why does one node get nothing? An exercise with ros2 node, topic, param, pkg and doctor, with every answer.',
+  },
+  ask: {
+    path: 'custom-service',
+    robot: 'The way to the charger',
+    title: 'ROS 2 custom service with geometry_msgs: server and client in Python',
+    about:
+      'Your own .srv file with two Points, a server that calculates distance and direction, and a client that takes its values from the command line. Complete, with every command.',
+  },
+  job: {
+    path: 'custom-action',
+    robot: 'The robot that waters plants',
+    title: 'ROS 2 custom action in Python with feedback and cancel',
+    about:
+      'Your own .action file and an rclpy action server that reports progress, refuses bad goals and can be cancelled, with a MultiThreadedExecutor. Complete and explained.',
+  },
+  hard: {
+    path: 'safety-system',
+    robot: 'The forklift',
+    title: 'ROS 2 watchdog, latched stop, QoS, YAML and launch in one system',
+    about:
+      'A guard with a timeout for silent sensors, a stop that stays until a Trigger service resets it, transient local QoS, parameters from YAML and one launch file. Complete.',
+  },
 };
 
 // The example programs: title and description for search engines.

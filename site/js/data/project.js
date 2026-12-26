@@ -661,17 +661,19 @@ def generate_launch_description():
 
 // The packages that somebody made in a level, as a project for their computer.
 export function takeHome(fs, { name = 'my_ros2_ws', distro = 'lyrical', pc = 'linux' } = {}) {
-  const src = `${fs.home}/ros2_ws/src`;
   const out = [];
   const skip = /\/(build|install|log|\.git|__pycache__)\//;
-  if (!fs.isDir(src)) return null;
-  for (const p of fs.files(src))
-    if (!skip.test(`${p}/`))
-      out.push({
-        name: `${name}/src/${p.slice(src.length + 1)}`,
-        data: String(fs.read(p)),
-        exec: fs.node(p).x,
-      });
+  // A workspace may have any name: it is a folder with packages in its folder src.
+  const all = fs.files(fs.home).filter((p) => !skip.test(`${p}/`));
+  const roots = new Set(all.map((p) => /^(.*?\/src)\/.*\/package\.xml$/.exec(p)?.[1]).filter(Boolean));
+  for (const src of roots)
+    for (const p of all)
+      if (p.startsWith(`${src}/`))
+        out.push({
+          name: `${name}/src/${p.slice(src.length + 1)}`,
+          data: String(fs.read(p)),
+          exec: fs.node(p).x,
+        });
   if (!out.length) return null;
   const pk = [...new Set(out.map((f) => /\/src\/([^/]+)\/package\.xml$/.exec(f.name)?.[1]).filter(Boolean))];
   return [

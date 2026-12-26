@@ -9,6 +9,7 @@ import { describe, minutesFor, span } from './course.js';
 import { CONCEPTS } from '../content/concepts.js';
 import { code, titleOf } from '../content/levels.js';
 import { store } from '../core/store.js';
+import { anyQuestion } from '../content/exerciselist.js';
 import { asset } from '../core/where.js';
 import { pathOf } from '../core/routes.js';
 
@@ -85,6 +86,27 @@ export async function exam(root, rest, title) {
           'Each one begins with an empty file, like in the exam. The page checks your work. If something is missing, it tells you the first thing to look at.',
         ),
         tasks,
+        h('h3', {}, 'And the big questions?'),
+        h(
+          'p',
+          { class: 'lede' },
+          'Many exams ask for a whole system: three nodes that work together, a message type of your own, and a list of commands to prove it. The exercises are such questions, and there are as many as you want. You can also do them as in an exam: against the clock, and without help.',
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'a',
+            { class: 'btn', href: `#exercise-${anyQuestion('three')}` },
+            'Three nodes and a message of your own',
+          ),
+          h(
+            'a',
+            { class: 'btn', href: `#exercise-${anyQuestion('stop')}` },
+            'Three nodes and an emergency stop',
+          ),
+          h('a', { class: 'btn ghost', href: '#exercises' }, 'All kinds'),
+        ),
       ),
       ownList(),
       h(
@@ -258,7 +280,7 @@ async function drawPlan(box, p) {
     ),
     l1,
     l2,
-    h('button', { class: 'btn big', type: 'submit' }, p ? 'Make it new' : 'Make my plan'),
+    h('button', { class: 'btn big', type: 'submit' }, p ? 'Make a new plan' : 'Make my plan'),
   );
   if (!p) {
     fill(box, form);
@@ -281,7 +303,7 @@ async function drawPlan(box, p) {
           { class: 'lede' },
           plan.left === 0
             ? 'Nothing new today. Read the page for the last evening once more, and look at the part "At the computer in your lab" below.'
-            : 'How did it go? The test after shows what has stayed.',
+            : 'How did it go? The test afterwards shows what has stayed with you.',
         ),
         h(
           'div',
@@ -545,7 +567,7 @@ function labRoom() {
     h('h3', {}, 'The first five minutes'),
     h('div', {
       html: md(
-        '1. Open a terminal and type `printenv ROS_DISTRO`. If nothing comes, ROS is not sourced yet.\n2. Choose a number of your own: `export ROS_DOMAIN_ID=27`, in every terminal. All computers in the room are in one network. Without it, your turtle can move when somebody else sends commands.\n3. Make your workspace and your package **before** you write code, and build it once while it is empty. Then you know that everything around your program works.\n4. After every change: save, build, source, start again. In this order.\n5. If there is an error, read its **last** line first.\n6. `Node not found`, but the node runs? Type the command once more. The first `ros2` command after the start often comes too early.',
+        '1. Open a terminal and type `printenv ROS_DISTRO`. If nothing comes, ROS is not sourced yet.\n2. Choose a number of your own: `export ROS_DOMAIN_ID=27`, in every terminal. All computers in the room are on one network. Without it, your turtle can move when somebody else sends commands.\n3. Make your workspace and your package **before** you write code, and build it once while it is empty. Then you know that everything around your program works.\n4. After every change: save, build, source, start again. In this order.\n5. If there is an error, read its **last** line first.\n6. `Node not found`, but the node runs? Type the command once more. The first `ros2` command after the start often comes too early.',
       ),
     }),
   );
@@ -972,7 +994,7 @@ function test(root, which) {
       { class: 'lede' },
       which === 'before'
         ? 'Fifteen questions, about five minutes. If you know nothing about ROS 2, you will know hardly any answer, and that is right. At the end you get fifteen other questions about the same things.'
-        : 'Fifteen questions about what you have learned. You see all answers afterwards.',
+        : 'Fifteen questions about what you have learned. You see all the answers afterwards.',
     ),
     h(
       'p',
@@ -1033,7 +1055,7 @@ async function sheet(root) {
       h(
         'section',
         {},
-        h('h2', {}, 'The way of every task'),
+        h('h2', {}, 'The steps of every task'),
         h('div', {
           class: 'prose',
           html: md(

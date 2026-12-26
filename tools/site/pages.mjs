@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { SITE, PERSON, urlOf } from './shell.mjs';
-import { ERROR_GROUPS, GUIDES, PROGRAMS } from './texts.mjs';
+import { ERROR_GROUPS, GUIDES, PROGRAMS, SYSTEMS } from './texts.mjs';
 
 const { md, inline, paint, esc, h } = await import('../../site/js/ui/dom.js');
 const { metaOf, PERSONAL } = await import('../../site/js/core/meta.js');
@@ -13,6 +13,7 @@ const { ALL_IDS, TRACKS } = await import('../../site/js/content/tracks.js');
 const { CONCEPTS } = await import('../../site/js/content/concepts.js');
 const { ERRORS } = await import('../../site/js/content/errors.js');
 const { FAULTS, WORKSPACES } = await import('../../site/js/content/drills.js');
+const { explain } = await import('../../site/js/content/why.js');
 const { TOOLS } = await import('../../site/js/content/tools.js');
 const { TOOL_TEXT } = await import('../../site/js/content/toolpages.js');
 const { TASKS, TASK_IDS, parseExam } = await import('../../site/js/content/exam.js');
@@ -20,6 +21,8 @@ const { parseLessons } = await import('../../site/js/content/parse.js');
 const { parseChallenges, CHALLENGE_IDS } = await import('../../site/js/content/challenges.js');
 const { parseViva } = await import('../../site/js/core/exam.js');
 const { COURSES } = await import('../../site/js/content/courses.js');
+const { EXERCISES, EXERCISE_IDS } = await import('../../site/js/content/exerciselist.js');
+const { exercise } = await import('../../site/js/content/exercises/index.js');
 const { describe } = await import('../../site/js/ui/course.js');
 const { FAQ } = await import('../../site/js/ui/home.js');
 
@@ -38,11 +41,12 @@ const links = (list) => `<ul class="learn-list">${list.map((x) => `<li>${x}</li>
 const wrap = (inner) => `<div class="wrap learn">${inner}</div>`;
 /** The text of a guide. Its sections come right below the title of the page, so they are of the second order. */
 const sections = (t) => md(t).replace(/<(\/?)h3\b/g, '<$1h2');
-/** Commands and files of a solution, one box for each. */
+/** Commands and files of a solution, one box for each. The reasons, if there are any, come before them. */
 function solution(seq) {
   const LANG = { py: 'py', xml: 'xml', urdf: 'xml', yaml: 'yaml', cpp: 'cpp', txt: 'cmake', srv: '' };
   const parts = [];
   for (const x of seq) {
+    if (x.why) parts.push(`<p>${inline(x.why)}</p>`);
     if (x.add) parts.push(`<p>Add below <code>${esc(x.from)}</code>:</p>${box(x.edit, pre('py', x.add))}`);
     else if (x.put) parts.push(box(x.put, pre(LANG[x.put.split('.').pop()] ?? '', x.text)));
     else if (x.c && !x.silent) {
@@ -62,6 +66,8 @@ const VIEWS = {
   levels: 'levels',
   concepts: 'concepts',
   practice: 'practice',
+  exercises: 'exercises',
+  write: 'write',
   drills: 'drills',
   tools: 'tools',
   reference: 'reference',
@@ -222,23 +228,77 @@ function errors() {
   ];
 }
 
+/** All example programs but one: first whole systems, then small programs. */
+const list = (skip) =>
+  `<h3>Whole systems</h3>${links(
+    EXERCISE_IDS.filter((x) => x !== skip).map(
+      (x) => `<a href="/programs/${SYSTEMS[x].path}">${esc(EXERCISES[x][0])}</a> ${esc(EXERCISES[x][1])}`,
+    ),
+  )}<h3>Single programs</h3>${links(
+    TASK_IDS.filter((x) => x !== skip).map(
+      (x) => `<a href="/programs/${x}">${esc(TASKS[x][0])}</a> ${esc(TASKS[x][1])}`,
+    ),
+  )}`;
+/** One question of every kind of exercise, with its complete solution. */
+function systems() {
+  return EXERCISE_IDS.map((id) => {
+    const s = SYSTEMS[id];
+    let no = 1;
+    while (exercise(`${id}-${no}`).title !== s.robot)
+      if (++no > 60) throw new Error(`no ${id} about ${s.robot}`);
+    const d = exercise(`${id}-${no}`);
+    const step = d.steps[0];
+    const table = d.steps.find((x) => x.table)?.table;
+    const doIt = { repair: 'Repair it yourself in the browser', inspect: 'Do it yourself in the browser' }[
+      id
+    ];
+    const broken = d.broken
+      ? `<h2>The program, as it is</h2><p>Find the three mistakes before you read on.</p>${box(d.open, pre('py', d.broken))}`
+      : '';
+    const work = step.sheet
+      ? `<h2>The answers, and how to find them</h2>${step.sheet
+          .map(
+            (q) =>
+              `<h3>${inline(q.q)}</h3>${box('Terminal 1', pre('sh', q.how))}${q.a ? `<p>The answer: <code>${esc(q.a)}</code></p>` : ''}`,
+          )
+          .join('\n')}`
+      : `<h2>The solution, step by step</h2>${solution(explain(step.seq)).join('\n')}`;
+    const wires = table
+      ? `<h2>The table of the messages</h2><div class="prose">${md(
+          [
+            '| Topic | Type | Sent by | Received by |',
+            '|---|---|---|---|',
+            ...table.topics.map(
+              (x) =>
+                `| \`${x.topic}\` | \`${x.type}\` | ${x.sends.map((n) => `\`${n}\``).join(', ') || 'nobody'} | ${x.gets.map((n) => `\`${n}\``).join(', ') || 'nobody'} |`,
+            ),
+          ].join('\n'),
+        )}</div>`
+      : '';
+    return {
+      path: `/programs/${s.path}`,
+      title: s.title,
+      about: s.about,
+      kind: 'article',
+      up: [['Example programs', '/programs']],
+      body: wrap(
+        `<article><p class="con-where"><a href="/programs">All example programs</a></p><h1>${esc(EXERCISES[id][0])}</h1><p class="lede">${esc(EXERCISES[id][1])}</p><div class="ticket report prose">${md(d.report)}</div><p>${button(`#exercise-${id}-${no}`, doIt || 'Write it yourself in the browser')} <span class="fine">Nothing to install. The page checks your work, and tells you what is missing. About ${d.minutes} minutes. There are 999 questions of this kind.</span></p>${broken}${work}${wires}<h2>Questions about it</h2><div class="prose">${md(d.debrief)}</div><section class="learn-end"><h2>The other programs</h2>${list(id)}</section></article>`,
+      ),
+    };
+  });
+}
+
 async function programs() {
   const exam = parseExam(await text('exam.md'));
-  const list = (skip) =>
-    links(
-      TASK_IDS.filter((x) => x !== skip).map(
-        (x) => `<a href="/programs/${x}">${esc(TASKS[x][0])}</a> ${esc(TASKS[x][1])}`,
-      ),
-    );
   return [
     {
       path: '/programs',
       title: 'ROS 2 example programs in Python, complete and explained',
       about:
-        'Nine complete ROS 2 programs with rclpy: publisher and subscriber, service and client, launch file, URDF, own interfaces and an action server. All of them ran on the real Humble, Jazzy and Lyrical.',
+        'Complete ROS 2 programs with rclpy, from publisher and subscriber to whole systems with three nodes, custom messages, services, actions, QoS and launch files. With every command.',
       kind: 'list',
       body: wrap(
-        `<h1>ROS 2 example programs</h1><p class="lede">Complete programs that work, with every command to build and run them. All of them were run on the real ROS 2 Humble, Jazzy and Lyrical.</p>${list()}`,
+        `<h1>ROS 2 example programs</h1><p class="lede">Complete programs that work, with every command to build and run them. All of them were run on the real ROS 2, too.</p>${list().replace(/h3>/g, 'h2>')}`,
       ),
     },
     ...TASK_IDS.map((id) => {
@@ -261,17 +321,29 @@ async function programs() {
 /** Where people write these programs themselves. The pages above say more, so search engines skip these. */
 async function benches() {
   const exam = parseExam(await text('exam.md'));
-  return TASK_IDS.map((id) => ({
-    path: pathOf(`#exam-${id}`),
-    name: `exam-${id}`,
-    title: `${TASKS[id][0]}, from an empty file`,
-    about: TASKS[id][1],
+  const own = EXERCISE_IDS.map((id) => ({
+    path: pathOf(`#exercise-${id}`),
+    name: `exercise-${id}`,
+    ...metaOf(`exercise-${id}`),
     hidden: true,
     bench: true,
     body: wrap(
-      `<article><h1>${esc(TASKS[id][0])}</h1><div class="ticket report prose">${md(exam[id].report)}</div><p>The terminal starts here in a moment. It needs JavaScript. <a href="/programs/${id}">The solution as text</a></p></article>`,
+      `<article><h1>${esc(EXERCISES[id][0])}</h1><p class="lede">${esc(EXERCISES[id][1])}</p><p>The terminal starts here in a moment. It needs JavaScript. <a href="/programs/${SYSTEMS[id].path}">An example with its solution, as text</a></p></article>`,
     ),
   }));
+  return own.concat(
+    TASK_IDS.map((id) => ({
+      path: pathOf(`#exam-${id}`),
+      name: `exam-${id}`,
+      title: `${TASKS[id][0]}, from an empty file`,
+      about: TASKS[id][1],
+      hidden: true,
+      bench: true,
+      body: wrap(
+        `<article><h1>${esc(TASKS[id][0])}</h1><div class="ticket report prose">${md(exam[id].report)}</div><p>The terminal starts here in a moment. It needs JavaScript. <a href="/programs/${id}">The solution as text</a></p></article>`,
+      ),
+    })),
+  );
 }
 
 async function guides() {
@@ -378,6 +450,8 @@ export async function allPages() {
     'levels',
     'concepts',
     'practice',
+    'exercises',
+    'write',
     'tools',
     'reference',
     'drills',
@@ -400,6 +474,7 @@ export async function allPages() {
     ...(await challenges()),
     ...errors(),
     ...(await programs()),
+    ...systems(),
     ...(await benches()),
     ...(await guides()),
     ...personal,

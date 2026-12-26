@@ -342,7 +342,7 @@ same(
 await throws(
   'hub: too many questions for a project',
   () => fromHub('https://github.com/o/r', { get: hub('full') }),
-  /60 questions per hour/,
+  /60 requests per hour/,
 );
 await throws(
   'hub: unknown project',

@@ -4,6 +4,7 @@ import { CONCEPTS } from '../content/concepts.js';
 import { LEVELS, code, minutesOf } from '../content/levels.js';
 import { TOOL_META } from '../content/toolpages.js';
 import { trackOf } from '../content/tracks.js';
+import { EXERCISES } from '../content/exerciselist.js';
 
 const FIXED = {
   start: [
@@ -41,6 +42,14 @@ const FIXED = {
   reference: [
     'ROS 2 cheat sheet: commands, errors and words',
     'All important ros2 and colcon commands with examples, message types, error messages with what helps, and a glossary in plain English.',
+  ],
+  write: [
+    'ROS 2 node generator: write your own nodes',
+    'Make a ROS 2 node in Python or C++ in the browser: publisher, subscriber, service, action or parameter. A complete package, every line explained, built and run on the page.',
+  ],
+  exercises: [
+    'ROS 2 exercises with solutions, checked for you',
+    'Write whole ROS 2 systems in Python: three nodes, custom messages, services, actions, parameters. Eight kinds, 999 questions each, with a tutor and complete solutions. Free, in the browser.',
   ],
   exam: [
     'ROS 2 lab exam: programs, viva questions and a plan',
@@ -86,6 +95,12 @@ export function metaOf(name) {
       about: `${c.one.replace(/`/g, '')} With pictures, commands and code that you can try in the browser.`,
     };
   }
+  const x = /^exercise-([a-z]+)/.exec(page || '')?.[1];
+  if (EXERCISES[x])
+    return {
+      title: `${EXERCISES[x][0]} | ROS 2 exercise with solution`,
+      about: `${EXERCISES[x][1]} A ROS 2 exercise in Python that is checked in the browser, with hints and a complete solution.`,
+    };
   if (page === 'tools' && TOOL_META[sub]) return TOOL_META[sub];
   const [title, about] = FIXED[page] || [];
   return title ? { title, about } : null;

@@ -24,7 +24,7 @@ const SCENES = [
     'SO-101, Franka Panda, Unitree Go2, Shadow Hand, WidowX 250. And yours.',
     ['#tools/model', 'Robot model viewer'],
   ],
-  [46, 'Free. For everybody. For ever.', ['#about/copy', 'What you may do with it']],
+  [46, 'Free. For everybody. Forever.', ['#about/copy', 'What you may do with it']],
 ];
 export const LENGTH = 54;
 

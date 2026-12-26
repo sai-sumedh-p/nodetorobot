@@ -229,7 +229,7 @@ export async function fromHub(link, { get = kept, list = null } = {}) {
     );
   if (full && !/\.\w+$/.test(path))
     throw new Error(
-      'GitHub allows 60 questions per hour for one internet connection, and they are used up. In a classroom, everybody shares them. Try again later, or give the address of the file itself.',
+      'GitHub allows 60 requests per hour for one internet connection, and they are used up. In a classroom, everybody shares them. Try again later, or give the address of the file itself.',
     );
   const mark = new Map((tree?.tree || []).filter((x) => x.sha).map((x) => [x.path, x.sha]));
   const raw = async (p) => {

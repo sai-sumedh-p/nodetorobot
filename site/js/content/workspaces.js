@@ -263,7 +263,7 @@ export const WORKSPACES = {
       return {
         report:
           how === 'none'
-            ? `**There is no such program.** \`${k.exe}.py\` lies in the package beside \`tester.py\`. \`colcon build\` had nothing to complain about. \`tester\` starts, and \`${k.exe}\` does not.`
+            ? `**There is no such program.** \`${k.exe}.py\` is in the package, beside \`tester.py\`. \`colcon build\` had nothing to complain about. \`tester\` starts, and \`${k.exe}\` does not.`
             : `**It breaks before the first line.** \`colcon build\` had nothing to complain about, and \`ros2 pkg executables\` lists \`${k.exe}\`. But when I start it, I get a page full of text.`,
         goals: [`\`ros2 run ${k.pkg} ${k.exe}\` starts the program`],
         past: [
@@ -298,7 +298,7 @@ export const WORKSPACES = {
           { t: 1, c: 'colcon build' },
           { t: 1, c: `ros2 run ${k.pkg} ${k.exe}` },
         ],
-        debrief: `\`ros2 run\` starts what lies in \`install/${k.pkg}/lib/${k.pkg}\`. For Python, \`colcon\` writes a small script there for each line in \`console_scripts\`: *command = package.file:function*. ${how === 'none' ? 'Without a line there is no script, and nobody warns you.' : 'Nobody checks while building whether the file and the function exist. You find out when the script runs.'}`,
+        debrief: `\`ros2 run\` starts what is in \`install/${k.pkg}/lib/${k.pkg}\`. For Python, \`colcon\` writes a small script there for each line in \`console_scripts\`: *command = package.file:function*. ${how === 'none' ? 'Without a line there is no script, and nobody warns you.' : 'Nobody checks while building whether the file and the function exist. You find out when the script runs.'}`,
       };
     },
   },
@@ -349,7 +349,7 @@ def generate_launch_description():
       const lists = `cmake_minimum_required(VERSION 3.20)\nproject(${pkg})\n\nfind_package(ament_cmake REQUIRED)\n\nament_package()\n`;
       const src = `~/ros2_ws/src/${pkg}`;
       return {
-        report: `**The launch file does not exist, says ROS 2.** I can see it: \`${src}/launch/${file}\`. I built again, to be sure. It should start the ${k.what} with the word “${word}”, which stands in \`config/${k.topic}.yaml\`.`,
+        report: `**The launch file does not exist, says ROS 2.** I can see it: \`${src}/launch/${file}\`. I built again, to be sure. It should start the ${k.what} with the word “${word}”, which is set in \`config/${k.topic}.yaml\`.`,
         goals: ['The launch file starts the program', `The ${k.what} says “${word}”, as its settings want`],
         past: [
           cmake ? program : { ...program, launch: { [file]: launch }, config: { [`${k.topic}.yaml`]: yaml } },
@@ -373,7 +373,7 @@ def generate_launch_description():
           { ok: (s) => heard(s, k.topic, k.pkg, word) && s.nodes(/./).some((n) => n.proc?.fromLaunch) },
         ],
         hints: [
-          `ROS 2 does not look into \`src\`, only into \`install\`. What did the build put there? \`ls ~/ros2_ws/install/${pkg}/share/${pkg}\``,
+          `ROS 2 does not look in \`src\`, only in \`install\`. What did the build put there? \`ls ~/ros2_ws/install/${pkg}/share/${pkg}\``,
           cmake
             ? '`CMakeLists.txt` has to say what is installed, above `ament_package()`: `install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})`'
             : "`setup.py` has to list them in `data_files`, one line for `launch` and one for `config`: `('share/' + package_name + '/launch', glob('launch/*')),`",
@@ -393,7 +393,7 @@ def generate_launch_description():
           { t: 1, c: 'colcon build' },
           { t: 1, c: `ros2 launch ${pkg} ${file}` },
         ],
-        debrief: `\`ros2 launch\` looks into \`install/${pkg}/share/${pkg}\`. Programs get into \`install\` by themselves, all other files only if the package says so: ${cmake ? '`install(DIRECTORY …)` in `CMakeLists.txt`' : '`data_files` in `setup.py`'}. The settings file was the second trap: without it the program starts, too, only with its own default values.`,
+        debrief: `\`ros2 launch\` looks in \`install/${pkg}/share/${pkg}\`. Programs get into \`install\` by themselves, all other files only if the package says so: ${cmake ? '`install(DIRECTORY …)` in `CMakeLists.txt`' : '`data_files` in `setup.py`'}. The settings file was the second trap: without it, the program still starts, but with its own default values.`,
       };
     },
   },
@@ -420,7 +420,7 @@ def generate_launch_description():
       return {
         report: {
           list: `**ROS 2 says that the message does not exist.** I wrote \`msg/${name}.msg\`, right beside \`Hello.msg\`, and built the workspace. \`Hello\` works, \`${name}\` does not.`,
-          group: `**The package with my first message cannot be built.** \`msg/${name}.msg\` is fine, and \`CMakeLists.txt\` lists it. The error speaks about something in \`package.xml\`.`,
+          group: `**The package with my first message cannot be built.** \`msg/${name}.msg\` is fine, and \`CMakeLists.txt\` lists it. The error mentions something in \`package.xml\`.`,
           style: `**The package with my first message cannot be built.** The file \`msg/${low}.msg\` is there, and \`CMakeLists.txt\` lists it.`,
         }[how],
         goals: [`ROS 2 knows \`${pkg}/msg/${name}\``, `Such a message arrives on \`/${topic}\``],
@@ -545,10 +545,10 @@ def generate_launch_description():
         hints: [
           how === 'name'
             ? `\`colcon list\` shows what it takes each folder for. One of the two is only \`(python)\`, and not a package of ROS. Compare both folders with \`ls\`, letter by letter.`
-            : `\`colcon list\` shows which packages it finds. How does it recognise one? Look into both folders with \`ls -A\`.`,
+            : `\`colcon list\` shows which packages it finds. How does it recognise one? Look in both folders with \`ls -A\`.`,
           {
             mark: 'A file with the name `COLCON_IGNORE` tells `colcon` to leave the folder out. Somebody forgot it there.',
-            inside: `\`${k.pkg}\` lies inside of \`${k2.pkg}\`. When \`colcon\` has found a package, it does not look into it for another one.`,
+            inside: `\`${k.pkg}\` is inside \`${k2.pkg}\`. When \`colcon\` has found a package, it does not look inside it for another one.`,
             name: 'The program looks for `package.xml`. On Linux, `Package.xml` is another name.',
           }[how],
         ],
@@ -601,8 +601,8 @@ def generate_launch_description():
           { ok: (s) => heard(s, k.topic, k.pkg, word) && linked(s, k.pkg) },
         ],
         hints: [
-          `Which file runs? \`ros2 pkg prefix ${k.pkg}\` shows the folder. There lies a copy, and \`colcon build\` makes a new one.`,
-          'With `colcon build --symlink-install`, a link stands there instead of a copy. Then a changed Python file counts at once. After the first build with links, source `install/setup.bash` again.',
+          `Which file runs? \`ros2 pkg prefix ${k.pkg}\` shows the folder. There is a copy in it, and \`colcon build\` makes a new one.`,
+          'With `colcon build --symlink-install`, there is a link instead of a copy. Then a changed Python file takes effect at once. After the first build with links, source `install/setup.bash` again.',
         ],
         seq: [
           { stop: 1 },
@@ -610,7 +610,7 @@ def generate_launch_description():
           { t: 1, c: 'source install/setup.bash' },
           { t: 1, c: `ros2 run ${k.pkg} ${k.exe}` },
         ],
-        debrief: `You write in \`src/\`, and \`ros2 run\` starts what lies in \`install/\`. Between them stands \`colcon build\`, which copies. With \`--symlink-install\` it makes links for Python files, so you save the build after every small change. The links lie in another folder, and that is why every open terminal has to source the workspace again after the first build with links. C++ has to be compiled in any case, and so do new files, messages and lines in \`setup.py\`.`,
+        debrief: `You write in \`src/\`, and \`ros2 run\` starts what is in \`install/\`. In between, \`colcon build\` makes the copy. With \`--symlink-install\` it makes links for Python files, so you save the build after every small change. The links lie in another folder, and that is why every open terminal has to source the workspace again after the first build with links. C++ has to be compiled in any case, and so do new files, messages and lines in \`setup.py\`.`,
       };
     },
   },
@@ -649,7 +649,7 @@ def generate_launch_description():
           },
         ],
         hints: [
-          'Look at the folders: `ls ~/ros2_ws` and `ls ~/ros2_ws/src`. What does not belong into the second one?',
+          'Look at the folders: `ls ~/ros2_ws` and `ls ~/ros2_ws/src`. What does not belong in the second one?',
           'Somebody ran `colcon build` in `src`. Remove `build`, `install` and `log` there, go one folder up, and build again.',
         ],
         seq: [
@@ -699,7 +699,7 @@ def generate_launch_description():
           { ok: (s) => inNewTerminal(s, `ros2 pkg prefix ${k.pkg}`).includes(`${WS}/install/${k.pkg}`) },
         ],
         hints: [
-          `Where does the program come from? \`ros2 pkg prefix ${k.pkg}\` says it.`,
+          `Where does the program come from? \`ros2 pkg prefix ${k.pkg}\` tells you.`,
           `\`~/.bashrc\` sources \`${past}\`${both ? ' after `~/ros2_ws`, and the last one wins' : ', and not `~/ros2_ws`'}. Correct the file, then open a new terminal.`,
         ],
         seq: [
@@ -754,7 +754,7 @@ def generate_launch_description():
           { ok: (s) => heard(s, `${k.topic}_two`, name, word) },
         ],
         hints: [
-          `The name of a package is not the name of its folder. It stands in \`package.xml\`, and in four more places. \`grep -r ${k.pkg} ~/ros2_ws/src/${name}\` finds most of them.`,
+          `The name of a package is not the name of its folder. It is written in \`package.xml\`, and in four more places. \`grep -r ${k.pkg} ~/ros2_ws/src/${name}\` finds most of them.`,
           `\`package.xml\`, \`setup.py\` and \`setup.cfg\` contain the name. The inner folder and the file in \`resource\` are called after it, too: \`mv ${k.pkg} ${name}\``,
         ],
         seq: [
@@ -861,7 +861,7 @@ int main(int argc, char ** argv)
                 'Two lines in `CMakeLists.txt`: `find_package(geometry_msgs REQUIRED)`, and `geometry_msgs::geometry_msgs` in `target_link_libraries`. And one in `package.xml`: `<depend>geometry_msgs</depend>`',
               ]
             : [
-                `The program is there, in \`~/ros2_ws/build/${pkg}\`. \`ros2 run\` looks into \`install/${pkg}/lib/${pkg}\`.`,
+                `The program is there, in \`~/ros2_ws/build/${pkg}\`. \`ros2 run\` looks in \`install/${pkg}/lib/${pkg}\`.`,
                 `\`CMakeLists.txt\` has to say where it goes, above \`ament_package()\`: \`${install.trim()}\``,
               ],
         seq:
@@ -897,8 +897,8 @@ int main(int argc, char ** argv)
               ],
         debrief:
           how === 'link'
-            ? 'A C++ program needs three things for each package it uses: `find_package` finds it, `target_link_libraries` tells the compiler where its headers are, and `<depend>` in `package.xml` tells `colcon` and `rosdep`. If one is missing, the error speaks about a file that does exist, only not where the compiler looks.'
-            : '`add_executable` makes the program in `build/`. Into `install/` it goes only with `install(TARGETS … DESTINATION lib/${PROJECT_NAME})`, and `ros2 run` looks nowhere else. The build cannot know that you wanted it, so there is no warning.',
+            ? 'A C++ program needs three things for each package it uses: `find_package` finds it, `target_link_libraries` tells the compiler where its headers are, and `<depend>` in `package.xml` tells `colcon` and `rosdep`. If one is missing, the error names a file that does exist, just not where the compiler looks.'
+            : '`add_executable` makes the program in `build/`. It gets into `install/` only with `install(TARGETS … DESTINATION lib/${PROJECT_NAME})`, and `ros2 run` looks nowhere else. The build cannot know that you wanted it, so there is no warning.',
       };
     },
   },
@@ -938,7 +938,7 @@ int main(int argc, char ** argv)
         ],
         hints: [
           `In which order does \`colcon\` build? It starts \`${pkg}\` although \`${base}\` is not ready yet. Where could it read that one needs the other?`,
-          `\`CMakeLists.txt\` tells CMake, \`package.xml\` tells \`colcon\`. There this line is missing: \`${line.trim()}\``,
+          `\`CMakeLists.txt\` tells CMake, \`package.xml\` tells \`colcon\`. This line is missing there: \`${line.trim()}\``,
         ],
         seq: [
           { t: 1, c: 'colcon graph' },
@@ -949,7 +949,7 @@ int main(int argc, char ** argv)
           },
           { t: 1, c: 'colcon build' },
         ],
-        debrief: `\`colcon\` reads only \`package.xml\` to find the order. Without the line it began with both at once, and \`${pkg}\` looked for \`${base}\` before that was built. On your friend's computer \`${base}\` had been built and sourced some day before, so nobody noticed. The test for a workspace is a build from nothing: \`rm -r build install log\`, then \`colcon build\` in a new terminal.`,
+        debrief: `\`colcon\` reads only \`package.xml\` to find the order. Without the line it began with both at once, and \`${pkg}\` looked for \`${base}\` before that was built. On your friend's computer \`${base}\` had been built and sourced at some point before, so nobody noticed. The test for a workspace is a build from nothing: \`rm -r build install log\`, then \`colcon build\` in a new terminal.`,
       };
     },
   },
@@ -981,7 +981,7 @@ from std_msgs.msg import String
 
 
 class Ports(Node):
-    """Says on which USB port the board of the motors is."""
+    """Says which USB port the motor board is on."""
 
     def __init__(self):
         super().__init__('ports')
@@ -1011,7 +1011,7 @@ from tf_transformations import euler_from_quaternion, quaternion_from_euler
 
 
 class Heading(Node):
-    """Says in which direction the robot looks, in degrees."""
+    """Says which way the robot faces, in degrees."""
 
     def __init__(self):
         super().__init__('heading')
@@ -1037,7 +1037,7 @@ if __name__ == '__main__':
       const src = `~/ros2_ws/src/${pkg}`;
       const good = `  <exec_depend>${lib}</exec_depend>\n`;
       return {
-        report: `**It ran for a year on the old laptop. On the new one it does not even start.** The code is the same, copied with Git, and \`colcon build\` is content.${how === 'none' ? ' I tried `rosdep install`, as the documentation says. It answers that everything is there.' : ' I tried `rosdep install`, as the documentation says. It complains about a name.'}`,
+        report: `**It ran for a year on the old laptop. On the new one it does not even start.** The code is the same, copied with Git, and \`colcon build\` is happy.${how === 'none' ? ' I tried `rosdep install`, as the documentation says. It answers that everything is there.' : ' I tried `rosdep install`, as the documentation says. It complains about a name.'}`,
         goals: ['The program runs here', 'With `rosdep`, it will run on the next computer, too'],
         past: [
           {
@@ -1070,7 +1070,7 @@ if __name__ == '__main__':
           },
         ],
         hints: [
-          `The last line of the error names the module. \`rosdep\` does not read your code, only \`package.xml\`. ${how === 'none' ? 'Does it stand there?' : `There stands \`${wrong}\`, and \`rosdep\` does not know this name.`}`,
+          `The last line of the error names the module. \`rosdep\` does not read your code, only \`package.xml\`. ${how === 'none' ? 'Is it named there?' : `It says \`${wrong}\`, and \`rosdep\` does not know this name.`}`,
           `The name for \`rosdep\` is \`${lib}\`. Write \`${good.trim()}\` into \`package.xml\`, then: \`rosdep install --from-paths src --ignore-src -r -y\``,
         ],
         seq: [

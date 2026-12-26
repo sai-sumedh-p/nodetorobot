@@ -3,6 +3,7 @@
 import { h, md } from './dom.js';
 import { FAULT_IDS, KIND_IDS, WORKSPACE_IDS, drill, todays } from '../content/drills.js';
 import { AREAS, challenges } from '../content/challenges.js';
+import { EXERCISE_IDS, QUESTIONS } from '../content/exerciselist.js';
 import { store } from '../core/store.js';
 import { show } from '../core/trial.js';
 import { medal } from './medal.js';
@@ -73,6 +74,26 @@ export async function practice(root) {
         h(
           'div',
           {},
+          h('h2', {}, 'Write a whole system'),
+          h(
+            'p',
+            { class: 'lede' },
+            `Three nodes, a message type of your own, a limit that can be changed: from a page of text to programs that run. ${EXERCISE_IDS.length} kinds of exercises, ${QUESTIONS} questions of each, and a tutor who tells you what is missing.`,
+          ),
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          h('a', { class: 'btn big', href: '#exercises' }, 'See the exercises'),
+          h('a', { class: 'btn big ghost', href: '#write' }, 'Make a node'),
+        ),
+      ),
+      h(
+        'section',
+        { class: 'wrap pr-exam' },
+        h(
+          'div',
+          {},
           h('h2', {}, 'It does not even build?'),
           h('p', {
             class: 'lede',
@@ -106,7 +127,7 @@ export async function practice(root) {
           h(
             'p',
             { class: 'lede' },
-            'An open task, a referee who measures, and three medals. In each one waits a program that works, but not well. Make it better, or write your own.',
+            'An open task, a referee who measures, and three medals. In each one, a program is waiting that works, but not well. Make it better, or write your own.',
           ),
           h(
             'p',
@@ -145,13 +166,14 @@ export async function practice(root) {
                       h(
                         'span',
                         { class: 'ch-hard' },
-                        HARD[c.hard],
+                        `${HARD[c.hard]} `,
                         h('small', {}, `about ${c.minutes} minutes`),
                       ),
                       h(
                         'span',
                         { class: 'ch-best' },
                         b ? h('b', {}, show(c, b.score)) : `Gold: ${show(c, c.gold)}`,
+                        ' ',
                         b
                           ? h('small', {}, b.medal ? `your best` : 'no medal yet')
                           : h('small', {}, c.less ? 'or less' : 'or more'),

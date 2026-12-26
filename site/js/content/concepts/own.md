@@ -30,7 +30,7 @@ The versions of **even years** are supported for five years (LTS, *long-term sup
 | Humble | May 2022 | May 2027 | 22.04 |
 | Rolling | always changing | never ends | the newest |
 
-This site teaches **Lyrical**. Where Jazzy differs, the lessons say so. The ideas are the same in all of them, and nine of ten commands too.
+This site teaches **Lyrical**. Where Jazzy differs, the lessons say so. The ideas are the same in all of them, and nine out of ten commands are too.
 
 @lab none
 @try 1 echo $ROS_DISTRO
@@ -158,7 +158,7 @@ source /usr/share/colcon_argcomplete/hook/colcon-argcomplete.bash   # Tab comple
 
 ## Mistakes people make
 
-- **`Unable to locate package ros-lyrical-desktop`.** The Ubuntu does not fit to the ROS version, or step 1 failed. Look at `cat /etc/os-release`.
+- **`Unable to locate package ros-lyrical-desktop`.** This Ubuntu does not fit the ROS version, or step 1 failed. Look at `cat /etc/os-release`.
 - **`ros2: command not found`.** Step 3 is missing in this terminal. See [Sourcing](#concepts/sourcing).
 - **Following a video from 2021.** The way to add the package source has changed. Trust the official page.
 - **Installing it in a virtual machine and wondering why Gazebo crawls.** 3D needs a real graphics card. See [Windows](#concepts/windows).
@@ -230,11 +230,11 @@ usbipd bind --busid 2-4
 usbipd attach --wsl --busid 2-4
 ```
 
-After that the device is in Ubuntu as `/dev/ttyUSB0` or `/dev/ttyACM0`. After unplugging, attach it again.
+After that the device is in Ubuntu as `/dev/ttyUSB0` or `/dev/ttyACM0`. After you unplug it, attach it again.
 
 ## A real robot in the Wi-Fi
 
-By default Ubuntu sits behind Windows as behind a router, and [discovery](#concepts/discovery) does not get through. Write this into the file `C:\Users\<you>\.wslconfig`, then `wsl --shutdown`:
+By default, Ubuntu sits behind Windows as if behind a router, and [discovery](#concepts/discovery) does not get through. Write this into the file `C:\Users\<you>\.wslconfig`, then `wsl --shutdown`:
 
 ```ini .wslconfig
 [wsl2]
@@ -305,7 +305,7 @@ With Docker Desktop, OrbStack or Colima:
 docker run -it --name ros -v ~/ros2_ws:/ros2_ws -p 8765:8765 ros:lyrical
 ```
 
-Your code stays on the Mac in `~/ros2_ws`, and is built inside. Containers have no windows. The container from our [project starter](#tools/container) therefore brings a small desktop that you open in the browser. Or start the bridge inside, and look with Foxglove:
+Your code stays on the Mac in `~/ros2_ws`, and is built inside. Containers have no windows. The container from our [project starter](#tools/container) therefore comes with a small desktop that you open in the browser. Or start the bridge inside, and look with Foxglove:
 
 ```sh Inside the container
 apt update && apt install -y ros-lyrical-foxglove-bridge
@@ -334,7 +334,7 @@ Look at [robostack.github.io](https://robostack.github.io) to see which version 
 
 **Asahi Linux** runs directly on M1 and M2 Macs. Fast, but its Linux is Fedora, so ROS runs in a container.
 
-**A robot in the network.** In UTM choose *Bridged* so that the virtual machine gets an address of its own in your Wi-Fi. Then discovery works as with any other computer.
+**A robot on the network.** In UTM choose *Bridged* so that the virtual machine gets an address of its own on your Wi-Fi. Then discovery works as with any other computer.
 
 **A computer elsewhere.** A small old PC with Ubuntu on the shelf, used through VS Code *Remote SSH*, is often the most pleasant solution of all, and it can become the robot's brain later.
 @end
@@ -360,7 +360,7 @@ line p 536,134
 @end
 A Raspberry Pi is a complete computer, as small as a bank card. It is quick enough for drivers, maps and navigation of an indoor robot. It is too slow for large neural networks and for RViz. Those stay on your laptop.
 
-**Which one?** A Pi 5 or a Pi 4, with 4 GB of memory or more. Memory has become expensive in 2026, so compare prices, also with other small boards and used mini PCs. A Pi 3 or a Zero is too weak for navigation, but fine for a camera or as a bridge to the motors.
+**Which one?** A Pi 5 or a Pi 4, with 4 GB of memory or more. Memory has become expensive in 2026, so compare prices, including those of other small boards and used mini PCs. A Pi 3 or a Zero is too weak for navigation, but fine for a camera or as a bridge to the motors.
 
 ## Set it up
 
@@ -403,7 +403,7 @@ Now start a talker on the Pi and a listener on the laptop. If they hear each oth
 
 **NVIDIA Jetson.** For neural networks. It uses NVIDIA's own Ubuntu (JetPack), usually one version behind, so you run ROS in a container. NVIDIA's Isaac ROS images are made for this.
 
-**Ten equal robots.** Do not set up ten cards by hand. Write a script or use *cloud-init* in the image, give every robot its name and `ROS_DOMAIN_ID` from one file, and put your software into a container.
+**Ten identical robots.** Do not set up ten cards by hand. Write a script or use *cloud-init* in the image, give every robot its name and `ROS_DOMAIN_ID` from one file, and put your software into a container.
 
 **A robot without internet** has no correct time after switching on. Add a small clock (the Pi 5 has a connector for its battery), or let it ask your laptop with `chrony`.
 @end
@@ -486,7 +486,7 @@ and in VS Code choose *Python: Remote Attach* with port 5678. The node waits unt
 @ask In VS Code every `import rclpy` is underlined, but `ros2 run` works. What do you do?
 - Install rclpy with pip
 + Close VS Code and start it with `code .` from a sourced terminal
-- Ignore it for ever
+- Ignore it forever
 @why The editor inherits the variables of the terminal that started it. `pip install rclpy` would not give you ROS 2.
 @next workspaces debugging docker
 @doc Developer-Tools/Debugging/ROS-2-IDEs | Editors and ROS 2
@@ -549,7 +549,7 @@ The [SO-101](https://so101-ros2.readthedocs.io/latest/) is an open arm made with
 
 | Idea | What is hard about it | Begin with |
 |---|---|---|
-| **Race car.** [RoboRacer](https://roboracer.ai/), known as F1TENTH before, has a free course, a simulator and real races | to brake late, and to brake | {{c4}}, [control loops](#concepts/pid) |
+| **Race car.** [RoboRacer](https://roboracer.ai/), formerly known as F1TENTH, has a free course, a simulator and real races | to brake late, and to brake | {{c4}}, [control loops](#concepts/pid) |
 | **Drone.** [PX4](https://docs.px4.io/main/en/ros2/user_guide.html) flies it, and shares its data with ROS 2 | it cannot stop and think, it falls | their simulator, and the law on flying |
 | **Field robot.** Weeds, measures or carries, outdoors | mud, rain, and a GPS that is metres off | [sensor fusion](#concepts/fusion) |
 | **Car.** [Autoware](https://docs.autoware.org/) is a complete self-driving system made of ROS 2 nodes | its size. One part of it is a good thesis | their simulator |
@@ -559,7 +559,7 @@ The [SO-101](https://so101-ros2.readthedocs.io/latest/) is an open arm made with
 @bg ros2 launch kit_sim world.launch.py world:=room
 The robot vacuum, first version. Fifty lines, no map, no plan. That is how the first ones you could buy worked.
 @try 1 python3 ~/vacuum.py
-It drives until something is near, turns by chance, and goes on. Switch on *Trail* in the view, and let it run for two minutes. Which corner does it never reach?
+It drives until something is near, turns in a random direction, and goes on. Switch on *Trail* in the view, and let it run for two minutes. Which corner does it never reach?
 @see square metres
 @end
 
@@ -625,11 +625,11 @@ if __name__ == '__main__':
 ```
 @end
 
-**Now make it yours.** Write down how much is clean after two minutes. Then replace chance by a plan: straight lanes, one next to the other. How much better is it? That is a complete small project, with a question, a program and a number at the end.
+**Now make it yours.** Write down how much is clean after two minutes. Then replace chance with a plan: straight lanes, one next to the other. How much better is it? That is a complete small project, with a question, a program and a number at the end.
 
 ## From an idea to a project
 
-1. **One sentence with a number.** "Finds the red ball in a room in under a minute, nine of ten times." Without the number, you will never know that you are done.
+1. **One sentence with a number.** "Finds the red ball in a room in under a minute, nine times out of ten." Without the number, you will never know that you are done.
 2. **Two weeks to the first run**, in a simulator, in the ugliest way that works.
 3. **Look at what exists.** [index.ros.org](https://index.ros.org) lists the packages for ROS 2. A driver that somebody has written saves you a month.
 4. **Buy last.** When the program runs in the simulator, you know which robot you need.
@@ -816,7 +816,7 @@ And how far does the robot think it has turned?
 
 **Order of repair for navigation:** measure the real top speed and acceleration and enter them; robot radius; inflation; then the controller. Never begin with the behavior tree.
 
-**What next?** A gyro and an [EKF](#concepts/fusion). [Start on boot](#concepts/deploy). A charging station with an AprilTag and Nav2's docking server. A depth camera for table tops. Replace the bridge by [ros2_control](#concepts/control). Tell others about it: a build report with photos helps the next person, and you learn most when you explain.
+**What next?** A gyro and an [EKF](#concepts/fusion). [Start on boot](#concepts/deploy). A charging station with an AprilTag and Nav2's docking server. A depth camera for table tops. Replace the bridge with [ros2_control](#concepts/control). Tell others about it: a build report with photos helps the next person, and you learn most when you explain.
 
 **A team** can work in parallel from day one: one person on steps 1 to 4, one on the model and the simulator (5 to 8 with a simulated robot), one on the application above. They meet at two agreed topics: `/cmd_vel` and `/odom`.
 @end
@@ -845,7 +845,7 @@ A big robot project does not fail because of a difficult algorithm. It fails bec
 
 ## Seven steps
 
-**1. Write one page.** What should the robot do, where, how fast, and how do we see that it works? "Brings a cup from the kitchen to desk 4 in under three minutes, eight of ten times." Without such a sentence you will never be finished.
+**1. Write one page.** What should the robot do, where, how fast, and how do we see that it works? "Brings a cup from the kitchen to desk 4 in under three minutes, eight times out of ten." Without such a sentence you will never be finished.
 
 **2. Draw the boxes.** Nodes as boxes, [topics, services and actions](#concepts/choosing) as lines. One job per box. Next to each line, write the type of the message and how often it comes.
 
@@ -880,7 +880,7 @@ Step 5 in action: the vision and the drive are fakes, and the decision node can 
 The real node. It does not know that nobody is there.
 @see goal reached
 @try 2 ros2 node list
-Later you exchange one fake at a time, and nothing else changes.
+Later you replace one fake at a time, and nothing else changes.
 @see /fakes
 @end
 
@@ -958,7 +958,7 @@ rclpy.spin(node)
 
 - **Starting with the difficult part.** Three months of neural network, and then the battery does not hold. First let the simplest possible version run from end to end.
 - **"We will connect it at the end."** See above.
-- **Numbers in the code.** Speeds, heights and thresholds belong into [parameter files](#concepts/parameters), in the bringup package, in Git.
+- **Numbers in the code.** Speeds, heights and thresholds belong in [parameter files](#concepts/parameters), in the bringup package, in Git.
 - **Only one person can start the robot.** The README must be enough. Test it with somebody who has never seen it.
 - **Nobody records anything.** Let a [bag](#concepts/bags) run at every test. The one test without a recording is the one with the interesting fault.
 
@@ -981,7 +981,7 @@ rclpy.spin(node)
 - The neural network recognises 90 % of the cups
 + All nodes exist as fakes and talk to each other through agreed messages
 - The robot's housing is printed
-@why From then on everybody can work alone and test at any time against the whole. All later weeks profit from it.
+@why From then on everybody can work alone and test at any time against the whole. All later weeks benefit from it.
 @next packages choosing testing
 @doc Developer-Tools/Launch/Using-ROS2-Launch-For-Large-Projects | Launch files for large projects
 
@@ -995,7 +995,7 @@ node a 170,130 100x50 "same|network" white size=15
 node b 282,130 100x50 "same|domain" white size=15
 node c 394,130 100x50 "same|ROS" white size=15
 @end
-The robot drives, the laptop watches. Between them is Wi-Fi. When both run ROS 2, are in the same network and have the same `ROS_DOMAIN_ID`, they find each other without any setting. When not, go through this list from top to bottom. Do not skip a line.
+The robot drives, the laptop watches. Between them is Wi-Fi. When both run ROS 2, are on the same network and have the same `ROS_DOMAIN_ID`, they find each other without any setting. When not, go through this list from top to bottom. Do not skip a line.
 
 ## 1. Can they reach each other?
 
@@ -1039,7 +1039,7 @@ A robot is connected to this demo too.
 Run one command on the robot. (In this demo it lets you in without a password.)
 @see robot
 @try 1 ros2 multicast send
-Send a test packet into the network.
+Send a test packet to the network.
 @see Sending
 @end
 
@@ -1101,7 +1101,7 @@ line i 440,118
 node a 452,16 190x62 "Container" sky "on your laptop"
 node b 452,104 190x62 "Container" lime "on ten robots"
 @end
-"It works on my computer." With containers this is no longer an excuse, because you ship the computer along. A **container** is a closed box with a complete small Ubuntu, ROS 2 and your program in it. It starts in a second, disturbs nothing outside, and runs the same on your laptop, on the robot and on the computer of the examiner.
+"It works on my computer." With containers this is no longer an excuse, because you ship the computer as well. A **container** is a closed box with a complete small Ubuntu, ROS 2 and your program in it. It starts in a second, disturbs nothing outside, and runs the same on your laptop, on the robot and on the computer of the examiner.
 
 Use it to try another ROS version, to give everybody in a team the same tools, or to bring software onto robots.
 
@@ -1245,7 +1245,7 @@ A fresh workspace with one package.
 Build.
 @see 1 package finished
 @try 1 cd ~/ci && colcon test && colcon test-result --all
-Test. The new package brings three small tests along, about style and licence.
+Test. The new package comes with three small tests, about style and licence.
 @see tests
 @end
 
@@ -1260,7 +1260,7 @@ Test. The new package brings three small tests along, about style and licence.
 
 **Several versions** with a matrix: `strategy: matrix: distro: [jazzy, lyrical]` and `container: ros:${{ matrix.distro }}`.
 
-**Finished helpers:** `industrial_ci` runs with a single line and tests several setups. `ros-tooling/setup-ros` and `action-ros-ci` are common, too. Check that they know your ROS version: new ones often need some months.
+**Finished helpers:** `industrial_ci` runs with a single line and tests several setups. `ros-tooling/setup-ros` and `action-ros-ci` are common, too. Check that they know your ROS version: support for a new one often takes a few months.
 
 **Simulation in CI.** Start Gazebo without a window, or Nav2's loopback simulator, send a goal through `launch_testing`, and check the result with a time limit. Save the [bag](#concepts/bags) as an artifact, so that you can look at a failure at home.
 
@@ -1352,7 +1352,7 @@ And its last lines.
 
 ## Mistakes people make
 
-- **It works by hand but not at boot.** Something from `~/.bashrc` is missing, or the USB device is not there yet. Look into `journalctl`.
+- **It works by hand but not at boot.** Something from `~/.bashrc` is missing, or the USB device is not there yet. Look in `journalctl`.
 - **The disk is full after three months.** Logs, bags, old images. Limit all of them from the first day.
 - **`Restart=always` hides a crash.** The robot limps on for weeks. Count the restarts and report them.
 - **Nobody knows that it stands still.** A lamp, a sound or a message when something is wrong saves hours.
@@ -1451,13 +1451,13 @@ def generate_launch_description():
 
 ## Who may go first?
 
-Two robots meet in a narrow corridor. Each has [Nav2](#concepts/navigation), each sees the other as an obstacle, and both wait for ever. Somebody must plan for all of them.
+Two robots meet in a narrow corridor. Each has [Nav2](#concepts/navigation), each sees the other as an obstacle, and both wait forever. Somebody must plan for all of them.
 
-**Open-RMF** is a free collection for this: it knows the building with its lifts and doors, gives out jobs, and plans the ways of all robots in time as well as in space. It also works with robots of different makers. For two robots at home, a rule is enough: the one with the smaller number goes first.
+**Open-RMF** is a free collection for this: it knows the building with its lifts and doors, gives out jobs, and plans the paths of all robots in time as well as in space. It also works with robots of different makers. For two robots at home, a rule is enough: the one with the smaller number goes first.
 
 ## Mistakes people make
 
-- **Everything in one network.** Ten robots with laser, camera and tf in one Wi-Fi, all visible to all: discovery and pictures eat it up. Let out only position, battery and jobs.
+- **Everything on one network.** Ten robots with laser, camera and tf on one Wi-Fi, all visible to all: discovery and pictures eat it up. Let out only position, battery and jobs.
 - **The same frame `base_link` ten times.** One of them wins, and all others jump. Use a prefix, or a `/tf` topic per robot.
 - **The laptop as the brain.** If it closes, all robots stop. Each robot must be able to stand alone safely.
 
@@ -1492,7 +1492,7 @@ node b 230,34 200x92 "What happened" red "the whole message"
 node c 450,34 200x92 "What I expected" lime "in one sentence"
 text 330,164 "and your versions: ros2 doctor --report" anchor=middle bold
 @end
-Everybody gets stuck, also people with ten years of experience. The difference is that they know where to look and how to ask.
+Everybody gets stuck, even people with ten years of experience. The difference is that they know where to look and how to ask.
 
 ## First, ten minutes alone
 
@@ -1543,11 +1543,11 @@ You do not have to be an expert. As a beginner you see things that experts no lo
 - a mistake on this site: tell us on GitHub
 
 @deep reading source code, reporting faults, first pull requests, and where the community meets
-**The source is the best documentation.** On [index.ros.org](https://index.ros.org) find the package, then its repository, then the branch with the name of your version. Search for the exact words of the message. Ten lines above it stands the condition under which it appears.
+**The source is the best documentation.** On [index.ros.org](https://index.ros.org) find the package, then its repository, then the branch with the name of your version. Search for the exact words of the message. Ten lines above it, you find the condition under which it appears.
 
 **A good issue** has a *minimal example*: the smallest package or launch file that shows the fault. Making it small finds half of all faults. Name versions, say whether it worked before, and be friendly. People do this in their free time.
 
-**Your first pull request.** Look for labels such as *good first issue*. Documentation is the easiest start. Commits need a *sign-off* (`git commit -s`). Expect questions in the review. They are normal and not meant badly.
+**Your first pull request.** Look for labels such as *good first issue*. Documentation is the easiest start. Commits need a *sign-off* (`git commit -s`). Expect questions in the review. They are normal and well meant.
 
 **Working groups** for navigation, control, manipulation, security and others hold open video meetings, listed in the community calendar on Discourse. You can simply listen.
 

@@ -47,8 +47,8 @@ bundles it with esbuild and writes a complete HTML file for every page, so that 
 engines and people with slow connections see the text at once.
 
 **Accounts are optional.** Progress stays in the browser. Whoever wants it on two computers makes an
-account with a user name and a password. With a user name we never learn an e-mail address. The rules
-in `supabase/schema.sql` let everybody see only the own row, and `tests/database.mjs` tries to
+account with a user name and a password. With a user name we never learn an email address. The rules
+in `supabase/schema.sql` let everybody see only their own row, and `tests/database.mjs` tries to
 break them.
 
 ## Where to find things
@@ -60,14 +60,16 @@ break them.
 | `site/js/py/`, `site/js/cpp/` | Python and C++ in web workers, with `rclpy` and `rclcpp` |
 | `site/js/data/` | Recordings (MCAP, SQLite), robot shapes, ZIP files, the project starter |
 | `site/js/content/` | Lessons: texts in `.md`, checks in the `.js` file with the same name. Explanations, faults, challenges, error messages |
+| `site/js/content/exercises/` | Exercises with whole systems. A question is made from its number, and the checks calculate the right answer themselves |
+| `site/js/content/nodemaker.js` | The node maker: from a short description to a package in Python or C++, with an explanation for every part |
 | `site/js/core/` | Addresses, progress, accounts, courses, reports |
 | `site/js/kit/`, `site/js/ui/` | 3D models, pages, the workbench |
 | `tools/` | The build, and scripts that prepare robots and message definitions |
 | `tests/` | Everything is played with its own solution. `tests/real/` holds the comparison with the real ROS 2 |
-| `supabase/` | The database and the function that makes accounts |
+| `supabase/` | The database, and the functions that make accounts and receive reports |
 
 ## Numbers
 
-A visit to the front page loads 15 files with 57 kB before the page is ready. The 3D models come after
+A visit to the front page loads 16 files with 63 kB before the page is ready. The 3D models come after
 that, together 0.8 MB. The first `ros2` command needs 0.8 MB. The big programs (Python 6.5 MB, C++ 40 MB,
 physics 3.4 MB) are only loaded when somebody uses them, and stay in the browser afterwards.

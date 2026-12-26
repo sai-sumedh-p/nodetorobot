@@ -343,7 +343,7 @@ let one = await run({
     ['enter', A, 'wrong-password'],
   ],
 });
-check('a wrong password is explained', /do not belong together/.test(one.errors[0] || ''), one);
+check('a wrong password is explained', /do not match/.test(one.errors[0] || ''), one);
 check('and nobody is signed in', !one.user);
 one = await run({
   box: one.box,

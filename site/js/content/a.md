@@ -54,7 +54,7 @@ Every dot is one message.
 - Both programs were started by the same user
 + Both use the same topic name, /turtle1/cmd_vel
 - The terminal passes the keys along
-@why They only share a topic name and a message type. Neither program knows the other exists, so you can replace either one without touching the other. That is the main idea of ROS.
+@why They only share a topic name and a message type. Neither program knows that the other exists, so you can replace either one without touching the other. That is the main idea of ROS.
 @deep
 There is no central server in ROS 2. Each program announces its topics on the network, and matching ones connect directly to each other. The part that does this is called the *middleware*. By default it speaks DDS, a standard also used in aircraft and trains.
 @end

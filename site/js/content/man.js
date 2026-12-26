@@ -31,7 +31,7 @@ export const MAN = {
       ['-t', 'newest first'],
       ['-S', 'largest first'],
       ['-r', 'turn the order round'],
-      ['-R', 'look into all folders below'],
+      ['-R', 'search all folders below'],
       ['-d', 'show the folder itself, not its contents'],
     ],
     [
@@ -134,7 +134,7 @@ export const MAN = {
       ['-s', 'a symbolic link, the usual kind'],
       ['-f', 'replace an existing link'],
     ],
-    [['ln -s ~/ros2_ws/src/kit_py ~/kit', 'a short cut to a package']],
+    [['ln -s ~/ros2_ws/src/kit_py ~/kit', 'a shortcut to a package']],
   ],
   nano: [
     'edit a text file',
@@ -505,7 +505,7 @@ export const MAN = {
     'xargs [OPTION]... COMMAND',
     [
       ['-n N', 'N at a time'],
-      ['-I {}', 'put each line where {} stands'],
+      ['-I {}', 'put each line where {} is'],
     ],
     [['ros2 topic list | xargs -n 1 ros2 topic type', 'the type of every topic']],
   ],

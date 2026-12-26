@@ -27,6 +27,7 @@ export class Tty {
     this.onKey = null;
     this.readers = [];
     this.typed = '';
+    this.ahead = []; // lines typed while a program runs that does not read
     this.log = [];
     this.search = null;
     this.current = null;
@@ -354,6 +355,7 @@ export class Tty {
       this.col += 2;
       const fg = this.shell.fg;
       this.typed = '';
+      this.ahead = [];
       if (fg?.procs.length) for (const p of [...fg.procs]) p.signal('SIGINT');
       return;
     }
@@ -385,7 +387,7 @@ export class Tty {
       if (r) {
         this.sys.sched.woke = true;
         r(line);
-      }
+      } else this.ahead.push(line);
       return;
     }
     if (k === '\x04') {
@@ -409,7 +411,9 @@ export class Tty {
     this.col++;
   }
 
+  // What was typed before anybody asked waits: for the next program that reads, or for the shell.
   readLine() {
+    if (this.ahead.length) return Promise.resolve(this.ahead.shift());
     return new Promise((r) => this.readers.push(r));
   }
 
@@ -489,6 +493,9 @@ export class Tty {
     this.sys.sched.woke = true;
     this.onKey = null;
     this.readers = [];
+    if (this.ahead.length || this.typed) this.queue = [...(this.queue || []), ...this.ahead, this.typed];
+    this.ahead = [];
+    this.typed = '';
     if (sh.stop) {
       sh.stop = false;
       this.leave(true);

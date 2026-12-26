@@ -75,7 +75,7 @@ export function feedback({ about = '', screen = '' } = {}) {
     id: 'report-back',
     maxlength: 200,
     autocomplete: 'email',
-    placeholder: 'An e-mail address, or leave it empty',
+    placeholder: 'Your email address, or leave it empty',
   });
   const note = h('p', { class: 'fine', role: 'status' });
   const text = () => `${box.value.trim() || '(nothing written)'}\n\n${facts}`;
@@ -174,7 +174,7 @@ export function feedback({ about = '', screen = '' } = {}) {
         {},
         back.value.trim()
           ? `The answer goes to ${back.value.trim()}.`
-          : 'You did not ask for an answer, so you will not get one. Look here again in some days.',
+          : 'You left no address, so we cannot answer you. But we read every report.',
       ),
       h('div', { class: 'row' }, close('Close', 'btn')),
     );

@@ -1,0 +1,847 @@
+{
+  "from": "ROS 2 Lyrical in osrf/ros:lyrical-desktop, asked by the workflow Real ROS 2, part programs, on 2026-12-26. $L is /opt/ros/lyrical/lib/python3.14/site-packages/",
+  "scenes": [
+    {
+      "id": "a publisher with mistakes",
+      "answers": [
+        {
+          "c": "python3 good.py",
+          "stopped": true,
+          "out": "^CTraceback (most recent call last):\n  File \"/home/kit/good.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/good.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 no_init.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_init.py\", line 25, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/no_init.py\", line 21, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/no_init.py\", line 8, in __init__\n    super().__init__('talk')\n    ~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2123, in __init__\n    super().__init__(\n    ~~~~~~~~~~~~~~~~^\n        node_name=node_name,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<11 lines>...\n        enable_logger_service=enable_logger_service,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"$Lrclpy/node.py\", line 177, in __init__\n    raise NotInitializedException('cannot create node')\nrclpy.exceptions.NotInitializedException: rclpy.init() has not been called. msg:cannot create node\n"
+        },
+        {
+          "c": "python3 no_super.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_super.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/no_super.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/no_super.py\", line 10, in __init__\n    self.pub = self.create_publisher(String, 'words', 10)\n               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2259, in create_publisher\n    callback_group = callback_group or self.default_callback_group\n                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2208, in default_callback_group\n    return self._default_callback_group\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'Talk' object has no attribute '_default_callback_group'. Did you mean: 'default_callback_group'?\n"
+        },
+        {
+          "c": "python3 no_name.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_name.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/no_name.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/no_name.py\", line 8, in __init__\n    super().__init__()\n    ~~~~~~~~~~~~~~~~^^\nTypeError: Node.__init__() missing 1 required positional argument: 'node_name'\n"
+        },
+        {
+          "c": "python3 name_space.py",
+          "out": "$Lrclpy/node.py:183: RuntimeWarning: Failed to fini rosout publisher: rcl node implementation is invalid, at ./src/rcl/node.c:395\n  self.__node = _rclpy.Node(\nTraceback (most recent call last):\n  File \"$Lrclpy/node.py\", line 183, in __init__\n    self.__node = _rclpy.Node(\n                  ~~~~~~~~~~~^\n        node_name,\n        ^^^^^^^^^^\n    ...<5 lines>...\n        rosout_qos_profile.get_c_qos_profile()\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\nValueError: invalid node name: node name must not contain characters other than alphanumerics or '_', at ./src/rcl/node.c:153\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/home/kit/name_space.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/name_space.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/name_space.py\", line 8, in __init__\n    super().__init__('my talk')\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2123, in __init__\n    super().__init__(\n    ~~~~~~~~~~~~~~~~^\n        node_name=node_name,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<11 lines>...\n        enable_logger_service=enable_logger_service,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"$Lrclpy/node.py\", line 194, in __init__\n    validate_node_name(node_name)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"$Lrclpy/validate_node_name.py\", line 36, in validate_node_name\n    raise InvalidNodeNameException(node_name, error_msg, invalid_index)\nrclpy.exceptions.InvalidNodeNameException: Invalid node name: node name must not contain characters other than alphanumerics or '_':\n  'my talk'\n     ^\n"
+        },
+        {
+          "c": "python3 name_hyphen.py",
+          "out": "$Lrclpy/node.py:183: RuntimeWarning: Failed to fini rosout publisher: rcl node implementation is invalid, at ./src/rcl/node.c:395\n  self.__node = _rclpy.Node(\nTraceback (most recent call last):\n  File \"$Lrclpy/node.py\", line 183, in __init__\n    self.__node = _rclpy.Node(\n                  ~~~~~~~~~~~^\n        node_name,\n        ^^^^^^^^^^\n    ...<5 lines>...\n        rosout_qos_profile.get_c_qos_profile()\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\nValueError: invalid node name: node name must not contain characters other than alphanumerics or '_', at ./src/rcl/node.c:153\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/home/kit/name_hyphen.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/name_hyphen.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/name_hyphen.py\", line 8, in __init__\n    super().__init__('my-talk')\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2123, in __init__\n    super().__init__(\n    ~~~~~~~~~~~~~~~~^\n        node_name=node_name,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<11 lines>...\n        enable_logger_service=enable_logger_service,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"$Lrclpy/node.py\", line 194, in __init__\n    validate_node_name(node_name)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"$Lrclpy/validate_node_name.py\", line 36, in validate_node_name\n    raise InvalidNodeNameException(node_name, error_msg, invalid_index)\nrclpy.exceptions.InvalidNodeNameException: Invalid node name: node name must not contain characters other than alphanumerics or '_':\n  'my-talk'\n     ^\n"
+        },
+        {
+          "c": "python3 topic_space.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/topic_space.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/topic_space.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/topic_space.py\", line 10, in __init__\n    self.pub = self.create_publisher(String, 'my words', 10)\n               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2261, in create_publisher\n    publisher_object = self._create_publisher_handle(\n        msg_type,\n    ...<2 lines>...\n        qos_overriding_options=qos_overriding_options\n    )\n  File \"$Lrclpy/node.py\", line 1941, in _create_publisher_handle\n    raise ex from None\n  File \"$Lrclpy/node.py\", line 1939, in _create_publisher_handle\n    self._validate_topic_or_service_name(topic)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/node.py\", line 1434, in _validate_topic_or_service_name\n    validate_topic_name(topic_or_service_name, is_service=is_service)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/validate_topic_name.py\", line 45, in validate_topic_name\n    raise InvalidTopicNameException(name, error_msg, invalid_index)\nrclpy.exceptions.InvalidTopicNameException: Invalid topic name: topic name must not contain characters other than alphanumerics, '_', '~', '{', or '}':\n  'my words'\n     ^\n"
+        },
+        {
+          "c": "python3 topic_number.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/topic_number.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/topic_number.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/topic_number.py\", line 10, in __init__\n    self.pub = self.create_publisher(String, '1words', 10)\n               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2261, in create_publisher\n    publisher_object = self._create_publisher_handle(\n        msg_type,\n    ...<2 lines>...\n        qos_overriding_options=qos_overriding_options\n    )\n  File \"$Lrclpy/node.py\", line 1941, in _create_publisher_handle\n    raise ex from None\n  File \"$Lrclpy/node.py\", line 1939, in _create_publisher_handle\n    self._validate_topic_or_service_name(topic)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/node.py\", line 1434, in _validate_topic_or_service_name\n    validate_topic_name(topic_or_service_name, is_service=is_service)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/validate_topic_name.py\", line 45, in validate_topic_name\n    raise InvalidTopicNameException(name, error_msg, invalid_index)\nrclpy.exceptions.InvalidTopicNameException: Invalid topic name: topic name token must not start with a number:\n  '1words'\n   ^\n"
+        },
+        {
+          "c": "python3 no_qos.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_qos.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/no_qos.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/no_qos.py\", line 10, in __init__\n    self.pub = self.create_publisher(String, 'words')\n               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\nTypeError: Node.create_publisher() missing 1 required positional argument: 'qos_profile'\n"
+        },
+        {
+          "c": "python3 type_text.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/type_text.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/type_text.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/type_text.py\", line 10, in __init__\n    self.pub = self.create_publisher('String', 'words', 10)\n               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2261, in create_publisher\n    publisher_object = self._create_publisher_handle(\n        msg_type,\n    ...<2 lines>...\n        qos_overriding_options=qos_overriding_options\n    )\n  File \"$Lrclpy/node.py\", line 1952, in _create_publisher_handle\n    check_is_valid_msg_type(msg_type)\n    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"$Lrclpy/type_support.py\", line 108, in check_is_valid_msg_type\n    check_for_type_support(msg_type)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"$Lrclpy/type_support.py\", line 93, in check_for_type_support\n    ts = msg_or_srv_type._TYPE_SUPPORT\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'str' object has no attribute '_TYPE_SUPPORT' This might be a ROS 1 message type but it should be a ROS 2 message type. Make sure to source your ROS 2 workspace after your ROS 1 workspace.\n"
+        },
+        {
+          "c": "python3 swapped.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/swapped.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/swapped.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/swapped.py\", line 10, in __init__\n    self.pub = self.create_publisher('words', String, 10)\n               ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2261, in create_publisher\n    publisher_object = self._create_publisher_handle(\n        msg_type,\n    ...<2 lines>...\n        qos_overriding_options=qos_overriding_options\n    )\n  File \"$Lrclpy/node.py\", line 1935, in _create_publisher_handle\n    final_topic = self.resolve_topic_name(topic)\n  File \"$Lrclpy/node.py\", line 1459, in resolve_topic_name\n    return _rclpy.rclpy_resolve_name(self.handle, topic, only_expand, False)\n           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: rclpy_resolve_name(): incompatible function arguments. The following argument types are supported:\n    1. (arg0: rclpy::Node, arg1: str, arg2: bool, arg3: bool) -> str\n\nInvoked with: <rclpy._rclpy_pybind11.Node object at 0x7f45fe9a9770>, <class 'std_msgs.msg._string.String'>, False, False\n"
+        },
+        {
+          "c": "python3 timer_swapped.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/timer_swapped.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/timer_swapped.py\", line 22, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/timer_swapped.py\", line 11, in __init__\n    self.create_timer(self.tick, 0.5)\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2516, in create_timer\n    timer_period_nsec = int(float(timer_period_sec) * S_TO_NS)\n                            ~~~~~^^^^^^^^^^^^^^^^^^\nTypeError: float() argument must be a string or a real number, not 'method'\n"
+        },
+        {
+          "c": "python3 timer_called.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/timer_called.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/timer_called.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 675, in handler\n    call_coroutine = take_from_wait_list(entity)\n  File \"$Lrclpy/executors.py\", line 525, in _take_timer\n    if arg_name is not None:\n       ^^^^^^^^\nUnboundLocalError: cannot access local variable 'arg_name' where it is not associated with a value\n"
+        },
+        {
+          "c": "python3 publish_text.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/publish_text.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/publish_text.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/publish_text.py\", line 16, in tick\n    self.pub.publish('hello')\n    ~~~~~~~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/publisher.py\", line 71, in publish\n    raise TypeError('Expected {}, got {}'.format(self.msg_type, type(msg)))\nTypeError: Expected <class 'std_msgs.msg._string.String'>, got <class 'str'>\n"
+        },
+        {
+          "c": "python3 publish_field.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/publish_field.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/publish_field.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/publish_field.py\", line 16, in tick\n    self.pub.publish(msg.data)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"$Lrclpy/publisher.py\", line 71, in publish\n    raise TypeError('Expected {}, got {}'.format(self.msg_type, type(msg)))\nTypeError: Expected <class 'std_msgs.msg._string.String'>, got <class 'str'>\n"
+        },
+        {
+          "c": "python3 publish_class.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/publish_class.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/publish_class.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/publish_class.py\", line 16, in tick\n    self.pub.publish(String)\n    ~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/publisher.py\", line 71, in publish\n    raise TypeError('Expected {}, got {}'.format(self.msg_type, type(msg)))\nTypeError: Expected <class 'std_msgs.msg._string.String'>, got <class 'std_msgs.msg._string.Metaclass_String'>\n"
+        },
+        {
+          "c": "python3 wrong_kind.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/std_msgs/msg/_string_s.c:58: std_msgs__msg__string__convert_from_py: Assertion `PyUnicode_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 wrong_field.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/wrong_field.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/wrong_field.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/wrong_field.py\", line 15, in tick\n    msg.text = f'word {self.n}'\n    ^^^^^^^^\nAttributeError: 'String' object has no attribute 'text' and no __dict__ for setting new attributes\n"
+        },
+        {
+          "c": "python3 wrong_word.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/wrong_word.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/wrong_word.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/wrong_word.py\", line 14, in tick\n    msg = String(text='x')\nTypeError: String.__init__() got an unexpected keyword argument 'text'\n"
+        },
+        {
+          "c": "python3 no_word.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_word.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/no_word.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/no_word.py\", line 14, in tick\n    msg = String('x')\nTypeError: String.__init__() takes 1 positional argument but 2 were given\n"
+        },
+        {
+          "c": "python3 no_self.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_self.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/no_self.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 675, in handler\n    call_coroutine = take_from_wait_list(entity)\n  File \"$Lrclpy/executors.py\", line 524, in _take_timer\n    arg_name = check_argument_type(tmr.callback, target_type=TimerInfo)\n  File \"$Lrclpy/executors.py\", line 513, in check_argument_type\n    sig = inspect.signature(callback_func)\n  File \"/usr/lib/python3.14/inspect.py\", line 3323, in signature\n    return Signature.from_callable(obj, follow_wrapped=follow_wrapped,\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                                   globals=globals, locals=locals, eval_str=eval_str,\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                                   annotation_format=annotation_format)\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.14/inspect.py\", line 3038, in from_callable\n    return _signature_from_callable(obj, sigcls=cls,\n                                    follow_wrapper_chains=follow_wrapped,\n                                    globals=globals, locals=locals, eval_str=eval_str,\n                                    annotation_format=annotation_format)\n  File \"/usr/lib/python3.14/inspect.py\", line 2444, in _signature_from_callable\n    return _signature_bound_method(sig)\n  File \"/usr/lib/python3.14/inspect.py\", line 2039, in _signature_bound_method\n    raise ValueError('invalid method signature')\nValueError: invalid method signature\n"
+        },
+        {
+          "c": "python3 forgot_self.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/forgot_self.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/forgot_self.py\", line 22, in main\n    rclpy.spin(Talk())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/forgot_self.py\", line 16, in tick\n    pub.publish(msg)\n    ^^^\nNameError: name 'pub' is not defined. Did you mean: 'self.pub'?\n"
+        },
+        {
+          "c": "python3 import_module.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/import_module.py\", line 3, in <module>\n    from std_msgs.msgs import String\nModuleNotFoundError: No module named 'std_msgs.msgs'\n"
+        },
+        {
+          "c": "python3 import_small.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/import_small.py\", line 3, in <module>\n    from std_msgs.msg import string\nImportError: cannot import name 'string' from 'std_msgs.msg' ($Lstd_msgs/msg/__init__.py)\n"
+        },
+        {
+          "c": "python3 import_missing.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/import_missing.py\", line 25, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/import_missing.py\", line 21, in main\n    rclpy.spin(Talk())\n               ~~~~^^\n  File \"/home/kit/import_missing.py\", line 9, in __init__\n    self.pub = self.create_publisher(String, 'words', 10)\n                                     ^^^^^^\nNameError: name 'String' is not defined\n"
+        },
+        {
+          "c": "python3 import_package.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/import_package.py\", line 3, in <module>\n    from std_msg.msg import String\nModuleNotFoundError: No module named 'std_msg'\n"
+        },
+        {
+          "c": "python3 spin_class.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/spin_class.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/spin_class.py\", line 22, in main\n    rclpy.spin(Talk)\n    ~~~~~~~~~~^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 781, in _wait_for_ready_callbacks\n    subscriptions.extend(filter(self.can_execute, node.subscriptions))\n                         ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: 'property' object is not iterable\n"
+        },
+        {
+          "c": "python3 spin_nothing.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/spin_nothing.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/spin_nothing.py\", line 22, in main\n    rclpy.spin()\n    ~~~~~~~~~~^^\nTypeError: spin() missing 1 required positional argument: 'node'\n"
+        },
+        {
+          "c": "python3 no_spin.py",
+          "out": ""
+        },
+        {
+          "c": "python3 no_colon.py",
+          "out": "  File \"/home/kit/no_colon.py\", line 13\n    def tick(self)\n                  ^\nSyntaxError: expected ':'\n"
+        },
+        {
+          "c": "python3 indent.py",
+          "out": "  File \"/home/kit/indent.py\", line 15\n    msg.data = f'word {self.n}'\nIndentationError: unexpected indent\n"
+        },
+        {
+          "c": "python3 bracket.py",
+          "out": "  File \"/home/kit/bracket.py\", line 10\n    self.pub = self.create_publisher(String, 'words', 10\n                                    ^\nSyntaxError: '(' was never closed\n"
+        }
+      ]
+    },
+    {
+      "id": "a subscriber with mistakes",
+      "answers": [
+        {
+          "c": "python3 no_msg.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_msg.py\", line 16, in <module>\n    rclpy.spin(Hear())\n               ~~~~^^\n  File \"/home/kit/no_msg.py\", line 9, in __init__\n    self.create_subscription(String, 'words', self.on_word, 10)\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2382, in create_subscription\n    subscription = Subscription(\n        subscription_object, msg_type,\n    ...<2 lines>...\n        callback_group=callback_group,\n        event_callbacks=event_callbacks or SubscriptionEventCallbacks())\n  File \"$Lrclpy/subscription.py\", line 326, in __init__\n    super().__init__(\n    ~~~~~~~~~~~~~~~~^\n        subscription_impl=subscription_impl,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    ...<4 lines>...\n        raw=raw\n        ^^^^^^^\n    )\n    ^\n  File \"$Lrclpy/subscription.py\", line 137, in __init__\n    self.callback = callback\n    ^^^^^^^^^^^^^\n  File \"$Lrclpy/subscription.py\", line 176, in callback\n    self._set_callback_type(value)\n    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/subscription.py\", line 192, in _set_callback_type\n    raise RuntimeError(\n        'Subscription callback should be either be callable with one argument'\n        '(to get only the message) or two (to get message and message info)')\nRuntimeError: Subscription callback should be either be callable with one argument(to get only the message) or two (to get message and message info)\n"
+        },
+        {
+          "c": "python3 swapped.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/swapped.py\", line 16, in <module>\n    rclpy.spin(Hear())\n               ~~~~^^\n  File \"/home/kit/swapped.py\", line 9, in __init__\n    self.create_subscription(String, 'words', 10, self.on_word)\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2368, in create_subscription\n    qos_profile = self._validate_qos_or_depth_parameter(qos_profile)\n  File \"$Lrclpy/node.py\", line 1446, in _validate_qos_or_depth_parameter\n    raise TypeError(\n        'Expected QoSProfile or int, but received {!r}'.format(type(qos_or_depth)))\nTypeError: Expected QoSProfile or int, but received <class 'method'>\n"
+        },
+        {
+          "c": "python3 called.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/called.py\", line 16, in <module>\n    rclpy.spin(Hear())\n               ~~~~^^\n  File \"/home/kit/called.py\", line 9, in __init__\n    self.create_subscription(String, 'words', self.on_word(), 10)\n                                              ~~~~~~~~~~~~^^\nTypeError: Hear.on_word() missing 1 required positional argument: 'msg'\n"
+        },
+        {
+          "c": "python3 wrong_field.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/wrong_field.py\", line 16, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 564, in _execute\n    await await_or_execute(sub.callback, *msg_tuple)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/wrong_field.py\", line 12, in on_word\n    self.get_logger().info(msg.dat)\n                           ^^^^^^^\nAttributeError: 'String' object has no attribute 'dat'. Did you mean: 'data'?\n"
+        },
+        {
+          "c": "python3 logger.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/logger.py\", line 16, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 564, in _execute\n    await await_or_execute(sub.callback, *msg_tuple)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/logger.py\", line 12, in on_word\n    self.get_logger.info(msg.data)\n    ^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'function' object has no attribute 'info'\n"
+        },
+        {
+          "c": "python3 log_message.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/log_message.py\", line 16, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 564, in _execute\n    await await_or_execute(sub.callback, *msg_tuple)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/log_message.py\", line 12, in on_word\n    self.get_logger().info(msg)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^\n  File \"$Lrclpy/impl/rcutils_logger.py\", line 419, in info\n    return self.log(message, LoggingSeverity.INFO, **kwargs)\n           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/impl/rcutils_logger.py\", line 408, in log\n    _rclpy.rclpy_logging_rcutils_log(\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        severity, name, message,\n        ^^^^^^^^^^^^^^^^^^^^^^^^\n        caller_id.function_name, caller_id.file_path, caller_id.line_number)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: rclpy_logging_rcutils_log(): incompatible function arguments. The following argument types are supported:\n    1. (arg0: typing.SupportsInt, arg1: str, arg2: str, arg3: str, arg4: str, arg5: typing.SupportsInt) -> None\n\nInvoked with: <LoggingSeverity.INFO: 20>, 'hear', std_msgs.msg.String(data='hello'), 'on_word', '/home/kit/log_message.py', 12\n"
+        },
+        {
+          "c": "python3 log_two.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/log_two.py\", line 16, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 564, in _execute\n    await await_or_execute(sub.callback, *msg_tuple)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/log_two.py\", line 12, in on_word\n    self.get_logger().info('I heard', msg.data)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\nTypeError: RcutilsLogger.info() takes 2 positional arguments but 3 were given\n"
+        },
+        {
+          "c": "python3 log_level.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/log_level.py\", line 16, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 564, in _execute\n    await await_or_execute(sub.callback, *msg_tuple)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/log_level.py\", line 12, in on_word\n    self.get_logger().warning_(msg.data)\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'RcutilsLogger' object has no attribute 'warning_'. Did you mean: 'warning'?\n"
+        },
+        {
+          "c": "python3 compare.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/compare.py\", line 17, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 564, in _execute\n    await await_or_execute(sub.callback, *msg_tuple)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/compare.py\", line 12, in on_word\n    if msg.data > 5:\n       ^^^^^^^^^^^^\nTypeError: '>' not supported between instances of 'str' and 'int'\n"
+        },
+        {
+          "c": "python3 format.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/format.py\", line 16, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 564, in _execute\n    await await_or_execute(sub.callback, *msg_tuple)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/format.py\", line 12, in on_word\n    self.get_logger().info(f'{msg.data:.2f}')\n                             ^^^^^^^^^^^^^^\nValueError: Unknown format code 'f' for object of type 'str'\n"
+        },
+        {
+          "c": "python3 divide.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/divide.py\", line 16, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 564, in _execute\n    await await_or_execute(sub.callback, *msg_tuple)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/divide.py\", line 12, in on_word\n    self.get_logger().info(f'{5 / (len(msg.data) - 5)}')\n                              ~~^~~~~~~~~~~~~~~~~~~~~\nZeroDivisionError: division by zero\n"
+        },
+        {
+          "c": "python3 index.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/index.py\", line 16, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 564, in _execute\n    await await_or_execute(sub.callback, *msg_tuple)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/index.py\", line 12, in on_word\n    self.get_logger().info(msg.data[7])\n                           ~~~~~~~~^^^\nIndexError: string index out of range\n"
+        },
+        {
+          "c": "python3 no_qos.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_qos.py\", line 16, in <module>\n    rclpy.spin(Hear())\n               ~~~~^^\n  File \"/home/kit/no_qos.py\", line 9, in __init__\n    self.create_subscription(String, 'words', self.on_word)\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: Node.create_subscription() missing 1 required positional argument: 'qos_profile'\n"
+        },
+        {
+          "c": "python3 method.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/method.py\", line 16, in <module>\n    rclpy.spin(Hear())\n               ~~~~^^\n  File \"/home/kit/method.py\", line 9, in __init__\n    self.create_subscription(String, 'words', self.on_words, 10)\n                                              ^^^^^^^^^^^^^\nAttributeError: 'Hear' object has no attribute 'on_words'. Did you mean: 'on_word'?\n"
+        },
+        {
+          "c": "python3 print_all.py",
+          "stopped": true,
+          "out": "std_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\nstd_msgs.msg.String(data='hello')\n^CTraceback (most recent call last):\n  File \"/home/kit/print_all.py\", line 16, in <module>\n    rclpy.spin(Hear())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        }
+      ]
+    },
+    {
+      "id": "parameters with mistakes",
+      "answers": [
+        {
+          "c": "python3 undeclared.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/undeclared.py\", line 13, in <module>\n    rclpy.spin(Speed())\n               ~~~~~^^\n  File \"/home/kit/undeclared.py\", line 8, in __init__\n    limit = self.get_parameter('max_speed').value\n            ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 673, in get_parameter\n    raise ParameterNotDeclaredException(name)\nrclpy.exceptions.ParameterNotDeclaredException: Invalid access to undeclared parameter(s): max_speed\n"
+        },
+        {
+          "c": "python3 other_name.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/other_name.py\", line 14, in <module>\n    rclpy.spin(Speed())\n               ~~~~~^^\n  File \"/home/kit/other_name.py\", line 9, in __init__\n    limit = self.get_parameter('maxspeed').value\n            ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 673, in get_parameter\n    raise ParameterNotDeclaredException(name)\nrclpy.exceptions.ParameterNotDeclaredException: Invalid access to undeclared parameter(s): maxspeed\n"
+        },
+        {
+          "c": "python3 no_default.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_default.py\", line 14, in <module>\n    rclpy.spin(Speed())\n               ~~~~~^^\n  File \"/home/kit/no_default.py\", line 8, in __init__\n    self.declare_parameter('max_speed')\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 367, in declare_parameter\n    return self.declare_parameters('', [args], ignore_override)[0]\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 457, in declare_parameters\n    raise TypeError(\n    ...<6 lines>...\n        '\\t- Pass a name and a descriptor with `dynamic_typing=True')\nTypeError: when declaring parameter named 'max_speed', declaring a parameter only providing its name is not allowed. You have to either:\n\t- Pass a name and a default value different to \"PARAMETER NOT SET\" (and optionally a descriptor).\n\t- Pass a name and a parameter type.\n\t- Pass a name and a descriptor with `dynamic_typing=True\n"
+        },
+        {
+          "c": "python3 twice.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/twice.py\", line 15, in <module>\n    rclpy.spin(Speed())\n               ~~~~~^^\n  File \"/home/kit/twice.py\", line 9, in __init__\n    self.declare_parameter('max_speed', 2.0)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 367, in declare_parameter\n    return self.declare_parameters('', [args], ignore_override)[0]\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 506, in declare_parameters\n    raise ParameterAlreadyDeclaredException(parameters_already_declared)\nrclpy.exceptions.ParameterAlreadyDeclaredException: Parameter(s) already declared: ['max_speed']\n"
+        },
+        {
+          "c": "python3 no_value.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_value.py\", line 14, in <module>\n    rclpy.spin(Speed())\n               ~~~~~^^\n  File \"/home/kit/no_value.py\", line 10, in __init__\n    self.get_logger().info(self.get_parameter('max_speed'))\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/impl/rcutils_logger.py\", line 419, in info\n    return self.log(message, LoggingSeverity.INFO, **kwargs)\n           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/impl/rcutils_logger.py\", line 408, in log\n    _rclpy.rclpy_logging_rcutils_log(\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        severity, name, message,\n        ^^^^^^^^^^^^^^^^^^^^^^^^\n        caller_id.function_name, caller_id.file_path, caller_id.line_number)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: rclpy_logging_rcutils_log(): incompatible function arguments. The following argument types are supported:\n    1. (arg0: typing.SupportsInt, arg1: str, arg2: str, arg3: str, arg4: str, arg5: typing.SupportsInt) -> None\n\nInvoked with: <LoggingSeverity.INFO: 20>, 'speed', <rclpy.parameter.Parameter object at 0x7fc8f02d9ba0>, '__init__', '/home/kit/no_value.py', 10\n"
+        },
+        {
+          "c": "python3 times.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/times.py\", line 14, in <module>\n    rclpy.spin(Speed())\n               ~~~~~^^\n  File \"/home/kit/times.py\", line 9, in __init__\n    limit = self.get_parameter('max_speed') * 2\n            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~\nTypeError: unsupported operand type(s) for *: 'Parameter' and 'int'\n"
+        },
+        {
+          "c": "python3 compare.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/compare.py\", line 14, in <module>\n    rclpy.spin(Speed())\n               ~~~~~^^\n  File \"/home/kit/compare.py\", line 9, in __init__\n    limit = self.get_parameter('max_speed') > 1.0\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: '>' not supported between instances of 'Parameter' and 'float'\n"
+        },
+        {
+          "c": "python3 name_space.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/name_space.py\", line 14, in <module>\n    rclpy.spin(Speed())\n               ~~~~~^^\n  File \"/home/kit/name_space.py\", line 9, in __init__\n    limit = self.get_parameter('max_speed').value\n            ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 673, in get_parameter\n    raise ParameterNotDeclaredException(name)\nrclpy.exceptions.ParameterNotDeclaredException: Invalid access to undeclared parameter(s): max_speed\n"
+        },
+        {
+          "c": "python3 set_text.py",
+          "stopped": true,
+          "out": "^CTraceback (most recent call last):\n  File \"/home/kit/set_text.py\", line 14, in <module>\n    rclpy.spin(Speed())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 no_quotes.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_quotes.py\", line 14, in <module>\n    rclpy.spin(Speed())\n               ~~~~~^^\n  File \"/home/kit/no_quotes.py\", line 8, in __init__\n    self.declare_parameter(max_speed, 1.5)\n                           ^^^^^^^^^\nNameError: name 'max_speed' is not defined\n"
+        }
+      ]
+    },
+    {
+      "id": "services with mistakes",
+      "answers": [
+        {
+          "c": "python3 good.py",
+          "stopped": true,
+          "out": "[INFO] [1798250181.001727909] [add]: The answer is 5\n^CTraceback (most recent call last):\n  File \"/home/kit/good.py\", line 27, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 no_return.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_return.py\", line 26, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 618, in _execute\n    srv.send_response(response, header)\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/service.py\", line 199, in send_response\n    self._send_response(response, header)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/service.py\", line 80, in _send_response\n    raise TypeError()\nTypeError\n"
+        },
+        {
+          "c": "python3 no_response.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_response.py\", line 27, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 617, in _execute\n    response = await await_or_execute(srv.callback, request, srv.srv_type.Response())\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\nTypeError: Add.on_request() takes 2 positional arguments but 3 were given\n"
+        },
+        {
+          "c": "python3 wrong_field.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/wrong_field.py\", line 27, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 617, in _execute\n    response = await await_or_execute(srv.callback, request, srv.srv_type.Response())\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/wrong_field.py\", line 19, in on_request\n    response.total = request.a + request.b\n    ^^^^^^^^^^^^^^\nAttributeError: 'AddTwoInts_Response' object has no attribute 'total' and no __dict__ for setting new attributes\n"
+        },
+        {
+          "c": "python3 text.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/example_interfaces/srv/_add_two_ints_s.c:167: example_interfaces__srv__add_two_ints__response__convert_from_py: Assertion `PyLong_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 number.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/number.py\", line 27, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 618, in _execute\n    srv.send_response(response, header)\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/service.py\", line 199, in send_response\n    self._send_response(response, header)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/service.py\", line 80, in _send_response\n    raise TypeError()\nTypeError\n"
+        },
+        {
+          "c": "python3 whole_type.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/whole_type.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/whole_type.py\", line 12, in __init__\n    request = AddTwoInts()\n  File \"$Lexample_interfaces/srv/_add_two_ints.py\", line 612, in __init__\n    raise NotImplementedError('Service classes can not be instantiated')\nNotImplementedError: Service classes can not be instantiated\n"
+        },
+        {
+          "c": "python3 response_type.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/response_type.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/response_type.py\", line 13, in __init__\n    request.a = 2\n    ^^^^^^^^^\nAttributeError: 'AddTwoInts_Response' object has no attribute 'a' and no __dict__ for setting new attributes\n"
+        },
+        {
+          "c": "python3 two_numbers.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/two_numbers.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/two_numbers.py\", line 15, in __init__\n    future = self.client.call_async(2, 3)\nTypeError: Client.call_async() takes 2 positional arguments but 3 were given\n"
+        },
+        {
+          "c": "python3 request_text.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/example_interfaces/srv/_add_two_ints_s.c:55: example_interfaces__srv__add_two_ints__request__convert_from_py: Assertion `PyLong_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 too_early.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/too_early.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/too_early.py\", line 16, in __init__\n    self.get_logger().info(f'{future.result().sum}')\n                              ^^^^^^^^^^^^^^^^^^^\nAttributeError: 'NoneType' object has no attribute 'sum'\n"
+        },
+        {
+          "c": "python3 swapped.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/swapped.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/swapped.py\", line 9, in __init__\n    self.create_service('add', AddTwoInts, self.on_request)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2456, in create_service\n    service_impl = self._create_service_handle(\n        srv_type,\n        srv_name,\n        qos_profile=qos_profile\n    )\n  File \"$Lrclpy/node.py\", line 2012, in _create_service_handle\n    check_is_valid_srv_type(srv_type)\n    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"$Lrclpy/type_support.py\", line 124, in check_is_valid_srv_type\n    check_for_type_support(srv_type)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"$Lrclpy/type_support.py\", line 93, in check_for_type_support\n    ts = msg_or_srv_type._TYPE_SUPPORT\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'str' object has no attribute '_TYPE_SUPPORT' This might be a ROS 1 message type but it should be a ROS 2 message type. Make sure to source your ROS 2 workspace after your ROS 1 workspace.\n"
+        },
+        {
+          "c": "python3 import_name.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/import_name.py\", line 2, in <module>\n    from example_interfaces.srv import AddTwoInt\nImportError: cannot import name 'AddTwoInt' from 'example_interfaces.srv' ($Lexample_interfaces/srv/__init__.py)\n"
+        },
+        {
+          "c": "python3 waits.py",
+          "stopped": true,
+          "out": "[INFO] [1798250191.305941356] [add]: The answer is 5\n^CTraceback (most recent call last):\n  File \"/home/kit/waits.py\", line 28, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 call_inside.py",
+          "stopped": true,
+          "out": "asking\n^CTraceback (most recent call last):\n  File \"/home/kit/call_inside.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/call_inside.py\", line 16, in __init__\n    print(self.client.call(request))\n          ~~~~~~~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/client.py\", line 208, in call\n    if not event.wait(timeout_sec):\n           ~~~~~~~~~~^^^^^^^^^^^^^\n  File \"/usr/lib/python3.14/threading.py\", line 670, in wait\n    signaled = self._cond.wait(timeout)\n  File \"/usr/lib/python3.14/threading.py\", line 369, in wait\n    waiter.acquire()\n    ~~~~~~~~~~~~~~^^\nKeyboardInterrupt\n"
+        }
+      ]
+    },
+    {
+      "id": "actions with mistakes",
+      "answers": [
+        {
+          "c": "python3 good.py",
+          "stopped": true,
+          "out": "[INFO] [1798250200.764104874] [count]: News: 3 numbers\n[INFO] [1798250200.764420310] [count]: Accepted: True\n[INFO] [1798250200.764939141] [count]: News: 4 numbers\n[INFO] [1798250200.765305511] [count]: News: 5 numbers\n[INFO] [1798250200.765511993] [count]: Status 4: [0, 1, 1, 2, 3, 5]\n^CTraceback (most recent call last):\n  File \"/home/kit/good.py\", line 37, in <module>\n    rclpy.spin(Count())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 work_fails.py",
+          "stopped": true,
+          "out": "[ERROR] [1798250203.807553484] [count.action_server]: Error raised in execute callback: list index out of range\nTraceback (most recent call last):\n  File \"$Lrclpy/action/server.py\", line 461, in _execute_goal\n    execute_result = await await_or_execute(execute_callback, goal_handle)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/work_fails.py\", line 20, in work\n    numbers.append(numbers[-1] + numbers[5])\n                                 ~~~~~~~^^^\nIndexError: list index out of range\n[WARN] [1798250203.808445516] [count.action_server]: Goal state not set, assuming aborted. Goal ID: [194 243 178  13 206  48  68  96 178  49  62  15 208 212  76 239]\n[INFO] [1798250203.809043211] [count]: Accepted: True\n[INFO] [1798250203.809662274] [count]: Status 6: []\n^CTraceback (most recent call last):\n  File \"/home/kit/work_fails.py\", line 37, in <module>\n    rclpy.spin(Count())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 no_succeed.py",
+          "stopped": true,
+          "out": "[WARN] [1798250206.904057447] [count.action_server]: Goal state not set, assuming aborted. Goal ID: [ 52   1  93  94 218 219  68  83 144  52 235 221 144 200 250   3]\n[INFO] [1798250206.904781058] [count]: News: 3 numbers\n[INFO] [1798250206.905016754] [count]: Accepted: True\n[INFO] [1798250206.905497339] [count]: News: 4 numbers\n[INFO] [1798250206.905862026] [count]: News: 5 numbers\n[INFO] [1798250206.906065816] [count]: Status 6: [0, 1, 1, 2, 3, 5]\n^CTraceback (most recent call last):\n  File \"/home/kit/no_succeed.py\", line 36, in <module>\n    rclpy.spin(Count())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 no_result.py",
+          "out": "[INFO] [1798250209.950241864] [count]: News: 3 numbers\n[INFO] [1798250209.950541611] [count]: Accepted: True\n[INFO] [1798250209.951054897] [count]: News: 4 numbers\npython3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/example_interfaces/action/_fibonacci_s.c:137: example_interfaces__action__fibonacci__result__convert_from_py: Assertion `strncmp(\"example_interfaces.action._fibonacci\", (char *)PyUnicode_1BYTE_DATA(module_attr), 36) == 0' failed.\n"
+        },
+        {
+          "c": "python3 list_result.py",
+          "out": "[INFO] [1798250210.450296258] [count]: News: 3 numbers\n[INFO] [1798250210.450606622] [count]: Accepted: True\n[INFO] [1798250210.451108456] [count]: News: 4 numbers\npython3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/example_interfaces/action/_fibonacci_s.c:137: example_interfaces__action__fibonacci__result__convert_from_py: Assertion `strncmp(\"example_interfaces.action._fibonacci\", (char *)PyUnicode_1BYTE_DATA(module_attr), 36) == 0' failed.\n"
+        },
+        {
+          "c": "python3 wrong_news.py",
+          "stopped": true,
+          "out": "[ERROR] [1798250210.947801199] [count.action_server]: Error raised in execute callback: \nTraceback (most recent call last):\n  File \"$Lrclpy/action/server.py\", line 461, in _execute_goal\n    execute_result = await await_or_execute(execute_callback, goal_handle)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/wrong_news.py\", line 21, in work\n    goal.publish_feedback(Fibonacci.Result(sequence=numbers))\n    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/action/server.py\", line 215, in publish_feedback\n    raise TypeError()\nTypeError\n[WARN] [1798250210.948834119] [count.action_server]: Goal state not set, assuming aborted. Goal ID: [118  12   5   1 105 234  72  32 163 211 171 206 105   1 200 171]\n[INFO] [1798250210.949491548] [count]: Accepted: True\n[INFO] [1798250210.950165608] [count]: Status 6: []\n^CTraceback (most recent call last):\n  File \"/home/kit/wrong_news.py\", line 37, in <module>\n    rclpy.spin(Count())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 list_news.py",
+          "stopped": true,
+          "out": "[ERROR] [1798250213.992249829] [count.action_server]: Error raised in execute callback: \nTraceback (most recent call last):\n  File \"$Lrclpy/action/server.py\", line 461, in _execute_goal\n    execute_result = await await_or_execute(execute_callback, goal_handle)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/list_news.py\", line 21, in work\n    goal.publish_feedback(numbers)\n    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/action/server.py\", line 215, in publish_feedback\n    raise TypeError()\nTypeError\n[WARN] [1798250213.993206251] [count.action_server]: Goal state not set, assuming aborted. Goal ID: [139 118  65  66 111  38  75  57 168 183  46  70  32 217 118 125]\n[INFO] [1798250213.993838443] [count]: Accepted: True\n[INFO] [1798250213.994473159] [count]: Status 6: []\n^CTraceback (most recent call last):\n  File \"/home/kit/list_news.py\", line 37, in <module>\n    rclpy.spin(Count())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 no_request.py",
+          "stopped": true,
+          "out": "[ERROR] [1798250217.091477965] [count.action_server]: Error raised in execute callback: 'ServerGoalHandle' object has no attribute 'order'\nTraceback (most recent call last):\n  File \"$Lrclpy/action/server.py\", line 461, in _execute_goal\n    execute_result = await await_or_execute(execute_callback, goal_handle)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/no_request.py\", line 19, in work\n    for _ in range(goal.order):\n                   ^^^^^^^^^^\nAttributeError: 'ServerGoalHandle' object has no attribute 'order'\n[WARN] [1798250217.092460441] [count.action_server]: Goal state not set, assuming aborted. Goal ID: [204 237  69 189 160  24  68  77 154 212 203 143 126  68 135 173]\n[INFO] [1798250217.093055574] [count]: Accepted: True\n[INFO] [1798250217.093692135] [count]: Status 6: []\n^CTraceback (most recent call last):\n  File \"/home/kit/no_request.py\", line 37, in <module>\n    rclpy.spin(Count())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 order_text.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/example_interfaces/action/_fibonacci_s.c:55: example_interfaces__action__fibonacci__goal__convert_from_py: Assertion `PyLong_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 whole_type.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/whole_type.py\", line 37, in <module>\n    rclpy.spin(Count())\n               ~~~~~^^\n  File \"/home/kit/whole_type.py\", line 13, in __init__\n    goal = Fibonacci(order=4)\nTypeError: Fibonacci.__init__() got an unexpected keyword argument 'order'\n"
+        },
+        {
+          "c": "python3 swapped.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/swapped.py\", line 37, in <module>\n    rclpy.spin(Count())\n               ~~~~~^^\n  File \"/home/kit/swapped.py\", line 10, in __init__\n    self.server = ActionServer(self, 'count', Fibonacci, self.work)\n                  ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/action/server.py\", line 355, in __init__\n    check_for_type_support(action_type)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/type_support.py\", line 93, in check_for_type_support\n    ts = msg_or_srv_type._TYPE_SUPPORT\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'str' object has no attribute '_TYPE_SUPPORT' This might be a ROS 1 message type but it should be a ROS 2 message type. Make sure to source your ROS 2 workspace after your ROS 1 workspace.\n"
+        },
+        {
+          "c": "python3 no_work.py",
+          "out": "[WARN] [1798250221.762817002] [count.action_server]: Not handling nor executing the goal, this server will do nothing\nTraceback (most recent call last):\n  File \"/home/kit/no_work.py\", line 37, in <module>\n    rclpy.spin(Count())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 644, in _execute\n    await waitable.execute(data)\n  File \"$Lrclpy/action/server.py\", line 637, in execute\n    await self._execute_goal_request(taken_data['goal'])\n  File \"$Lrclpy/action/server.py\", line 449, in _execute_goal_request\n    await await_or_execute(self._handle_accepted_callback, goal_handle)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"$Lrclpy/action/server.py\", line 270, in default_handle_accepted_callback\n    goal_handle.execute()\n    ~~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/action/server.py\", line 211, in execute\n    self._action_server.notify_execute(self, execute_callback)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/action/server.py\", line 680, in notify_execute\n    if self._execute_callback is None:\n       ^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'ActionServer' object has no attribute '_execute_callback'. Did you mean: '_cancel_callback'?\n[ERROR] [1798250221.798940554] [rcl]: Failed to remove timer jump callback\n"
+        },
+        {
+          "c": "python3 goal_true.py",
+          "stopped": true,
+          "out": "[WARN] [1798250222.355448325] [count.action_server]: Goal request callback did not return a GoalResponse type. Rejecting goal.\n[INFO] [1798250222.356231943] [count]: Accepted: False\n[WARN] [1798250222.356727097] [count.action_server]: Sending result response for unknown or expired goal ID: [ 42 167  89 210  64 123  74 237 136 191 107  57 182 145 114  62]\n[INFO] [1798250222.357132989] [count]: Status 0: []\n^CTraceback (most recent call last):\n  File \"/home/kit/goal_true.py\", line 37, in <module>\n    rclpy.spin(Count())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 refused.py",
+          "stopped": true,
+          "out": "[WARN] [1798250225.400283489] [count.action_server]: Goal request callback did not return a GoalResponse type. Rejecting goal.\n[INFO] [1798250225.401055568] [count]: Accepted: False\n[WARN] [1798250225.401546468] [count.action_server]: Sending result response for unknown or expired goal ID: [121   2 183 117  37 102  75 209 129   7  47 209  95  17 153  33]\n[INFO] [1798250225.401988750] [count]: Status 0: []\n^CTraceback (most recent call last):\n  File \"/home/kit/refused.py\", line 37, in <module>\n    rclpy.spin(Count())\n    ~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 work_called.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/work_called.py\", line 37, in <module>\n    rclpy.spin(Count())\n               ~~~~~^^\n  File \"/home/kit/work_called.py\", line 10, in __init__\n    self.server = ActionServer(self, Fibonacci, 'count', self.work())\n                                                         ~~~~~~~~~^^\nTypeError: Count.work() missing 1 required positional argument: 'goal'\n"
+        }
+      ]
+    },
+    {
+      "id": "messages with wrong values",
+      "answers": [
+        {
+          "c": "python3 float_whole.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/std_msgs/msg/_float64_s.c:55: std_msgs__msg__float64__convert_from_py: Assertion `PyFloat_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 float_text.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/std_msgs/msg/_float64_s.c:55: std_msgs__msg__float64__convert_from_py: Assertion `PyFloat_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 int_float.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/std_msgs/msg/_int32_s.c:55: std_msgs__msg__int32__convert_from_py: Assertion `PyLong_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 byte_large.py",
+          "out": "sent\n"
+        },
+        {
+          "c": "python3 int_negative.py",
+          "out": "OverflowError: can't convert negative value to unsigned int\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/home/kit/int_negative.py\", line 9, in <module>\n    pub.publish(msg)\n    ~~~~~~~~~~~^^^^^\n  File \"$Lrclpy/publisher.py\", line 67, in publish\n    self.__publisher.publish(msg)\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^\nSystemError: <built-in method publish of pybind11_builtins.pybind11_detail_function_record_v1_system_libstdcpp_gxx_abi_1xxx_use_cxx11_abi_1 object at 0x7fc64b3c0330> returned a result with an exception set\n"
+        },
+        {
+          "c": "python3 bool_number.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/std_msgs/msg/_bool_s.c:55: std_msgs__msg__bool__convert_from_py: Assertion `PyBool_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 text_number.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/std_msgs/msg/_string_s.c:58: std_msgs__msg__string__convert_from_py: Assertion `PyUnicode_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 text_nothing.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/std_msgs/msg/_string_s.c:58: std_msgs__msg__string__convert_from_py: Assertion `PyUnicode_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 twist_whole.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/geometry_msgs/msg/_vector3_s.c:55: geometry_msgs__msg__vector3__convert_from_py: Assertion `PyFloat_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 twist_number.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/geometry_msgs/msg/_vector3_s.c:42: geometry_msgs__msg__vector3__convert_from_py: Assertion `strncmp(\"geometry_msgs.msg._vector3\", (char *)PyUnicode_1BYTE_DATA(module_attr), 26) == 0' failed.\n"
+        },
+        {
+          "c": "python3 twist_field.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/twist_field.py\", line 8, in <module>\n    msg.linear.speed = 1.0\n    ^^^^^^^^^^^^^^^^\nAttributeError: 'Vector3' object has no attribute 'speed' and no __dict__ for setting new attributes\n"
+        },
+        {
+          "c": "python3 pose_tuple.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/geometry_msgs/msg/_point_s.c:42: geometry_msgs__msg__point__convert_from_py: Assertion `strncmp(\"geometry_msgs.msg._point\", (char *)PyUnicode_1BYTE_DATA(module_attr), 24) == 0' failed.\n"
+        },
+        {
+          "c": "python3 range_text.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/sensor_msgs/msg/_range_s.c:106: sensor_msgs__msg__range__convert_from_py: Assertion `PyFloat_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 list_number.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/list_number.py\", line 8, in <module>\n    msg.data = 5.0\n    ^^^^^^^^\n  File \"$Lstd_msgs/msg/_float64_multi_array.py\", line 217, in data\n    self._data = array.array('d', value)  # type: ignore[assignment]\n                 ~~~~~~~~~~~^^^^^^^^^^^^\nTypeError: 'float' object is not iterable\n"
+        },
+        {
+          "c": "python3 list_whole.py",
+          "out": "sent\n"
+        },
+        {
+          "c": "python3 names_text.py",
+          "out": "sent\n"
+        },
+        {
+          "c": "python3 names_numbers.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/sensor_msgs/msg/_joint_state_s.c:101: sensor_msgs__msg__joint_state__convert_from_py: Assertion `PyUnicode_Check(item)' failed.\n"
+        },
+        {
+          "c": "python3 scan_whole.py",
+          "out": "sent\n"
+        },
+        {
+          "c": "python3 stamp_time.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/builtin_interfaces/msg/_time_s.c:42: builtin_interfaces__msg__time__convert_from_py: Assertion `strncmp(\"builtin_interfaces.msg._time\", (char *)PyUnicode_1BYTE_DATA(module_attr), 28) == 0' failed.\n"
+        },
+        {
+          "c": "python3 stamp_now.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/builtin_interfaces/msg/_time_s.c:42: builtin_interfaces__msg__time__convert_from_py: Assertion `strncmp(\"builtin_interfaces.msg._time\", (char *)PyUnicode_1BYTE_DATA(module_attr), 28) == 0' failed.\n"
+        },
+        {
+          "c": "python3 stamp_method.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/builtin_interfaces/msg/_time_s.c:42: builtin_interfaces__msg__time__convert_from_py: Assertion `strncmp(\"builtin_interfaces.msg._time\", (char *)PyUnicode_1BYTE_DATA(module_attr), 28) == 0' failed.\n"
+        },
+        {
+          "c": "python3 frame_number.py",
+          "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/std_msgs/msg/_header_s.c:73: std_msgs__msg__header__convert_from_py: Assertion `PyUnicode_Check(field)' failed.\n"
+        },
+        {
+          "c": "python3 covariance.py",
+          "out": "sent\n"
+        }
+      ]
+    },
+    {
+      "id": "how a program ends",
+      "answers": [
+        {
+          "c": "python3 spin_only.py",
+          "stopped": true,
+          "out": "[INFO] [1798250250.115707077] [tick]: tick 1\n[INFO] [1798250250.609773238] [tick]: tick 2\n[INFO] [1798250251.109705630] [tick]: tick 3\n[INFO] [1798250251.609747296] [tick]: tick 4\n[INFO] [1798250252.109741087] [tick]: tick 5\n^CTraceback (most recent call last):\n  File \"/home/kit/spin_only.py\", line 23, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/spin_only.py\", line 19, in main\n    rclpy.spin(node)\n    ~~~~~~~~~~^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 classic.py",
+          "stopped": true,
+          "out": "[INFO] [1798250253.164708267] [tick]: tick 1\n[INFO] [1798250253.658801655] [tick]: tick 2\n[INFO] [1798250254.158722053] [tick]: tick 3\n[INFO] [1798250254.658772532] [tick]: tick 4\n[INFO] [1798250255.158606665] [tick]: tick 5\n^CTraceback (most recent call last):\n  File \"/home/kit/classic.py\", line 25, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/classic.py\", line 19, in main\n    rclpy.spin(node)\n    ~~~~~~~~~~^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 except.py",
+          "stopped": true,
+          "out": "[INFO] [1798250256.217250838] [tick]: tick 1\n[INFO] [1798250256.711265112] [tick]: tick 2\n[INFO] [1798250257.211260772] [tick]: tick 3\n[INFO] [1798250257.711137999] [tick]: tick 4\n[INFO] [1798250258.211278466] [tick]: tick 5\n^C"
+        },
+        {
+          "c": "python3 finally.py",
+          "stopped": true,
+          "out": "[INFO] [1798250259.367580681] [tick]: tick 1\n[INFO] [1798250259.861465192] [tick]: tick 2\n[INFO] [1798250260.361458212] [tick]: tick 3\n[INFO] [1798250260.861472238] [tick]: tick 4\n[INFO] [1798250261.361430564] [tick]: tick 5\n^C[INFO] [1798250261.462627601] [tick]: Stopped by a person\nFailed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427\n"
+        },
+        {
+          "c": "python3 if_ok.py",
+          "stopped": true,
+          "out": "[INFO] [1798250262.520048400] [tick]: tick 1\n[INFO] [1798250263.014137347] [tick]: tick 2\n[INFO] [1798250263.514178038] [tick]: tick 3\n[INFO] [1798250264.014116451] [tick]: tick 4\n[INFO] [1798250264.514136585] [tick]: tick 5\n^Cbye\n"
+        },
+        {
+          "c": "python3 try_shutdown.py",
+          "stopped": true,
+          "out": "[INFO] [1798250266.000392145] [tick]: tick 1\n[INFO] [1798250266.494379074] [tick]: tick 2\n[INFO] [1798250266.994332469] [tick]: tick 3\n[INFO] [1798250267.494261013] [tick]: tick 4\n^C"
+        },
+        {
+          "c": "python3 external.py",
+          "stopped": true,
+          "out": "[INFO] [1798250269.182806117] [tick]: tick 1\n[INFO] [1798250269.676726975] [tick]: tick 2\n[INFO] [1798250270.176703414] [tick]: tick 3\n[INFO] [1798250270.676666101] [tick]: tick 4\n^C"
+        },
+        {
+          "c": "python3 shutdown_inside.py",
+          "out": "[INFO] [1798250272.034254972] [tick]: enough\n"
+        },
+        {
+          "c": "python3 exit_inside.py",
+          "out": "[INFO] [1798250273.087407528] [tick]: enough\n"
+        },
+        {
+          "c": "python3 twice.py",
+          "out": "[INFO] [1798250274.141415934] [tick]: tick 1\nTraceback (most recent call last):\n  File \"/home/kit/twice.py\", line 25, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/twice.py\", line 21, in main\n    rclpy.shutdown()\n    ~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/__init__.py\", line 179, in shutdown\n    _shutdown(context=context)\n    ~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/utilities.py\", line 81, in shutdown\n    context.shutdown()\n    ~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/context.py\", line 164, in shutdown\n    raise RuntimeError('Context must be initialized before it can be shutdown')\nRuntimeError: Context must be initialized before it can be shutdown\n"
+        },
+        {
+          "c": "python3 never_init.py",
+          "out": "[INFO] [1798250275.197820812] [tick]: tick 1\nTraceback (most recent call last):\n  File \"/home/kit/never_init.py\", line 25, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/never_init.py\", line 21, in main\n    rclpy.spin_once(node)\n    ~~~~~~~~~~~~~~~^^^^^^\n  File \"$Lrclpy/__init__.py\", line 298, in spin_once\n    executor = get_global_executor() if executor is None else executor\n               ~~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/__init__.py\", line 150, in get_global_executor\n    __executor = SingleThreadedExecutor()\n  File \"$Lrclpy/executors.py\", line 1005, in __init__\n    super().__init__(context=context)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 225, in __init__\n    self._guard: Optional[GuardCondition] = GuardCondition(\n                                            ~~~~~~~~~~~~~~^\n        callback=None, callback_group=None, context=self._context)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/guard_condition.py\", line 43, in __init__\n    raise RuntimeError('Context must be initialized a GuardCondition can be created')\nRuntimeError: Context must be initialized a GuardCondition can be created\nException ignored while calling deallocator <function Executor.__del__ at 0x7f9f98389010>:\nTraceback (most recent call last):\n  File \"$Lrclpy/executors.py\", line 347, in __del__\nAttributeError: 'SingleThreadedExecutor' object has no attribute '_sigint_gc'\n"
+        },
+        {
+          "c": "python3 while_ok.py",
+          "out": "[INFO] [1798250276.257689567] [tick]: tick 1\n[INFO] [1798250276.751735423] [tick]: tick 2\n[INFO] [1798250277.251725459] [tick]: tick 3\nthree\n"
+        },
+        {
+          "c": "python3 timeout.py",
+          "out": "0\n"
+        },
+        {
+          "c": "python3 with.py",
+          "stopped": true,
+          "out": "[INFO] [1798250279.151177610] [tick]: tick 1\n[INFO] [1798250279.645211589] [tick]: tick 2\n[INFO] [1798250280.145216719] [tick]: tick 3\n[INFO] [1798250280.645332344] [tick]: tick 4\n[INFO] [1798250281.145081940] [tick]: tick 5\n^CTraceback (most recent call last):\n  File \"/home/kit/with.py\", line 17, in <module>\n    rclpy.spin(Tick())\n    ~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 init_twice.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/init_twice.py\", line 17, in <module>\n    rclpy.init()\n    ~~~~~~~~~~^^\n  File \"$Lrclpy/__init__.py\", line 137, in init\n    return InitContextManager(args, context, domain_id, signal_handler_options)\n  File \"$Lrclpy/__init__.py\", line 95, in __init__\n    self.context.init(args, domain_id=domain_id)\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/context.py\", line 93, in init\n    raise RuntimeError('Context.init() must only be called once')\nRuntimeError: Context.init() must only be called once\n"
+        },
+        {
+          "c": "python3 sleep_inside.py",
+          "stopped": true,
+          "out": "asleep\n^CTraceback (most recent call last):\n  File \"/home/kit/sleep_inside.py\", line 25, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/sleep_inside.py\", line 21, in main\n    rclpy.spin(node)\n    ~~~~~~~~~~^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1022, in _spin_once_impl\n    handler()\n    ~~~~~~~^^\n  File \"$Lrclpy/task.py\", line 334, in __call__\n    self._execute_coroutine_step(self._handler)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/sleep_inside.py\", line 15, in tick\n    time.sleep(10)\n    ~~~~~~~~~~^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 loop_inside.py",
+          "stopped": true,
+          "out": "again\nagain\n^CTraceback (most recent call last):\n  File \"/home/kit/loop_inside.py\", line 26, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/loop_inside.py\", line 22, in main\n    rclpy.spin(node)\n    ~~~~~~~~~~^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1022, in _spin_once_impl\n    handler()\n    ~~~~~~~^^\n  File \"$Lrclpy/task.py\", line 334, in __call__\n    self._execute_coroutine_step(self._handler)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/loop_inside.py\", line 16, in tick\n    time.sleep(1.0)\n    ~~~~~~~~~~^^^^^\nKeyboardInterrupt\n"
+        }
+      ]
+    },
+    {
+      "id": "executors and threads",
+      "answers": [
+        {
+          "c": "python3 multi.py",
+          "stopped": true,
+          "out": "[INFO] [1798250292.018688423] [tick]: tick 1\n[INFO] [1798250292.513299831] [tick]: tick 2\n[INFO] [1798250293.012889934] [tick]: tick 3\n[INFO] [1798250293.512806215] [tick]: tick 4\n[INFO] [1798250294.012611614] [tick]: tick 5\n^CTraceback (most recent call last):\n  File \"/home/kit/multi.py\", line 23, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/multi.py\", line 19, in main\n    rclpy.spin(node, executor=rclpy.executors.MultiThreadedExecutor())\n    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1125, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1099, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 multi_fails.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/multi_fails.py\", line 23, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/multi_fails.py\", line 19, in main\n    rclpy.spin(node, executor=rclpy.executors.MultiThreadedExecutor())\n    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1125, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1116, in _spin_once_impl\n    future.result()  # raise any exceptions\n    ~~~~~~~~~~~~~^^\n  File \"$Lrclpy/task.py\", line 115, in result\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/multi_fails.py\", line 13, in tick\n    print(self.nothing)\n          ^^^^^^^^^^^^\nAttributeError: 'Tick' object has no attribute 'nothing'\n"
+        },
+        {
+          "c": "python3 executor.py",
+          "stopped": true,
+          "out": "[INFO] [1798250296.108588368] [tick]: tick 1\n[INFO] [1798250296.603116293] [tick]: tick 2\n[INFO] [1798250297.103041505] [tick]: tick 3\n[INFO] [1798250297.602989424] [tick]: tick 4\n[INFO] [1798250298.103022315] [tick]: tick 5\n^CTraceback (most recent call last):\n  File \"/home/kit/executor.py\", line 25, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/executor.py\", line 21, in main\n    executor.spin()\n    ~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 403, in spin\n    self._spin_once_impl()\n    ~~~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 executor_fails.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/executor_fails.py\", line 25, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/executor_fails.py\", line 21, in main\n    executor.spin()\n    ~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 403, in spin\n    self._spin_once_impl()\n    ~~~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/executor_fails.py\", line 13, in tick\n    print(self.nothing)\n          ^^^^^^^^^^^^\nAttributeError: 'Tick' object has no attribute 'nothing'\n"
+        },
+        {
+          "c": "python3 two_nodes.py",
+          "stopped": true,
+          "out": "[INFO] [1798250300.196082672] [tick]: tick 1\n[INFO] [1798250300.690387851] [tick]: tick 2\n[INFO] [1798250300.691499007] [other]: me too\n[INFO] [1798250301.190306188] [tick]: tick 3\n[INFO] [1798250301.689791239] [tick]: tick 4\n[INFO] [1798250301.691485353] [other]: me too\n[INFO] [1798250302.190215537] [tick]: tick 5\n^CTraceback (most recent call last):\n  File \"/home/kit/two_nodes.py\", line 28, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/two_nodes.py\", line 24, in main\n    executor.spin()\n    ~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 403, in spin\n    self._spin_once_impl()\n    ~~~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1099, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 once_fails.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/once_fails.py\", line 23, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/once_fails.py\", line 19, in main\n    rclpy.spin_once(node)\n    ~~~~~~~~~~~~~~~^^^^^^\n  File \"$Lrclpy/__init__.py\", line 303, in spin_once\n    executor.spin_once(timeout_sec=timeout_sec)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/once_fails.py\", line 13, in tick\n    print(self.nothing)\n          ^^^^^^^^^^^^\nAttributeError: 'Tick' object has no attribute 'nothing'\n"
+        },
+        {
+          "c": "python3 future_fails.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/future_fails.py\", line 24, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/future_fails.py\", line 20, in main\n    rclpy.spin_until_future_complete(node, future)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 351, in spin_until_future_complete\n    executor.spin_until_future_complete(future, timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 429, in spin_until_future_complete\n    self._spin_once_until_future_complete(future, timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1042, in _spin_once_until_future_complete\n    self._spin_once_impl(timeout_sec, future.done)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 535, in _execute\n    await await_or_execute(tmr.callback)\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/future_fails.py\", line 13, in tick\n    print(self.nothing)\n          ^^^^^^^^^^^^\nAttributeError: 'Tick' object has no attribute 'nothing'\n"
+        },
+        {
+          "c": "python3 future_waits.py",
+          "stopped": true,
+          "out": "[INFO] [1798250305.353302206] [tick]: tick 1\n[INFO] [1798250305.847379675] [tick]: tick 2\n[INFO] [1798250306.347320410] [tick]: tick 3\n[INFO] [1798250306.847243108] [tick]: tick 4\n[INFO] [1798250307.347296934] [tick]: tick 5\n^CTraceback (most recent call last):\n  File \"/home/kit/future_waits.py\", line 24, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kit/future_waits.py\", line 20, in main\n    rclpy.spin_until_future_complete(node, future)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 351, in spin_until_future_complete\n    executor.spin_until_future_complete(future, timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 429, in spin_until_future_complete\n    self._spin_once_until_future_complete(future, timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1042, in _spin_once_until_future_complete\n    self._spin_once_impl(timeout_sec, future.done)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 future_done.py",
+          "out": "two\n"
+        },
+        {
+          "c": "python3 future_late.py",
+          "out": "[INFO] [1798250309.951620387] [tick]: tick 1\nFalse None\n"
+        },
+        {
+          "c": "python3 rate.py",
+          "out": "0\n1\n[INFO] [1798250311.205824102] [tick]: tick 1\n2\n"
+        }
+      ]
+    },
+    {
+      "id": "waiting for services",
+      "answers": [
+        {
+          "c": "python3 answer_fails.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/answer_fails.py\", line 27, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 339, in __call__\n    self.set_result(self._handler(*self._args, **self._kwargs))\n                    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/kit/answer_fails.py\", line 23, in on_answer\n    self.get_logger().info(f'The answer is {future.result().total}')\n                                            ^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'AddTwoInts_Response' object has no attribute 'total'\n"
+        },
+        {
+          "c": "python3 request_fails.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/request_fails.py\", line 27, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 617, in _execute\n    response = await await_or_execute(srv.callback, request, srv.srv_type.Response())\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\n  File \"/home/kit/request_fails.py\", line 19, in on_request\n    response.sum = request.a + self.offset\n                               ^^^^^^^^^^^\nAttributeError: 'Add' object has no attribute 'offset'\n"
+        },
+        {
+          "c": "python3 wrong_request.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/wrong_request.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/wrong_request.py\", line 15, in __init__\n    future = self.client.call_async('2 3')\n  File \"$Lrclpy/client.py\", line 229, in call_async\n    raise TypeError()\nTypeError\n"
+        },
+        {
+          "c": "python3 no_server.py",
+          "stopped": true,
+          "out": "^CTraceback (most recent call last):\n  File \"/home/kit/no_server.py\", line 26, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/no_server.py\", line 10, in __init__\n    self.client.wait_for_service()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/client.py\", line 285, in wait_for_service\n    time.sleep(sleep_time)\n    ~~~~~~~~~~^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 other_server.py",
+          "stopped": true,
+          "out": "^CTraceback (most recent call last):\n  File \"/home/kit/other_server.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/other_server.py\", line 11, in __init__\n    self.client.wait_for_service()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/client.py\", line 285, in wait_for_service\n    time.sleep(sleep_time)\n    ~~~~~~~~~~^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 service_name.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/service_name.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/service_name.py\", line 9, in __init__\n    self.create_service(AddTwoInts, 'add two', self.on_request)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2456, in create_service\n    service_impl = self._create_service_handle(\n        srv_type,\n        srv_name,\n        qos_profile=qos_profile\n    )\n  File \"$Lrclpy/node.py\", line 2024, in _create_service_handle\n    self._validate_topic_or_service_name(srv_name, is_service=True)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 1434, in _validate_topic_or_service_name\n    validate_topic_name(topic_or_service_name, is_service=is_service)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/validate_topic_name.py\", line 43, in validate_topic_name\n    raise InvalidServiceNameException(name, error_msg, invalid_index)\nrclpy.exceptions.InvalidServiceNameException: Invalid service name: topic name must not contain characters other than alphanumerics, '_', '~', '{', or '}':\n  'add two'\n      ^\n"
+        },
+        {
+          "c": "python3 client_name.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/client_name.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/client_name.py\", line 10, in __init__\n    self.client = self.create_client(AddTwoInts, '2add')\n                  ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2420, in create_client\n    client_impl = self._create_client_handle(\n        srv_type,\n        srv_name,\n        qos_profile=qos_profile\n    )\n  File \"$Lrclpy/node.py\", line 2047, in _create_client_handle\n    self._validate_topic_or_service_name(srv_name, is_service=True)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 1434, in _validate_topic_or_service_name\n    validate_topic_name(topic_or_service_name, is_service=is_service)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/validate_topic_name.py\", line 43, in validate_topic_name\n    raise InvalidServiceNameException(name, error_msg, invalid_index)\nrclpy.exceptions.InvalidServiceNameException: Invalid service name: topic name token must not start with a number:\n  '2add'\n   ^\n"
+        },
+        {
+          "c": "python3 client_type.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/client_type.py\", line 27, in <module>\n    rclpy.spin(Add())\n               ~~~^^\n  File \"/home/kit/client_type.py\", line 10, in __init__\n    self.client = self.create_client('AddTwoInts', 'add')\n                  ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2420, in create_client\n    client_impl = self._create_client_handle(\n        srv_type,\n        srv_name,\n        qos_profile=qos_profile\n    )\n  File \"$Lrclpy/node.py\", line 2035, in _create_client_handle\n    check_is_valid_srv_type(srv_type)\n    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"$Lrclpy/type_support.py\", line 124, in check_is_valid_srv_type\n    check_for_type_support(srv_type)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"$Lrclpy/type_support.py\", line 93, in check_for_type_support\n    ts = msg_or_srv_type._TYPE_SUPPORT\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'str' object has no attribute '_TYPE_SUPPORT' This might be a ROS 1 message type but it should be a ROS 2 message type. Make sure to source your ROS 2 workspace after your ROS 1 workspace.\n"
+        },
+        {
+          "c": "python3 not_callable.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/not_callable.py\", line 27, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 683, in handler\n    await call_coroutine()\n  File \"$Lrclpy/executors.py\", line 617, in _execute\n    response = await await_or_execute(srv.callback, request, srv.srv_type.Response())\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 139, in await_or_execute\n    return callback(*args)\nTypeError: 'str' object is not callable\n"
+        },
+        {
+          "c": "python3 print_request.py",
+          "stopped": true,
+          "out": "example_interfaces.srv.AddTwoInts_Request(a=2, b=3)\n[INFO] [1798250325.224374295] [add]: The answer is 5\n^CTraceback (most recent call last):\n  File \"/home/kit/print_request.py\", line 28, in <module>\n    rclpy.spin(Add())\n    ~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 324, in spin\n    executor.spin_once()\n    ~~~~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1013, in _spin_once_impl\n    handler, entity, node = self.wait_for_ready_callbacks(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        timeout_sec, None, wait_condition)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 983, in wait_for_ready_callbacks\n    return next(self._cb_iter)\n  File \"$Lrclpy/executors.py\", line 885, in _wait_for_ready_callbacks\n    wait_set.wait(timeout_nsec)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^\nKeyboardInterrupt\n"
+        },
+        {
+          "c": "python3 wait_a_moment.py",
+          "out": "[INFO] [1798250328.796471980] [one]: not there yet\ndone\n"
+        }
+      ]
+    },
+    {
+      "id": "forgotten and misspelled",
+      "answers": [
+        {
+          "c": "python3 no_super_timer.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_super_timer.py\", line 14, in <module>\n    node = One()\n  File \"/home/kit/no_super_timer.py\", line 10, in __init__\n    self.create_timer(1.0, print)\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2518, in create_timer\n    callback_group = self.default_callback_group\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2208, in default_callback_group\n    return self._default_callback_group\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'One' object has no attribute '_default_callback_group'. Did you mean: 'default_callback_group'?\n"
+        },
+        {
+          "c": "python3 no_super_sub.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_super_sub.py\", line 14, in <module>\n    node = One()\n  File \"/home/kit/no_super_sub.py\", line 10, in __init__\n    self.create_subscription(String, 'x', print, 10)\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2370, in create_subscription\n    callback_group = callback_group or self.default_callback_group\n                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2208, in default_callback_group\n    return self._default_callback_group\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'One' object has no attribute '_default_callback_group'. Did you mean: 'default_callback_group'?\n"
+        },
+        {
+          "c": "python3 no_super_param.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_super_param.py\", line 14, in <module>\n    node = One()\n  File \"/home/kit/no_super_param.py\", line 10, in __init__\n    self.declare_parameter('x', 1)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/node.py\", line 367, in declare_parameter\n    return self.declare_parameters('', [args], ignore_override)[0]\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 489, in declare_parameters\n    if not ignore_override and name in self._parameter_overrides:\n                                       ^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'One' object has no attribute '_parameter_overrides'\n"
+        },
+        {
+          "c": "python3 no_super_get.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_super_get.py\", line 14, in <module>\n    node = One()\n  File \"/home/kit/no_super_get.py\", line 10, in __init__\n    self.get_parameter('x')\n    ~~~~~~~~~~~~~~~~~~^^^^^\n  File \"$Lrclpy/node.py\", line 661, in get_parameter\n    if self.has_parameter(name):\n       ~~~~~~~~~~~~~~~~~~^^^^^^\n  File \"$Lrclpy/node.py\", line 596, in has_parameter\n    return name in self._parameters\n                   ^^^^^^^^^^^^^^^^\nAttributeError: 'One' object has no attribute '_parameters'. Did you mean: 'get_parameters'?\n"
+        },
+        {
+          "c": "python3 no_super_logger.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_super_logger.py\", line 14, in <module>\n    node = One()\n  File \"/home/kit/no_super_logger.py\", line 10, in __init__\n    self.get_logger().info('x')\n    ~~~~~~~~~~~~~~~^^\n  File \"$Lrclpy/node.py\", line 320, in get_logger\n    return self._logger\n           ^^^^^^^^^^^^\nAttributeError: 'One' object has no attribute '_logger'. Did you mean: 'get_logger'?\n"
+        },
+        {
+          "c": "python3 no_super_service.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_super_service.py\", line 14, in <module>\n    node = One()\n  File \"/home/kit/no_super_service.py\", line 10, in __init__\n    self.create_service(Empty, 'x', print)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2456, in create_service\n    service_impl = self._create_service_handle(\n        srv_type,\n        srv_name,\n        qos_profile=qos_profile\n    )\n  File \"$Lrclpy/node.py\", line 2015, in _create_service_handle\n    with self.handle:\n         ^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 257, in handle\n    return self.__node\n           ^^^^^^^^^^^\nAttributeError: 'One' object has no attribute '_BaseNode__node'\n"
+        },
+        {
+          "c": "python3 no_super_client.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/no_super_client.py\", line 14, in <module>\n    node = One()\n  File \"/home/kit/no_super_client.py\", line 10, in __init__\n    self.create_client(Empty, 'x')\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2418, in create_client\n    callback_group = self.default_callback_group\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2208, in default_callback_group\n    return self._default_callback_group\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'One' object has no attribute '_default_callback_group'. Did you mean: 'default_callback_group'?\n"
+        },
+        {
+          "c": "python3 warn.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/warn.py\", line 12, in <module>\n    node = One()\n  File \"/home/kit/warn.py\", line 8, in __init__\n    self.get_logger().warn('The battery is low')\n    ^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'RcutilsLogger' object has no attribute 'warn'\n"
+        },
+        {
+          "c": "python3 warning.py",
+          "out": "[WARN] [1798250337.958024783] [one]: The battery is low\n[ERROR] [1798250337.958267650] [one]: It is empty\n[FATAL] [1798250337.958454958] [one]: Good night\ndone\n"
+        },
+        {
+          "c": "python3 timer_text.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/timer_text.py\", line 13, in <module>\n    rclpy.spin_once(node, timeout_sec=1.2)\n    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 303, in spin_once\n    executor.spin_once(timeout_sec=timeout_sec)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1033, in spin_once\n    self._spin_once_impl(timeout_sec)\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\n  File \"$Lrclpy/executors.py\", line 1025, in _spin_once_impl\n    raise exception\n  File \"$Lrclpy/task.py\", line 351, in _execute_coroutine_step\n    result = coro.send(None)\n  File \"$Lrclpy/executors.py\", line 675, in handler\n    call_coroutine = take_from_wait_list(entity)\n  File \"$Lrclpy/executors.py\", line 524, in _take_timer\n    arg_name = check_argument_type(tmr.callback, target_type=TimerInfo)\n  File \"$Lrclpy/executors.py\", line 513, in check_argument_type\n    sig = inspect.signature(callback_func)\n  File \"/usr/lib/python3.14/inspect.py\", line 3323, in signature\n    return Signature.from_callable(obj, follow_wrapped=follow_wrapped,\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                                   globals=globals, locals=locals, eval_str=eval_str,\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                                   annotation_format=annotation_format)\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.14/inspect.py\", line 3038, in from_callable\n    return _signature_from_callable(obj, sigcls=cls,\n                                    follow_wrapper_chains=follow_wrapped,\n                                    globals=globals, locals=locals, eval_str=eval_str,\n                                    annotation_format=annotation_format)\n  File \"/usr/lib/python3.14/inspect.py\", line 2436, in _signature_from_callable\n    raise TypeError('{!r} is not a callable object'.format(obj))\nTypeError: 'tick' is not a callable object\n"
+        },
+        {
+          "c": "python3 timer_zero.py",
+          "out": "\ndone\n"
+        },
+        {
+          "c": "python3 timer_text_period.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/timer_text_period.py\", line 12, in <module>\n    node = One()\n  File \"/home/kit/timer_text_period.py\", line 8, in __init__\n    self.create_timer('fast', print)\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2516, in create_timer\n    timer_period_nsec = int(float(timer_period_sec) * S_TO_NS)\n                            ~~~~~^^^^^^^^^^^^^^^^^^\nValueError: could not convert string to float: 'fast'\n"
+        },
+        {
+          "c": "python3 sub_text.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/sub_text.py\", line 13, in <module>\n    node = One()\n  File \"/home/kit/sub_text.py\", line 9, in __init__\n    self.create_subscription(String, 'x', 'on_x', 10)\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2382, in create_subscription\n    subscription = Subscription(\n        subscription_object, msg_type,\n    ...<2 lines>...\n        callback_group=callback_group,\n        event_callbacks=event_callbacks or SubscriptionEventCallbacks())\n  File \"$Lrclpy/subscription.py\", line 326, in __init__\n    super().__init__(\n    ~~~~~~~~~~~~~~~~^\n        subscription_impl=subscription_impl,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    ...<4 lines>...\n        raw=raw\n        ^^^^^^^\n    )\n    ^\n  File \"$Lrclpy/subscription.py\", line 137, in __init__\n    self.callback = callback\n    ^^^^^^^^^^^^^\n  File \"$Lrclpy/subscription.py\", line 176, in callback\n    self._set_callback_type(value)\n    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/subscription.py\", line 192, in _set_callback_type\n    raise RuntimeError(\n        'Subscription callback should be either be callable with one argument'\n        '(to get only the message) or two (to get message and message info)')\nRuntimeError: Subscription callback should be either be callable with one argument(to get only the message) or two (to get message and message info)\n"
+        },
+        {
+          "c": "python3 sub_name.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/sub_name.py\", line 13, in <module>\n    node = One()\n  File \"/home/kit/sub_name.py\", line 9, in __init__\n    self.create_subscription(String, 'my topic', print, 10)\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2372, in create_subscription\n    subscription_object = self._create_subscription_handle(\n        msg_type,\n    ...<4 lines>...\n        acceptable_buffer_backends=acceptable_buffer_backends\n    )\n  File \"$Lrclpy/node.py\", line 1981, in _create_subscription_handle\n    raise ex from None\n  File \"$Lrclpy/node.py\", line 1979, in _create_subscription_handle\n    self._validate_topic_or_service_name(topic)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/node.py\", line 1434, in _validate_topic_or_service_name\n    validate_topic_name(topic_or_service_name, is_service=is_service)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/validate_topic_name.py\", line 45, in validate_topic_name\n    raise InvalidTopicNameException(name, error_msg, invalid_index)\nrclpy.exceptions.InvalidTopicNameException: Invalid topic name: topic name must not contain characters other than alphanumerics, '_', '~', '{', or '}':\n  'my topic'\n     ^\n"
+        },
+        {
+          "c": "python3 sub_type.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/sub_type.py\", line 13, in <module>\n    node = One()\n  File \"/home/kit/sub_type.py\", line 9, in __init__\n    self.create_subscription(AddTwoInts, 'x', print, 10)\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2372, in create_subscription\n    subscription_object = self._create_subscription_handle(\n        msg_type,\n    ...<4 lines>...\n        acceptable_buffer_backends=acceptable_buffer_backends\n    )\n  File \"$Lrclpy/node.py\", line 1992, in _create_subscription_handle\n    check_is_valid_msg_type(msg_type)\n    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"$Lrclpy/type_support.py\", line 117, in check_is_valid_msg_type\n    raise RuntimeError(\n    ...<2 lines>...\n    ) from None\nRuntimeError: The message type provided is not valid (<class 'example_interfaces.srv._add_two_ints.AddTwoInts'>), this might be a service or action\n"
+        },
+        {
+          "c": "python3 topic_slash.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/topic_slash.py\", line 13, in <module>\n    node = One()\n  File \"/home/kit/topic_slash.py\", line 9, in __init__\n    self.create_publisher(String, 'arm/', 10)\n    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2261, in create_publisher\n    publisher_object = self._create_publisher_handle(\n        msg_type,\n    ...<2 lines>...\n        qos_overriding_options=qos_overriding_options\n    )\n  File \"$Lrclpy/node.py\", line 1941, in _create_publisher_handle\n    raise ex from None\n  File \"$Lrclpy/node.py\", line 1939, in _create_publisher_handle\n    self._validate_topic_or_service_name(topic)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/node.py\", line 1434, in _validate_topic_or_service_name\n    validate_topic_name(topic_or_service_name, is_service=is_service)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/validate_topic_name.py\", line 45, in validate_topic_name\n    raise InvalidTopicNameException(name, error_msg, invalid_index)\nrclpy.exceptions.InvalidTopicNameException: Invalid topic name: topic name must not end with a forward slash:\n  'arm/'\n      ^\n"
+        },
+        {
+          "c": "python3 topic_double.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/topic_double.py\", line 13, in <module>\n    node = One()\n  File \"/home/kit/topic_double.py\", line 9, in __init__\n    self.create_publisher(String, 'arm//state', 10)\n    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2261, in create_publisher\n    publisher_object = self._create_publisher_handle(\n        msg_type,\n    ...<2 lines>...\n        qos_overriding_options=qos_overriding_options\n    )\n  File \"$Lrclpy/node.py\", line 1941, in _create_publisher_handle\n    raise ex from None\n  File \"$Lrclpy/node.py\", line 1939, in _create_publisher_handle\n    self._validate_topic_or_service_name(topic)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/node.py\", line 1436, in _validate_topic_or_service_name\n    validate_full_topic_name(expanded_topic_or_service_name, is_service=is_service)\n    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/validate_full_topic_name.py\", line 43, in validate_full_topic_name\n    raise InvalidTopicNameException(name, error_msg, invalid_index)\nrclpy.exceptions.InvalidTopicNameException: Invalid topic name: topic name must not contain repeated '/':\n  '/arm//state'\n        ^\n"
+        },
+        {
+          "c": "python3 topic_empty.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/topic_empty.py\", line 13, in <module>\n    node = One()\n  File \"/home/kit/topic_empty.py\", line 9, in __init__\n    self.create_publisher(String, '', 10)\n    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2261, in create_publisher\n    publisher_object = self._create_publisher_handle(\n        msg_type,\n    ...<2 lines>...\n        qos_overriding_options=qos_overriding_options\n    )\n  File \"$Lrclpy/node.py\", line 1941, in _create_publisher_handle\n    raise ex from None\n  File \"$Lrclpy/node.py\", line 1939, in _create_publisher_handle\n    self._validate_topic_or_service_name(topic)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/node.py\", line 1434, in _validate_topic_or_service_name\n    validate_topic_name(topic_or_service_name, is_service=is_service)\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/validate_topic_name.py\", line 45, in validate_topic_name\n    raise InvalidTopicNameException(name, error_msg, invalid_index)\nrclpy.exceptions.InvalidTopicNameException: Invalid topic name: topic name must not be empty string:\n  ''\n   ^\n"
+        },
+        {
+          "c": "python3 qos_text.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/qos_text.py\", line 13, in <module>\n    node = One()\n  File \"/home/kit/qos_text.py\", line 9, in __init__\n    self.create_publisher(String, 'x', 'reliable')\n    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 2257, in create_publisher\n    qos_profile = self._validate_qos_or_depth_parameter(qos_profile)\n  File \"$Lrclpy/node.py\", line 1446, in _validate_qos_or_depth_parameter\n    raise TypeError(\n        'Expected QoSProfile or int, but received {!r}'.format(type(qos_or_depth)))\nTypeError: Expected QoSProfile or int, but received <class 'str'>\n"
+        },
+        {
+          "c": "python3 node_number.py",
+          "out": "$Lrclpy/node.py:183: RuntimeWarning: Failed to fini rosout publisher: rcl node implementation is invalid, at ./src/rcl/node.c:395\n  self.__node = _rclpy.Node(\nTraceback (most recent call last):\n  File \"$Lrclpy/node.py\", line 183, in __init__\n    self.__node = _rclpy.Node(\n                  ~~~~~~~~~~~^\n        node_name,\n        ^^^^^^^^^^\n    ...<5 lines>...\n        rosout_qos_profile.get_c_qos_profile()\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\nValueError: invalid node name: node name must not start with a number, at ./src/rcl/node.c:153\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/home/kit/node_number.py\", line 3, in <module>\n    rclpy.create_node('2wheels')\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 260, in create_node\n    return Node(\n        node_name, context=context, cli_args=cli_args, namespace=namespace,\n    ...<9 lines>...\n        enable_logger_service=enable_logger_service\n        )\n  File \"$Lrclpy/node.py\", line 2123, in __init__\n    super().__init__(\n    ~~~~~~~~~~~~~~~~^\n        node_name=node_name,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<11 lines>...\n        enable_logger_service=enable_logger_service,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"$Lrclpy/node.py\", line 194, in __init__\n    validate_node_name(node_name)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"$Lrclpy/validate_node_name.py\", line 36, in validate_node_name\n    raise InvalidNodeNameException(node_name, error_msg, invalid_index)\nrclpy.exceptions.InvalidNodeNameException: Invalid node name: node name must not start with a number:\n  '2wheels'\n   ^\n"
+        },
+        {
+          "c": "python3 node_empty.py",
+          "out": "$Lrclpy/node.py:183: RuntimeWarning: Failed to fini rosout publisher: rcl node implementation is invalid, at ./src/rcl/node.c:395\n  self.__node = _rclpy.Node(\nTraceback (most recent call last):\n  File \"$Lrclpy/node.py\", line 183, in __init__\n    self.__node = _rclpy.Node(\n                  ~~~~~~~~~~~^\n        node_name,\n        ^^^^^^^^^^\n    ...<5 lines>...\n        rosout_qos_profile.get_c_qos_profile()\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\nValueError: invalid node name: node name must not be empty, at ./src/rcl/node.c:153\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/home/kit/node_empty.py\", line 3, in <module>\n    rclpy.create_node('')\n    ~~~~~~~~~~~~~~~~~^^^^\n  File \"$Lrclpy/__init__.py\", line 260, in create_node\n    return Node(\n        node_name, context=context, cli_args=cli_args, namespace=namespace,\n    ...<9 lines>...\n        enable_logger_service=enable_logger_service\n        )\n  File \"$Lrclpy/node.py\", line 2123, in __init__\n    super().__init__(\n    ~~~~~~~~~~~~~~~~^\n        node_name=node_name,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<11 lines>...\n        enable_logger_service=enable_logger_service,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"$Lrclpy/node.py\", line 194, in __init__\n    validate_node_name(node_name)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"$Lrclpy/validate_node_name.py\", line 36, in validate_node_name\n    raise InvalidNodeNameException(node_name, error_msg, invalid_index)\nrclpy.exceptions.InvalidNodeNameException: Invalid node name: node name must not be empty:\n  ''\n   ^\n"
+        },
+        {
+          "c": "python3 node_slash.py",
+          "out": "$Lrclpy/node.py:183: RuntimeWarning: Failed to fini rosout publisher: rcl node implementation is invalid, at ./src/rcl/node.c:395\n  self.__node = _rclpy.Node(\nTraceback (most recent call last):\n  File \"$Lrclpy/node.py\", line 183, in __init__\n    self.__node = _rclpy.Node(\n                  ~~~~~~~~~~~^\n        node_name,\n        ^^^^^^^^^^\n    ...<5 lines>...\n        rosout_qos_profile.get_c_qos_profile()\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\nValueError: invalid node name: node name must not contain characters other than alphanumerics or '_', at ./src/rcl/node.c:153\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/home/kit/node_slash.py\", line 3, in <module>\n    rclpy.create_node('/arm')\n    ~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"$Lrclpy/__init__.py\", line 260, in create_node\n    return Node(\n        node_name, context=context, cli_args=cli_args, namespace=namespace,\n    ...<9 lines>...\n        enable_logger_service=enable_logger_service\n        )\n  File \"$Lrclpy/node.py\", line 2123, in __init__\n    super().__init__(\n    ~~~~~~~~~~~~~~~~^\n        node_name=node_name,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<11 lines>...\n        enable_logger_service=enable_logger_service,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"$Lrclpy/node.py\", line 194, in __init__\n    validate_node_name(node_name)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"$Lrclpy/validate_node_name.py\", line 36, in validate_node_name\n    raise InvalidNodeNameException(node_name, error_msg, invalid_index)\nrclpy.exceptions.InvalidNodeNameException: Invalid node name: node name must not contain characters other than alphanumerics or '_':\n  '/arm'\n   ^\n"
+        },
+        {
+          "c": "python3 forgot_import.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/forgot_import.py\", line 1, in <module>\n    rclpy.init()\n    ^^^^^\nNameError: name 'rclpy' is not defined\n"
+        },
+        {
+          "c": "python3 import_rospy.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/import_rospy.py\", line 1, in <module>\n    import rospy\nModuleNotFoundError: No module named 'rospy'\n"
+        },
+        {
+          "c": "python3 import_node.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/import_node.py\", line 1, in <module>\n    from rclpy import Node\nImportError: cannot import name 'Node' from 'rclpy' ($Lrclpy/__init__.py)\n"
+        },
+        {
+          "c": "python3 import_twist.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/import_twist.py\", line 1, in <module>\n    from std_msgs.msg import Twist\nImportError: cannot import name 'Twist' from 'std_msgs.msg' ($Lstd_msgs/msg/__init__.py)\n"
+        },
+        {
+          "c": "python3 msg_typo.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/msg_typo.py\", line 3, in <module>\n    t.liner.x = 1.0\n    ^^^^^^^\nAttributeError: 'Twist' object has no attribute 'liner'. Did you mean: 'linear'?\n"
+        },
+        {
+          "c": "python3 msg_typo_set.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/msg_typo_set.py\", line 3, in <module>\n    m.dat = \"x\"\n    ^^^^^\nAttributeError: 'String' object has no attribute 'dat' and no __dict__ for setting new attributes. Did you mean: 'data'?\n"
+        }
+      ]
+    },
+    {
+      "id": "parameters and time in programs",
+      "answers": [
+        {
+          "c": "python3 param_value.py",
+          "out": "0.5\n0.5\n3\ndone\n"
+        },
+        {
+          "c": "python3 param_kinds.py",
+          "out": "a INTEGER 1\nb STRING x\nc BOOL True\nd DOUBLE_ARRAY [1.0, 2.0]\ne STRING_ARRAY ['p', 'q']\ndone\n"
+        },
+        {
+          "c": "python3 param_none.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/param_none.py\", line 12, in <module>\n    node = One()\n  File \"/home/kit/param_none.py\", line 8, in __init__\n    self.declare_parameter('speed', None)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 367, in declare_parameter\n    return self.declare_parameters('', [args], ignore_override)[0]\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 457, in declare_parameters\n    raise TypeError(\n    ...<6 lines>...\n        '\\t- Pass a name and a descriptor with `dynamic_typing=True')\nTypeError: when declaring parameter named 'speed', declaring a parameter only providing its name is not allowed. You have to either:\n\t- Pass a name and a default value different to \"PARAMETER NOT SET\" (and optionally a descriptor).\n\t- Pass a name and a parameter type.\n\t- Pass a name and a descriptor with `dynamic_typing=True\n"
+        },
+        {
+          "c": "python3 param_typed.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/param_typed.py\", line 14, in <module>\n    node = One()\n  File \"/home/kit/param_typed.py\", line 10, in __init__\n    print(self.get_parameter('speed').value)\n          ~~~~~~~~~~~~~~~~~~^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 669, in get_parameter\n    raise ParameterUninitializedException(name)\nrclpy.exceptions.ParameterUninitializedException: The parameter 'speed' is not initialized: speed\n"
+        },
+        {
+          "c": "python3 param_mixed.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/param_mixed.py\", line 12, in <module>\n    node = One()\n  File \"/home/kit/param_mixed.py\", line 8, in __init__\n    self.declare_parameter('speeds', [1, 2.5])\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 367, in declare_parameter\n    return self.declare_parameters('', [args], ignore_override)[0]\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 482, in declare_parameters\n    descriptor.type = Parameter.Type.from_parameter_value(value).value\n                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"$Lrclpy/parameter.py\", line 94, in from_parameter_value\n    raise TypeError(\n        'The given value is not a list of one of the allowed types'\n        f\" '{parameter_value}'.\")\nTypeError: The given value is not a list of one of the allowed types '[1, 2.5]'.\n"
+        },
+        {
+          "c": "python3 param_set.py",
+          "out": "[rcl_interfaces.msg.SetParametersResult(successful=True, reason='')]\n[rcl_interfaces.msg.SetParametersResult(successful=False, reason=\"Wrong parameter type, expected '3' got '2'\")]\ndone\n"
+        },
+        {
+          "c": "python3 param_unknown.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/param_unknown.py\", line 12, in <module>\n    node = One()\n  File \"/home/kit/param_unknown.py\", line 8, in __init__\n    self.set_parameters([rclpy.Parameter('speed', value=0.7)])\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 773, in set_parameters\n    result = self._set_parameters_atomically([param])\n  File \"$Lrclpy/node.py\", line 839, in _set_parameters_atomically\n    self._check_undeclared_parameters(parameter_list)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^\n  File \"$Lrclpy/node.py\", line 1022, in _check_undeclared_parameters\n    raise ParameterNotDeclaredException(list(undeclared_parameters))\nrclpy.exceptions.ParameterNotDeclaredException: Invalid access to undeclared parameter(s): []\n"
+        },
+        {
+          "c": "python3 time_print.py",
+          "out": "<class 'rclpy.time.Time'> <class 'int'> <class 'builtin_interfaces.msg._time.Time'>\n1500000000 nanoseconds\n1500000000\n0\ndone\n"
+        },
+        {
+          "c": "python3 time_compare.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/time_compare.py\", line 13, in <module>\n    node = One()\n  File \"/home/kit/time_compare.py\", line 9, in __init__\n    print(self.get_clock().now() > time.time())\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: '>' not supported between instances of 'Time' and 'float'\n"
+        },
+        {
+          "c": "python3 time_minus.py",
+          "out": "Traceback (most recent call last):\n  File \"/home/kit/time_minus.py\", line 13, in <module>\n    node = One()\n  File \"/home/kit/time_minus.py\", line 9, in __init__\n    print(self.get_clock().now() - time.time())\n          ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for -: 'Time' and 'float'\n"
+        },
+        {
+          "c": "python3 print_twist.py",
+          "out": "geometry_msgs.msg.Twist(linear=geometry_msgs.msg.Vector3(x=0.0, y=0.0, z=0.0), angular=geometry_msgs.msg.Vector3(x=0.0, y=0.0, z=0.0))\nstd_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id='')\ngeometry_msgs.msg.Vector3(x=0.5, y=0.0, z=0.0) False\n"
+        },
+        {
+          "c": "python3 print_types.py",
+          "out": "<class 'sensor_msgs.msg._laser_scan.LaserScan'> <class 'std_srvs.srv._set_bool.SetBool'> <class 'std_srvs.srv._set_bool.SetBool_Request'>\narray('f', [1.0, 2.0]) 2 2.0\nsequence<float>\nstd_srvs.srv.SetBool_Request(data=True)\n"
+        }
+      ]
+    }
+  ]
+}

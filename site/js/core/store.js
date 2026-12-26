@@ -156,6 +156,30 @@ export const store = {
     save();
     return gain;
   },
+  // Exercises count like broken robots: how often a kind was solved, and how fast.
+  exercise(id, ms, clean) {
+    const d = load();
+    const e = (d.exercises ??= {})[id] || { n: 0, best: null };
+    e.n++;
+    e.best = Math.min(ms, e.best ?? Infinity);
+    d.exercises[id] = e;
+    const gain = (e.n === 1 ? 200 : 100) + (clean ? 50 : 0);
+    d.xp += gain;
+    mark(d);
+    save();
+    return gain;
+  },
+  // An exercise as in an exam: the best result of every kind stays. r: { no, got, of, ms }
+  paper(kind, r) {
+    const d = load();
+    const old = (d.papers ??= {})[kind];
+    const best =
+      !old || r.got / r.of > old.got / old.of || (r.got / r.of === old.got / old.of && r.ms < old.ms);
+    if (best) d.papers[kind] = { ...r, at: new Date().toISOString().slice(0, 10) };
+    mark(d);
+    save();
+    return best;
+  },
   // The best result of a challenge. Better medals are worth more experience.
   trial(id, score, medal, less) {
     const d = load();

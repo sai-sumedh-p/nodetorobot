@@ -1,6 +1,6 @@
 // Large files over a weak line. When a download breaks off or goes quiet, it is
 // asked for again, and the reader gets the rest as if nothing had happened.
-export const LOST = 'the connection broke off. Check your internet, then try again';
+export const LOST = 'the connection was lost. Check your internet, then try again';
 const sleep = (ms) =>
   new Promise((r) => {
     setTimeout(r, ms);

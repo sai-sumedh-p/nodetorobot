@@ -10,6 +10,7 @@ import { clock, readReport } from '../core/report.js';
 import { BEFORE, KNEW, OPEN, SUS, susScore } from '../core/survey.js';
 import { scoreOf } from '../core/exam.js';
 import { TASKS, TASK_IDS, TEST_SIZE } from '../content/examlist.js';
+import { EXERCISES } from '../content/exerciselist.js';
 import { save } from '../data/zip.js';
 import { bytesOf, drop, pickFiles } from './tools.js';
 import { medal } from './medal.js';
@@ -112,7 +113,7 @@ export async function verify(root) {
             'li',
             {},
             h('b', {}, 'Who did it: '),
-            'no file can prove that. The signature only shows that nobody has changed the file since it was saved, and the number that two reports come from the same browser. The best test is still a talk: let the person explain one of the programs.',
+            'no file can prove that. The signature only shows that nobody has changed the file since it was saved, and the number that two reports come from the same browser. The best test is still a conversation: let the person explain one of the programs.',
           ),
         ),
       ),
@@ -353,6 +354,36 @@ export async function verify(root) {
           ),
         ),
       ),
+      r.progress.exercises &&
+        h(
+          'section',
+          { class: 'wrap prose' },
+          h('h2', {}, 'Exercises: whole systems'),
+          h(
+            'ul',
+            {},
+            Object.entries(r.progress.exercises).map(([k, e]) =>
+              h(
+                'li',
+                {},
+                `${EXERCISES[k][0]}: solved ${e.n === 1 ? 'once' : `${e.n} times`}, fastest in ${clock(e.best)}`,
+              ),
+            ),
+          ),
+        ),
+      r.progress.papers &&
+        h(
+          'section',
+          { class: 'wrap prose' },
+          h('h2', {}, 'Exercises as in an exam, without help'),
+          h(
+            'ul',
+            {},
+            Object.entries(r.progress.papers).map(([k, e]) =>
+              h('li', {}, `${EXERCISES[k][0]}, question ${e.no}: ${e.got} of ${e.of} in ${clock(e.ms)}`),
+            ),
+          ),
+        ),
       r.progress.exam &&
         (Object.keys(r.progress.exam.tasks).length > 0 || Object.keys(r.progress.exam.test).length > 0) &&
         h(

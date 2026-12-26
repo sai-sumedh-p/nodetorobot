@@ -773,6 +773,13 @@ export const commands = {
             );
             if (names.length > 1) p.line(`Subscribed to [${name}]`);
           }
+          p.onSignal = (sig) => {
+            if (sig === 'SIGTERM')
+              p.err(
+                'failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:110\n',
+              );
+            return false;
+          };
           const stat = (e) => {
             if (e.times.length < 2 || e.total === e.seen) return null;
             e.seen = e.total;
@@ -1495,7 +1502,8 @@ export const commands = {
           const ac = cliNode(p).actionClient(slash(o.action_name), type);
           p.line('Waiting for an action server to become available...');
           while (!ac.ready()) await p.sleep(100);
-          p.line(`Sending goal:\n${T.toYaml(`${type}_Goal`, goal, { ind: 5 })}`);
+          // As in the original, only the first line is moved to the right.
+          p.line(`Sending goal:\n     ${T.toYaml(`${type}_Goal`, goal)}`);
           return p.wait(
             new Promise((resolve) => {
               const end = (c) => {
@@ -1522,12 +1530,10 @@ export const commands = {
                 },
                 feedback: (fb) =>
                   o.f &&
-                  p.line(
-                    `Feedback:\n${T.toYaml(`${type}_Feedback`, T.conform(`${type}_Feedback`, fb), { ind: 4 })}`,
-                  ),
+                  p.line(`Feedback:\n    ${T.toYaml(`${type}_Feedback`, T.conform(`${type}_Feedback`, fb))}`),
                 result: (st, r) => {
                   p.line(
-                    `Result:\n${T.toYaml(`${type}_Result`, T.conform(`${type}_Result`, r || {}), { ind: 4 })}\nGoal finished with status: ${GOAL[st]}`,
+                    `Result:\n    ${T.toYaml(`${type}_Result`, T.conform(`${type}_Result`, r || {}))}\nGoal finished with status: ${GOAL[st]}`,
                   );
                   end(0);
                 },

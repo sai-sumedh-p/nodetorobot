@@ -184,7 +184,7 @@ export function signIn(view = 'in') {
           showKey(name, await account.join(name, get('password')), true);
         },
       ),
-      h('p', { class: 'si-foot' }, 'You have one already? ', link('Sign in', 'in')),
+      h('p', { class: 'si-foot' }, 'Do you have one already? ', link('Sign in', 'in')),
       h(
         'p',
         { class: 'fine' },

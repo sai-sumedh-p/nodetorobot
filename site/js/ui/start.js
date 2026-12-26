@@ -37,6 +37,13 @@ const BEGIN = [
     'Make my plan',
   ],
   [
+    'e',
+    'I want to write my own nodes.',
+    'Say what your node should do. You get a package that works, with every line explained. Then practise with whole systems, as many as you like.',
+    '#write',
+    'Write a node',
+  ],
+  [
     'f',
     'I work with ROS 2.',
     'Go to the broken robots, or to tracks 6, 11 and 12: C++ with real-time rules, MoveIt 2 and security.',

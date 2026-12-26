@@ -99,7 +99,7 @@ export const KINDS = {
   },
   space: {
     area: 'Topics',
-    title: 'One robot too many names',
+    title: 'One robot, too many names',
     make(r) {
       const ns = r.pick(['kit1', 'depot', 'blue', 'fleet']);
       return {
@@ -363,7 +363,7 @@ export const KINDS = {
       const side = { 1.5708: 'to the left', '-1.5708': 'to the right', 3.1416: 'backwards' }[q];
       return {
         report: `**The walls do not match.** After a repair the lidar was put back on facing ${side}. The red dots of the scan are turned against the walls.`,
-        goals: ['The transform matches the lidar', 'The scan lies on the walls'],
+        goals: ['The transform matches the lidar', 'The scan matches the walls'],
         terms: 2,
         views: ['robot', 'frames'],
         stage: { ...TOP, layers: { scan: true } },
@@ -412,7 +412,7 @@ export const KINDS = {
       return {
         report:
           '**The scan does not show up in the robot view.** `ros2 topic echo /scan` prints data without a problem. The transform in terminal 1 is published, and its numbers are correct.',
-        goals: ['The frame named in the scan is part of the tree', 'The scan lies on the walls'],
+        goals: ['The frame named in the scan is part of the tree', 'The scan matches the walls'],
         terms: 3,
         views: ['robot', 'frames'],
         stage: { ...TOP, layers: { scan: true } },
@@ -758,7 +758,7 @@ export const KINDS = {
       const deg = r.pick([20, 30, 45, 60]);
       const rad = ((deg * Math.PI) / 180).toFixed(3);
       return {
-        report: `**Kit spins like a top.** The script in terminal 1 should let it look around slowly: ${deg} degrees in every second. Exactly this number stands in \`~/look_around.sh\`.`,
+        report: `**Kit spins like a top.** The script in terminal 1 should let it look around slowly: ${deg} degrees in every second. Exactly this number is in \`~/look_around.sh\`.`,
         goals: [`The command means ${deg} degrees per second`, 'Kit turns at this speed'],
         terms: 2,
         views: ['robot', 'plot'],
@@ -905,7 +905,7 @@ export const KINDS = {
         ],
         hints: [
           'Who publishes transforms? ros2 topic info /tf --verbose, and the same for /tf_static.',
-          `${n} claims that base_footprint always stands ${x} m from odom.`,
+          `${n} claims that base_footprint is always ${x} m from odom.`,
           `Stop it: pkill -f ${n}`,
         ],
         seq: [
@@ -960,7 +960,7 @@ export const KINDS = {
           'A network that pings is not enough. Compare the ROS settings on both sides: env | grep ROS',
           host
             ? 'Log in with ssh robot and read start.sh. The robot only talks to itself.'
-            : 'On the laptop, ROS_AUTOMATIC_DISCOVERY_RANGE is LOCALHOST. Look into ~/.bashrc.',
+            : 'On the laptop, ROS_AUTOMATIC_DISCOVERY_RANGE is LOCALHOST. Look in ~/.bashrc.',
           host
             ? 'On the robot: pkill talker, then ros2 run demo_nodes_cpp talker without that setting. Listen on the laptop.'
             : 'export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET, then ros2 topic echo /chatter',

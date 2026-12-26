@@ -13,7 +13,7 @@ line 299,96 440,20 color=red
 @end
 A lidar is a small tower in which a laser spins, ten times per second or so. It sends out light, measures how long it takes to come back, and gets the distance. One turn gives a slice through the room at the height of the laser: walls, table legs, feet. No colours, no names, just distances. But they are exact to one or two centimetres, by day and by night.
 
-It is the most useful sensor for a robot that should find its way indoors. Good ones for beginners cost $70 to 100.
+It is the most useful sensor for a robot that should find its way indoors. Good ones for beginners cost $70 to $100.
 
 @play scan
 
@@ -240,7 +240,7 @@ if __name__ == '__main__':
 
 ## With OpenCV on your own computer
 
-The package `cv_bridge` turns the message into a picture for OpenCV, the most used library for image processing, and back:
+The package `cv_bridge` turns the message into a picture for OpenCV, the most widely used library for image processing, and back:
 
 ```py
 from cv_bridge import CvBridge
@@ -272,7 +272,7 @@ Drivers you can install at once: `usb_cam` and `v4l2_camera` for webcams, `camer
 
 **Copies.** Driver, rectification and detection in one [container](#concepts/composition) with intra-process communication hand over a pointer instead of 3 MB. For the GPU, Lyrical has [buffers](#concepts/big-data) that can stay on the card.
 
-`image_pipeline` contains what everybody needs: `image_proc` (colour, rectify, resize), `stereo_image_proc`, `depth_image_proc`. Since Lyrical, `uint8[]` fields are `rosidl::Buffer` in C++. Old code that uses them like a `std::vector` mostly still compiles.
+`image_pipeline` contains what everybody needs: `image_proc` (colour, rectify, resize), `stereo_image_proc`, `depth_image_proc`. Since Lyrical, `uint8[]` fields are `rosidl::Buffer` in C++. Old code that uses them like a `std::vector` usually still compiles.
 @end
 @ask The robot's camera picture on your laptop is two seconds late, and driving by hand becomes impossible. What do you change first?
 - Buy a faster laptop
@@ -509,11 +509,11 @@ def look(self, msg):
 
 **Tracking.** A filter that connects detections over time gives each object a number and a speed, survives a missed picture, and removes flicker. ByteTrack and simple Kalman trackers are enough for most robots.
 
-**Your own objects.** 200 to 500 pictures per kind, with different light, distance and background, also pictures *without* the object. Label them, train a small network further from existing weights, keep a fifth of the pictures away from the training for testing. Look at the mistakes one by one. That teaches more than any number.
+**Your own objects.** 200 to 500 pictures per kind, with different light, distance and background, and also pictures *without* the object. Label them, train a small network further from existing weights, keep a fifth of the pictures away from the training for testing. Look at the mistakes one by one. That teaches more than any number.
 
 **Numbers.** *Precision*: how many of my detections are right. *Recall*: how many of the real things I found. The slider above moves you from one to the other. mAP averages over all thresholds.
 
-**Speed.** Export the network to ONNX, TensorRT or OpenVINO, use 16 or 8 bit numbers, and make the input smaller. Run detection at 10 Hz and track in between.
+**Speed.** Export the network to ONNX, TensorRT or OpenVINO, use 16-bit or 8-bit numbers, and make the input smaller. Run detection at 10 Hz and track in between.
 
 Segmentation (a mask instead of a box) helps with grasping. Networks that understand words ("the red mug on the left") are slow, but good at labelling training pictures for a quick one.
 @end
@@ -557,7 +557,7 @@ Save the map: a picture (`.pgm`) and a small text file with its scale.
 ## How to get a good map
 
 - **Drive slowly**, below 0.3 m/s, and turn even more slowly. Fast turning is the main reason for bad maps.
-- **Close loops.** Come back to places you know. Then small errors are found and shared out.
+- **Close loops.** Come back to places you know. Then small errors are found and spread over the loop.
 - **Save often.** Also the *pose graph* (service `/slam_toolbox/serialize_map`), if you want to go on tomorrow.
 - **Tidy up.** Erase people, open doors and ghosts in a normal image editor afterwards.
 
@@ -581,7 +581,7 @@ Save the map: a picture (`.pgm`) and a small text file with its scale.
 
 The map file has two thresholds: `occupied_thresh` and `free_thresh`. What lies between them is unknown, and planners treat unknown differently.
 @end
-@ask Your robot drove a long loop. At the end the map shows the start room a second time, 1 m beside the first. What was missing?
+@ask Your robot drove a long loop. At the end the map shows the start room a second time, 1 m away from the first. What was missing?
 - More light
 + A loop closure: it did not recognise the place
 - A higher speed
@@ -642,7 +642,7 @@ From now on everybody can ask where the robot is in the room.
 
 ## Mistakes people make
 
-- **Forgetting the first pose.** Without it AMCL publishes nothing, and Nav2 waits for ever.
+- **Forgetting the first pose.** Without it AMCL publishes nothing, and Nav2 waits forever.
 - **A first pose that is far off.** Half a metre and 20 degrees are fine. The next room is not.
 - **The room has changed.** AMCL copes with people and boxes. When half of the walls are hidden behind new shelves, make a new map.
 - **Thinking of it as odometry.** It jumps by a few centimetres now and then. That is right. Whoever needs a smooth value uses the frame `odom`.
@@ -652,7 +652,7 @@ Each round has three steps. *Motion*: every particle moves by the odometry plus 
 
 **Tuning in this order:** the laser's `max_beams` and `laser_max_range`, then the alphas. If the cloud is always very tight although the odometry is bad, the alphas are too small, and the robot is sure of a wrong place. `update_min_d` and `update_min_a` decide how far it must move before it looks again: standing still, nothing improves.
 
-**Kidnapped robot.** Somebody carries it away. The parameters `recovery_alpha_slow` and `recovery_alpha_fast` add random particles when the fit gets worse. The service `/reinitialize_global_localization` spreads them over the whole map. In a building with twenty equal offices that will not help. A marker on the wall does.
+**Kidnapped robot.** Somebody carries it away. The parameters `recovery_alpha_slow` and `recovery_alpha_fast` add random particles when the fit gets worse. The service `/reinitialize_global_localization` spreads them over the whole map. In a building with twenty identical offices, that will not help. A marker on the wall does.
 
 **Start without a hand.** Save the last pose when shutting down, or begin at the charging station, whose place you know.
 
@@ -747,7 +747,7 @@ print('arrived' if nav.getResult() == TaskResult.SUCCEEDED else 'did not work')
 
 - **Starting with Nav2.** First odometry, then the laser frame, then a map, then localization, and only then navigation. A fault below cannot be tuned away above.
 - **Changing twenty parameters.** Go back to the default file and change one at a time.
-- **It waits for ever.** Look at the log of `lifecycle_manager`. One node did not start, most often because a transform is missing.
+- **It waits forever.** Look at the log of `lifecycle_manager`. One node did not start, most often because a transform is missing.
 - **It drives, but the wrong message type arrives.** Nav2 sends `TwistStamped` since Kilted. An old driver wants `Twist`. Set `enable_stamped_cmd_vel: false`.
 
 @deep planners and controllers to choose from, layers, speed, and what to read next
@@ -971,7 +971,7 @@ For your own arm, the *Setup Assistant* reads the [URDF](#concepts/urdf) and ask
 - **Full speed on the first day.** Set the scaling of speed and acceleration to 0.1.
 
 @deep planners, timing, servoing, grasping, and calibrating the camera
-**Planners.** OMPL (RRT-Connect and relatives) searches with random samples and finds a way almost always. *Pilz* moves exactly: PTP, straight lines (LIN), arcs (CIRC), predictable and repeatable. STOMP and CHOMP smooth a first guess. NVIDIA's cuMotion does it on a graphics card within milliseconds. Good programs combine them: OMPL for the long way, Pilz LIN for the last ten centimetres.
+**Planners.** OMPL (RRT-Connect and relatives) searches with random samples and almost always finds a way. *Pilz* moves exactly: PTP, straight lines (LIN), arcs (CIRC), predictable and repeatable. STOMP and CHOMP smooth a first guess. NVIDIA's cuMotion does it on a graphics card within milliseconds. Good programs combine them: OMPL for the long way, Pilz LIN for the last ten centimetres.
 
 **Timing.** A path has no times. *Time-optimal trajectory generation* and *Ruckig* add them within the limits of `joint_limits.yaml`. Without acceleration limits the motion is jerky. Fill them in, even if your model does not mention them.
 
@@ -981,7 +981,7 @@ For your own arm, the *Setup Assistant* reads the [URDF](#concepts/urdf) and ask
 
 **Eye and hand.** To grasp what a camera sees, you need the transform between camera and arm within a few millimetres. *Hand-eye calibration* measures it with a marker and fifteen poses. Without it everything lands 2 cm beside the target.
 
-**Singular positions.** When two axes line up, the hand can lose a direction, and joints would have to turn endlessly fast. Straight lines fail there. An arm with seven joints can avoid it.
+**Singular positions.** When two axes line up, the hand can lose a direction, and joints would have to turn infinitely fast. Straight lines fail there. An arm with seven joints can avoid it.
 @end
 @ask MoveIt plans happily through a shelf that you can see with your own eyes. Why?
 - The planner is broken
@@ -992,7 +992,7 @@ For your own arm, the *Setup Assistant* reads the [URDF](#concepts/urdf) and ask
 @doc https://moveit.picknik.ai | MoveIt 2 documentation
 
 # simulation
-@pic The same nodes, once with a real robot and once with a pretended one. They do not notice.
+@pic The same nodes, once with a real robot and once with a simulated one. They do not notice.
 size 660x206
 node n 20,60 190x84 "Your nodes" yellow "nothing changes here"
 node r 420,14 226x70 "Real robot" lime "can break, costs money"
@@ -1004,7 +1004,7 @@ text 300,184 "/scan, /odom" mono anchor=middle size=15
 @end
 A simulator is a program that pretends to be a robot in a room. It calculates how wheels roll, what the laser would see and what falls over. It sends the same topics as the real robot, so your code does not know the difference.
 
-You can start before the hardware arrives. You can test at night in the train. You can crash a thousand times. And a hundred students can work with the one robot that the university owns.
+You can start before the hardware arrives. You can test at night on the train. You can crash a thousand times. And a hundred students can work with the one robot that the university owns.
 
 @lab robot
 @try 1 ros2 launch kit_sim world.launch.py world:=depot
@@ -1213,7 +1213,7 @@ Finished models and worlds are at app.gazebosim.org. A link in the world file is
 @end
 @ask You follow a tutorial that says `sudo apt install ros-humble-gazebo-ros-pkgs`. What do you think?
 + It is about the old Gazebo Classic. I look for a newer one that uses `ros_gz`
-- I replace `humble` by `lyrical`, then it works
+- I replace `humble` with `lyrical`, then it works
 - I need a stronger computer
 @why The old packages were not carried over to newer versions. The ideas are similar, but plugins and commands have other names.
 @next simulation urdf control

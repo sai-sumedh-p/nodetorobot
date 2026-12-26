@@ -536,7 +536,7 @@ export class Node {
           h.status = status;
           h.result = result;
           srv.goals.delete(id);
-          g.emit('action', { phase: 'result', server: srv, client: e, id, status });
+          g.emit('action', { phase: 'result', server: srv, client: e, id, status, result });
           sched.after(0.8, () => {
             if (e.alive) cbs.result?.(status, result);
           });
@@ -552,7 +552,7 @@ export class Node {
           feedback: (fb) => {
             if (!h.finished) {
               h.fb = fb;
-              g.emit('action', { phase: 'feedback', server: srv, client: e, id });
+              g.emit('action', { phase: 'feedback', server: srv, client: e, id, feedback: fb });
               sched.after(0.5, () => {
                 if (e.alive) cbs.feedback?.(fb);
               });

@@ -7,6 +7,7 @@ import { TASK_IDS } from '../site/js/content/examlist.js';
 import { TOOLS } from '../site/js/content/tools.js';
 import { ALL_IDS } from '../site/js/content/tracks.js';
 import { metaOf, PERSONAL } from '../site/js/core/meta.js';
+import { EXERCISE_IDS } from '../site/js/content/exerciselist.js';
 import { TOOL_PATHS, linkTo, nameAt, pathOf } from '../site/js/core/routes.js';
 
 let bad = 0;
@@ -21,7 +22,7 @@ const back = (path) => {
 };
 
 const fixed =
-  'start check levels concepts practice drills sandbox tools reference exam progress course teach verify survey reports about privacy film'.split(
+  'start check levels concepts practice drills sandbox write exercises tools reference exam progress course teach verify survey reports about privacy film'.split(
     ' ',
   );
 const names = [
@@ -32,6 +33,7 @@ const names = [
   ...FAULT_IDS.flatMap((k) => [`drill-${k}`, `drill-${k}-17`, `drill-${k}-17p`]),
   ...CHALLENGE_IDS.map((c) => `challenge-${c}`),
   ...TASK_IDS.map((t) => `exam-${t}`),
+  ...EXERCISE_IDS.flatMap((t) => [`exercise-${t}`, `exercise-${t}-17`, `exercise-${t}-17-exam`]),
   'tools/model/so101',
   'tools/model/https://github.com/owner/robot/blob/main/robot.urdf',
   'exam/2026-12-30',

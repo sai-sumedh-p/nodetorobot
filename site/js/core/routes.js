@@ -26,9 +26,11 @@ const FIXED = {
   practice: '/practice',
   drills: '/drills',
   sandbox: '/simulator',
+  write: '/write',
   tools: '/tools',
   reference: '/reference',
   exam: '/lab-exam',
+  exercises: '/exercises',
   progress: '/progress',
   course: '/course',
   teach: '/teachers',
@@ -71,6 +73,7 @@ const FAMILIES = [
   ['/drills/', 'drill-'],
   ['/challenges/', 'challenge-'],
   ['/lab-exam/', 'exam-'],
+  ['/exercises/', 'exercise-'],
 ];
 
 const flip = (o) => Object.fromEntries(Object.entries(o).map(([a, b]) => [b, a]));
@@ -106,7 +109,7 @@ export function pathOf(name) {
   if (page in FIXED) return withRest(FIXED[page], rest);
   for (const [path, before] of FAMILIES) {
     if (!page.startsWith(before)) continue;
-    const [, id, number] = /^(.+?)(?:-(\d+p?))?$/.exec(page.slice(before.length));
+    const [, id, number] = /^(.+?)(?:-(\d+p?(?:-exam)?))?$/.exec(page.slice(before.length));
     return withRest(`${path}${id}`, number || rest);
   }
   return null;
@@ -131,7 +134,8 @@ export function nameAt(pathname, hash = '') {
   if (area === 'tools') return TOOL_AT[last] ? plus(`tools/${TOOL_AT[last]}`) : null;
   if (area === 'learn') return plus(`concepts/${last}`);
   for (const [at, before] of FAMILIES)
-    if (at === `/${area}/`) return /^\d+p?$/.test(rest) ? `${before}${last}-${rest}` : `${before}${last}`;
+    if (at === `/${area}/`)
+      return /^\d+p?(-exam)?$/.test(rest) ? `${before}${last}-${rest}` : `${before}${last}`;
   return null;
 }
 

@@ -1,6 +1,7 @@
 // For teachers and clubs: ready-made courses, a place to put together your
 // own, and answers to what a school asks.
 import { CODES, TASK_IDS } from '../content/examlist.js';
+import { EXERCISE_IDS } from '../content/exerciselist.js';
 import { copy, h, icon, toast } from './dom.js';
 import { ALL_IDS } from '../content/tracks.js';
 import { CONCEPT_IDS, CONCEPTS } from '../content/concepts.js';
@@ -41,6 +42,7 @@ export async function teach(root) {
     concept: 'Explanations',
     drill: 'Broken robots and workspaces',
     challenge: 'Challenges',
+    exercise: 'Exercises',
     exam: 'Lab exam',
     tool: 'Tools',
   };
@@ -49,11 +51,13 @@ export async function teach(root) {
     ...CONCEPT_IDS.map((i) => ['concept', `concepts/${i}`]),
     ...FAULT_IDS.map((i) => ['drill', `drill-${i}`]),
     ...CHALLENGE_IDS.map((i) => ['challenge', `challenge-${i}`]),
+    ...EXERCISE_IDS.map((i) => ['exercise', `exercise-${i}`]),
     ...TASK_IDS.map((i) => ['exam', `exam-${i}`]),
     ...Object.keys(CODES).map((i) => ['exam', `exam/code/${i}`]),
     ...['before', 'viva', 'sheet', 'after'].map((i) => ['exam', `exam/${i}`]),
     ...TOOLS.map((t) => ['tool', `tools/${t[0]}`]),
     ['tool', 'sandbox'],
+    ['tool', 'write'],
   ];
   const stock = [];
   for (const [k, id] of all) {

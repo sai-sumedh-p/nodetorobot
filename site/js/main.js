@@ -30,6 +30,8 @@ const PAGES = {
   concepts: ['Concepts', () => import('./ui/concepts.js').then((m) => m.concepts)],
   practice: ['Practice', () => import('./ui/practice.js').then((m) => m.practice)],
   drills: ['Fault drills', () => import('./ui/drills.js').then((m) => m.drills)],
+  write: ['Write your own nodes', () => import('./ui/write.js').then((m) => m.write)],
+  exercises: ['Exercises', () => import('./ui/exercises.js').then((m) => m.exercises)],
   exam: ['Practise for a lab exam', () => import('./ui/exam.js').then((m) => m.exam)],
   tools: ['Tools', () => import('./ui/tools.js').then((m) => m.tools)],
   reference: ['Reference', () => import('./ui/reference.js').then((m) => m.reference)],
@@ -47,7 +49,7 @@ const PAGES = {
 /** Pages with terminals: levels, drills, challenges, programs and the sandbox. */
 const atBench = (id, title) => [
   title,
-  () => import('./ui/bench.js').then((m) => (root) => m.bench(root, id)),
+  () => import('./ui/bench.js').then((m) => (root, rest) => m.bench(root, id, null, rest)),
   'bench',
 ];
 
@@ -56,6 +58,7 @@ const UP = [
   [/^drill/, '#drills', 'See all drills'],
   [/^challenge/, '#practice', 'See all challenges'],
   [/^exam/, '#exam', 'Back to the lab exam'],
+  [/^exercise/, '#exercises', 'See all exercises'],
   [/./, '#levels', 'See all levels'],
 ];
 
@@ -65,6 +68,7 @@ function pageFor(id) {
   if (id.startsWith('drill-')) return atBench(id, 'Fault drill');
   if (id.startsWith('challenge-')) return atBench(id, 'Challenge');
   if (id.startsWith('exam-')) return atBench(id, 'Lab exam');
+  if (id.startsWith('exercise-')) return atBench(id, 'Exercise');
   return PAGES[id];
 }
 
@@ -208,7 +212,7 @@ function freshStart(name) {
     if (sessionStorage.getItem('n2r-fresh') === name) return false;
     sessionStorage.setItem('n2r-fresh', name);
   } catch {
-    return false; // without storage it could go on for ever
+    return false; // without storage it could go on forever
   }
   location.reload();
   return true;
@@ -264,6 +268,8 @@ document.addEventListener('click', (e) => {
 const BELONGS = {
   check: 'start',
   exam: 'practice',
+  exercises: 'practice',
+  write: 'write',
   drills: 'practice',
   sandbox: 'practice',
   verify: 'progress',
@@ -275,7 +281,7 @@ function markMenu(id) {
     ? null
     : id in LEVELS
       ? 'levels'
-      : /^(drill|challenge|exam)-/.test(id)
+      : /^(drill|challenge|exam|exercise)-/.test(id)
         ? 'practice'
         : BELONGS[id] || id;
   const path = entry && linkTo(`#${entry}`);
@@ -354,7 +360,7 @@ account.on(() => {
 });
 showAccount();
 
-// ---- search: the button, "/" anywhere, and Ctrl+K outside of terminal and editor ----
+// ---- search: the button, "/" anywhere, and Ctrl+K outside terminal and editor ----
 
 const search = () => import('./ui/search.js').then((m) => m.openSearch());
 $('#find-btn').append(icon('search', 20), h('kbd', { 'aria-hidden': 'true' }, '/'));
