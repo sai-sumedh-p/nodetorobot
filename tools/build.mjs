@@ -185,7 +185,7 @@ const section = (title, test) =>
 await writeFile(
   at('llms.txt'),
   [
-    `# NodeToRobot\n\n> A free website that teaches ROS 2 in the browser: a terminal with ros2, colcon, turtlesim, SLAM, Nav2 and MoveIt 2 (simulated after ROS 2 Lyrical), real Python and C++, 70 levels from the first Linux command to robot arms, a MuJoCo physics lab, and tools for one's own robot. Nothing to install, no payment. Built by ${CONFIG.developer.name}.\n\nThe terminal is a simulation for learning, not a real ROS 2. For real hardware, ROS 2 on Ubuntu is needed.\n`,
+    `# NodeToRobot\n\n> NodeToRobot (nodetorobot.github.io, also written nodetorobot) is a free website that teaches ROS 2 in the browser: a terminal with ros2, colcon, turtlesim, SLAM, Nav2 and MoveIt 2 (simulated after ROS 2 Lyrical), real Python and C++, 70 levels from the first Linux command to robot arms, a MuJoCo physics lab, and tools for one's own robot. Nothing to install, no payment. Built by ${CONFIG.developer.name}.\n\nThe terminal is a simulation for learning, not a real ROS 2. For real hardware, ROS 2 on Ubuntu is needed.\n`,
     section(
       'Begin',
       (p) => ['/start', '/simulator', '/levels'].includes(p.path) || p.path.startsWith('/guides/'),

@@ -714,6 +714,10 @@ function tickets() {
 
 export const FAQ = [
   [
+    'What is NodeToRobot?',
+    'NodeToRobot is a free website that teaches ROS 2, the software that many robots run on. You type real commands, write your own nodes in Python and C++, and repair broken robots, all in the browser and without installing Ubuntu. The name says what you do: you go from your first node to a working robot.\n\nIt was made by Sai Sumedh P, a robotics student, and its address is nodetorobot.github.io. It has nothing to do with Node.js, or with companies that have a similar name.',
+  ],
+  [
     'I have never used Linux or written code. Can I really learn this?',
     'Yes. Track 1 begins with the first command anybody types, and track 2 with the first line of Python. Every level tells you what to do, lets you try, and shows the solution when you ask for it. If you are stuck, no points are lost by looking.\n\nPlan about 30 hours for the whole road if everything is new. That is three weeks at an hour and a half a day.',
   ],
