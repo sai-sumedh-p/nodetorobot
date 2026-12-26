@@ -211,7 +211,7 @@ export function fileBox() {
     h(
       'p',
       {},
-      'Everything you have done here, with the files of the sandbox and of open levels. Loading a file adds to what is here. It never takes anything away.',
+      'Everything you have done here, with the files of the simulator and of open levels. Loading a file adds to what is here. It never takes anything away.',
     ),
     h(
       'div',

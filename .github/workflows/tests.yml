@@ -37,7 +37,10 @@ jobs:
               name: computer,
               run: node tests/all.mjs shell git messages programs rclpy xacro cpp choose sandbox,
             }
-          - { name: site, run: node tests/all.mjs account feedback course report search site routes }
+          - {
+              name: site,
+              run: node tests/all.mjs account feedback course report search site routes 'error pages',
+            }
           - { name: build, run: npm ci --ignore-scripts=false && npx prettier --check . && npm run build }
           - {
               name: robots as a person sees them,

@@ -20,7 +20,7 @@ const PART = {
 };
 const PLACE = {
   exam: ['Practise for a lab exam', 0],
-  sandbox: ['Sandbox: try things out', 15],
+  sandbox: ['Simulator: try things out', 15],
   write: ['Write your own nodes', 10],
   exercises: ['Exercises: whole systems to write', 0],
   practice: ['Practice', 0],

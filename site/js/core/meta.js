@@ -32,8 +32,8 @@ const FIXED = {
     'Broken robots, and broken workspaces: find the fault with ros2 topic, node, param and tf2 commands, or repair what colcon, package.xml, CMake and rosdep complain about.',
   ],
   sandbox: [
-    'ROS 2 simulator online: try ROS 2 in the browser',
-    'Run ros2 commands, turtlesim, your own Python and C++ nodes, SLAM and Nav2 in the browser. Free, without installing Ubuntu, Docker or ROS 2, and without an account.',
+    'Free ROS 2 simulator online: run it in your browser',
+    'A browser-based ROS 2 simulator: ros2 commands, turtlesim, your own Python and C++ nodes, SLAM and Nav2. Free, no Ubuntu or Docker to install, and no account.',
   ],
   tools: [
     'Free online tools for ROS 2',
@@ -49,7 +49,7 @@ const FIXED = {
   ],
   exercises: [
     'ROS 2 exercises with solutions, checked for you',
-    'Write whole ROS 2 systems in Python: three nodes, custom messages, services, actions, parameters. Eight kinds, 999 questions each, with a tutor and complete solutions. Free, in the browser.',
+    'Write whole ROS 2 systems in Python or C++: three nodes, custom messages, services, actions, parameters. Nine kinds, 999 questions each, with a tutor and complete solutions. Free, in the browser.',
   ],
   exam: [
     'ROS 2 lab exam: programs, viva questions and a plan',

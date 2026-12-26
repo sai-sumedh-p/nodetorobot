@@ -1,0 +1,234 @@
+{
+  "ros2-command-not-found": [
+    {
+      "c": "ros2 topic list",
+      "out": "ros2: command not found"
+    },
+    {
+      "c": "ls /opt/ros",
+      "out": "lyrical"
+    },
+    {
+      "c": "source /opt/ros/lyrical/setup.bash",
+      "out": ""
+    },
+    {
+      "c": "ros2 topic list",
+      "out": "/parameter_events\n/rosout"
+    }
+  ],
+  "package-not-found": [
+    {
+      "c": "mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src",
+      "out": ""
+    },
+    {
+      "c": "ros2 pkg create my_pkg --build-type ament_python --node-name talker > /dev/null",
+      "out": ""
+    },
+    {
+      "c": "cd ~/ros2_ws && colcon build",
+      "out": "Starting >>> my_pkg\nFinished <<< my_pkg [0.78s]\n\nSummary: 1 package finished [0.96s]"
+    },
+    {
+      "c": "ros2 run my_pkg talker",
+      "out": "Package 'my_pkg' not found"
+    },
+    {
+      "c": "source install/setup.bash",
+      "out": ""
+    },
+    {
+      "c": "ros2 run my_pkg talker",
+      "out": "Hi from my_pkg."
+    }
+  ],
+  "no-executable-found": [
+    {
+      "c": "ros2 run demo_nodes_cpp talkr",
+      "out": "No executable found"
+    },
+    {
+      "c": "ros2 pkg executables demo_nodes_cpp",
+      "out": "demo_nodes_cpp add_two_ints_client\ndemo_nodes_cpp add_two_ints_server\ndemo_nodes_cpp listener\ndemo_nodes_cpp parameter_blackboard\ndemo_nodes_cpp talker"
+    }
+  ],
+  "waiting-for-service-to-become-available": [
+    {
+      "c": "timeout 2 ros2 service call /cler std_srvs/srv/Empty",
+      "out": "waiting for service to become available..."
+    },
+    {
+      "c": "ros2 service list | grep -v parameter",
+      "out": "/clear\n/kill\n/reset\n/spawn\n/turtle1/set_pen\n/turtle1/teleport_absolute\n/turtle1/teleport_relative\n/turtlesim/get_type_description"
+    }
+  ],
+  "topic-does-not-appear-to-be-published-yet": [
+    {
+      "c": "ros2 topic echo /chattr",
+      "out": "WARNING: topic [/chattr] does not appear to be published yet\nCould not determine the type for the passed topic"
+    },
+    {
+      "c": "ros2 topic list",
+      "out": "/chatter\n/parameter_events\n/rosout"
+    }
+  ],
+  "the-passed-message-type-is-invalid": [
+    {
+      "c": "ros2 topic pub --once /cmd_vel geometry_msgs/Twst \"{}\"",
+      "out": "The passed message type is invalid"
+    },
+    {
+      "c": "ros2 interface list | grep -i \"msg/twist\"",
+      "out": "    geometry_msgs/msg/Twist\n    geometry_msgs/msg/TwistStamped\n    geometry_msgs/msg/TwistWithCovariance\n    geometry_msgs/msg/TwistWithCovarianceStamped"
+    },
+    {
+      "c": "ros2 topic pub --once -w 0 /cmd_vel geometry_msgs/msg/Twist \"{linear: {x: 0.2}}\"",
+      "out": "publisher: beginning loop\npublishing #1: geometry_msgs.msg.Twist(linear=geometry_msgs.msg.Vector3(x=0.2, y=0.0, z=0.0), angular=geometry_msgs.msg.Vector3(x=0.0, y=0.0, z=0.0))"
+    }
+  ],
+  "incompatible-qos": [
+    {
+      "c": "timeout 2 ros2 topic echo --qos-reliability reliable /scan",
+      "out": "[WARN] [1798087305.784000000] [_ros2cli_4236]: New publisher discovered on topic '/scan', offering incompatible QoS. No messages will be received from it. Last incompatible policy: RELIABILITY"
+    },
+    {
+      "c": "ros2 topic info /scan --verbose | grep -i \"count\\|reliability\"",
+      "out": "Publisher count: 1\n  Reliability: BEST_EFFORT\nSubscription count: 0"
+    }
+  ],
+  "nodes-share-an-exact-name": [
+    {
+      "c": "ros2 node list",
+      "out": "WARNING: Be aware that there are nodes in the graph that share an exact name, which can have unintended side effects.\n/talker\n/talker"
+    }
+  ],
+  "no-module-named-rclpy": [
+    {
+      "c": "python3 -c \"import rclpy\"",
+      "out": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nModuleNotFoundError: No module named 'rclpy'"
+    },
+    {
+      "c": "source /opt/ros/lyrical/setup.bash",
+      "out": ""
+    },
+    {
+      "c": "python3 -c \"import rclpy; print(rclpy.__file__)\"",
+      "out": "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py"
+    }
+  ],
+  "no-module-named-my-package": [
+    {
+      "c": "python3 -c \"from my_interfaces.msg import Crate\"",
+      "out": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nModuleNotFoundError: No module named 'my_interfaces'"
+    },
+    {
+      "c": "ros2 pkg prefix my_interfaces",
+      "out": "Package not found"
+    }
+  ],
+  "rclpy-init-has-not-been-called": [
+    {
+      "c": "python3 early.py",
+      "out": "Traceback (most recent call last):\n  File \"/home/kit/early.py\", line 4, in <module>\n...\n  File \"/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/node.py\", line 177, in __init__\n    raise NotInitializedException('cannot create node')\nrclpy.exceptions.NotInitializedException: rclpy.init() has not been called. msg:cannot create node"
+    }
+  ],
+  "rcutilslogger-has-no-attribute-warn": [
+    {
+      "c": "python3 low.py",
+      "out": "Traceback (most recent call last):\n  File \"/home/kit/low.py\", line 5, in <module>\n    node.get_logger().warn('low')\n    ^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'RcutilsLogger' object has no attribute 'warn'"
+    }
+  ],
+  "no-module-named-turtlesim-msg": [
+    {
+      "c": "python3 -c \"from turtlesim.msg import Pose\"",
+      "out": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nModuleNotFoundError: No module named 'turtlesim'"
+    },
+    {
+      "c": "ros2 interface list | grep turtlesim | head -4",
+      "out": "    turtlesim_msgs/msg/Color\n    turtlesim_msgs/msg/Pose\n    turtlesim_msgs/srv/Kill\n    turtlesim_msgs/srv/SetPen"
+    }
+  ],
+  "field-must-be-of-type-float": [
+    {
+      "c": "tail -3 drive.py",
+      "out": "msg = Twist()\nmsg.linear.x = 1\npub.publish(msg)"
+    },
+    {
+      "c": "python3 drive.py",
+      "out": "python3: ./.obj-x86_64-linux-gnu/rosidl_generator_py/geometry_msgs/msg/_vector3_s.c:76: geometry_msgs__msg__vector3__convert_from_py: Assertion `PyFloat_Check(field)' failed.\nAborted (core dumped)"
+    }
+  ],
+  "unknown-cmake-command-ament-target-dependencies": [
+    {
+      "c": "cd ~/ros2_ws && colcon build",
+      "out": "Starting >>> my_cpp\n--- stderr: my_cpp\nCMake Error at CMakeLists.txt:8 (ament_target_dependencies):\n  Unknown CMake command \"ament_target_dependencies\".\n\n\n---\nFailed   <<< my_cpp [0.52s, exited with code 1]\n\nSummary: 0 packages finished [0.70s]\n  1 package failed: my_cpp\n  1 package had stderr output: my_cpp"
+    }
+  ],
+  "duplicate-package-names-not-supported": [
+    {
+      "c": "cp -r my_pkg my_pkg_old",
+      "out": ""
+    },
+    {
+      "c": "cd ~/ros2_ws && colcon build",
+      "out": "[0.402s] ERROR:colcon:colcon build: Duplicate package names not supported:\n- my_pkg:\n  - src/my_pkg\n  - src/my_pkg_old"
+    },
+    {
+      "c": "touch src/my_pkg_old/COLCON_IGNORE && colcon build",
+      "out": "Starting >>> my_pkg\nFinished <<< my_pkg [0.78s]\n\nSummary: 1 package finished [0.96s]"
+    }
+  ],
+  "summary-0-packages-finished": [
+    {
+      "c": "colcon build",
+      "out": "\nSummary: 0 packages finished [0.18s]"
+    },
+    {
+      "c": "colcon list",
+      "out": ""
+    }
+  ],
+  "launch-file-not-found-in-the-share-directory": [
+    {
+      "c": "ros2 launch demo_nodes_cpp talker.launch.py",
+      "out": "file 'talker.launch.py' was not found in the share directory of package 'demo_nodes_cpp' which is at '/opt/ros/lyrical/share/demo_nodes_cpp'"
+    },
+    {
+      "c": "ros2 launch turtlesim multisim.launch.py --print",
+      "out": "<launch.launch_description.LaunchDescription object at 0x702ff152c000>\n├── ExecuteProcess(cmd=[ExecInPkg(pkg='turtlesim', exec='turtlesim_node'), '--ros-args'], cwd=None, env=None, shell=False)\n└── ExecuteProcess(cmd=[ExecInPkg(pkg='turtlesim', exec='turtlesim_node'), '--ros-args'], cwd=None, env=None, shell=False)"
+    }
+  ],
+  "parameter-was-not-declared": [
+    {
+      "c": "ros2 param set /turtlesim speed 2.0",
+      "out": "Setting parameter failed: parameter 'speed' cannot be set because it was not declared"
+    },
+    {
+      "c": "ros2 param list /turtlesim | head -4",
+      "out": "  background_b\n  background_g\n  background_r\n  holonomic"
+    }
+  ],
+  "wrong-parameter-type": [
+    {
+      "c": "ros2 param set /patrol speed 2",
+      "out": "Setting parameter failed: Wrong parameter type, expected 'Type.DOUBLE' got 'Type.INTEGER'"
+    },
+    {
+      "c": "ros2 param set /patrol speed 2.0",
+      "out": "Set parameter successful"
+    }
+  ],
+  "frame-does-not-exist": [
+    {
+      "c": "timeout 3 ros2 run tf2_ros tf2_echo map base_link",
+      "out": "[INFO] [1798087304.324000000] [tf2_echo]: Waiting for transform map ->  base_link: Invalid frame ID \"map\" passed to canTransform argument target_frame - frame does not exist\n[INFO] [1798087305.324000000] [tf2_echo]: Waiting for transform map ->  base_link: Invalid frame ID \"map\" passed to canTransform argument target_frame - frame does not exist\n[INFO] [1798087306.324000000] [tf2_echo]: Waiting for transform map ->  base_link: Invalid frame ID \"map\" passed to canTransform argument target_frame - frame does not exist"
+    }
+  ],
+  "robot-description-parameter-must-not-be-empty": [
+    {
+      "c": "ros2 run robot_state_publisher robot_state_publisher",
+      "out": "terminate called after throwing an instance of 'std::runtime_error'\n  what():  robot_description parameter must not be empty\n[ros2run]: Aborted"
+    }
+  ]
+}

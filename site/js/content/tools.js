@@ -43,3 +43,12 @@ export const TOOLS = [
     'Docker, dev containers, CI',
   ],
 ];
+
+/** The heading on the page of a tool, if it should say more than the name. */
+export const HEADS = {
+  model: 'Robot model viewer: URDF and Xacro',
+  recording: 'Recording viewer: rosbag2 and MCAP',
+  qos: 'QoS checker for ROS 2',
+  angles: 'Angle converter: quaternions, roll, pitch, yaw',
+  physics: 'Physics lab with MuJoCo',
+};

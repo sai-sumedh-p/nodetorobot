@@ -54,7 +54,7 @@ export async function drills(root, part) {
           h(
             'div',
             { class: 'drill-copy' },
-            h('h1', {}, 'Something is broken'),
+            h('h1', {}, 'Something is broken: ROS 2 debugging practice'),
             h(
               'p',
               { class: 'lede' },

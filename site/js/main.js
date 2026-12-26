@@ -64,7 +64,7 @@ const UP = [
 
 function pageFor(id) {
   if (id in LEVELS) return atBench(id, `${code(id)} ${LEVELS[id][0]}`);
-  if (id === 'sandbox') return atBench(id, 'Sandbox');
+  if (id === 'sandbox') return atBench(id, 'Simulator');
   if (id.startsWith('drill-')) return atBench(id, 'Fault drill');
   if (id.startsWith('challenge-')) return atBench(id, 'Challenge');
   if (id.startsWith('exam-')) return atBench(id, 'Lab exam');

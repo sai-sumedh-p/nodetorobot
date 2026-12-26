@@ -191,13 +191,13 @@ export async function practice(root) {
         h(
           'div',
           {},
-          h('h2', {}, 'Sandbox'),
+          h('h2', {}, 'Simulator'),
           h(
             'p',
             {},
             'A whole ROS 2 computer without a task. Start any robot, write packages, break things. Your files stay in this browser, and you can take your packages home as a project.',
           ),
-          h('a', { class: 'btn big', href: '#sandbox' }, 'Open the sandbox'),
+          h('a', { class: 'btn big', href: '#sandbox' }, 'Open the simulator'),
         ),
         h(
           'div',

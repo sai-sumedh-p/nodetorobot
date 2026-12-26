@@ -2,8 +2,8 @@
 // tests/sandbox.mjs runs all of them.
 const R = (t, c) => ({ t, c });
 export default {
-  title: 'Sandbox',
-  goal: 'A whole ROS 2 computer to try things on. Your files stay in this browser.',
+  title: 'ROS 2 simulator',
+  goal: 'A whole ROS 2 computer in your browser, to try things on. No Ubuntu and no Docker needed. Your files stay here.',
   terms: 2,
   views: ['robot', 'graph'],
   tabs: ['robot', 'graph', 'frames', 'plot', 'log', 'files', 'tree', 'procs', 'git'],

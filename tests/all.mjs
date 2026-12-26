@@ -41,6 +41,7 @@ const ALL = [
   T('tools', 'tools'),
   T('search', 'search'),
   T('site', 'site'),
+  { name: 'error pages', file: 'tools/error-sessions.mjs', args: ['--check'] },
   T('routes', 'routes'),
   T('trackhome', 'trackhome'),
   T('robots', 'robots'),

@@ -1,7 +1,7 @@
 // The tools: small programs for your own files and devices. Nothing is sent
 // anywhere; everything happens in this browser.
 import { fill, h, icon, md } from './dom.js';
-import { TOOLS } from '../content/tools.js';
+import { HEADS, TOOLS } from '../content/tools.js';
 import { dropped } from '../data/gather.js';
 import { picture } from './pics.js';
 
@@ -38,7 +38,7 @@ export async function tools(root, rest, setTitle) {
         'header',
         { class: 'app-head' },
         h('a', { class: 'app-back', href: '#tools', 'aria-label': 'All tools' }, icon('left', 20)),
-        h('h1', {}, name),
+        h('h1', {}, HEADS[id] || name),
         h('p', {}, line),
         actions,
       ),

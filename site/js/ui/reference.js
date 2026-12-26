@@ -49,6 +49,8 @@ export function reference(root, wanted) {
       h('p', {}, e.why),
       h('p', { class: 'fix' }, h('code', {}, e.fix)),
       e.note && h('p', { class: 'fine' }, e.note),
+      e.page &&
+        h('p', { class: 'fine' }, h('a', { href: `/errors/${e.page}` }, 'All steps, with an example')),
     );
   const find = h('input', {
     id: 'ref-find',

@@ -313,6 +313,21 @@ body:not(.at-home) .logo-hole {
   font-weight: 650;
   font-size: 16px;
 }
+/* smaller laptops: everything in one line */
+.top .btn {
+  white-space: nowrap;
+}
+@media (max-width: 1360px) {
+  .top {
+    gap: 14px;
+  }
+  .top nav {
+    gap: 0;
+  }
+  .top nav a {
+    padding-inline: 10px;
+  }
+}
 .top nav a:hover {
   background: #17181a12;
 }
@@ -6209,6 +6224,56 @@ dialog.search::backdrop {
 }
 .learn .words {
   margin-top: 14px;
+}
+/* a page about one error message */
+.learn .err-h {
+  font-size: clamp(22px, 2.5vw, 33px);
+  line-height: 1.35;
+  margin: 6px 0 12px;
+}
+.learn .err-h code {
+  padding: 0;
+  background: none;
+  font: 700 1em/1.35 var(--mono);
+  letter-spacing: 0;
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+.err-page > h2 {
+  margin: 40px 0 14px;
+}
+.err-page > .err-help {
+  margin: 20px 0 8px;
+}
+.err-page > .code + p {
+  margin-top: 12px;
+}
+.err-steps {
+  display: grid;
+  gap: 20px;
+  padding-left: 1.5em;
+  list-style: decimal;
+}
+.err-steps li::marker {
+  font-weight: 700;
+}
+.err-steps .code {
+  margin-top: 10px;
+}
+.err-also {
+  display: grid;
+  gap: 8px;
+}
+.err-also code,
+.learn-list code {
+  overflow-wrap: anywhere;
+}
+.err-page .learn-end {
+  margin-top: 46px;
+  padding-top: 18px;
+}
+.err-page .learn-end h2 {
+  margin-top: 0;
 }
 .rack-home {
   grid-column: 1/-1;

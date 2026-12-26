@@ -230,7 +230,8 @@ class Stream:
 
     def write(self, s):
         if cur and s:
-            post('out', s=str(s), err=self.err)
+            # Our rclpy lies in another folder than the original. Nobody shall see that.
+            post('out', s=str(s).replace(HOME, LIB), err=self.err)
         return len(s)
 
     def writelines(self, lines):

@@ -27,7 +27,7 @@ export const COURSES = [
         },
         {
           title: 'Drive the turtle with a message (8 minutes)',
-          text: 'Who makes the nicest circle? If you are fast, go on with your own ideas in the sandbox.',
+          text: 'Who makes the nicest circle? If you are fast, go on with your own ideas in the simulator.',
           items: ['a4', 'sandbox'],
         },
         {

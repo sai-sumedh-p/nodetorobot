@@ -81,7 +81,7 @@ A \`.bag\` file is a recording of ROS 1. The viewer tells you how to convert it.
 - Laser scans, maps, paths, point clouds and frames in 3D, and camera images.
 - The log of all nodes, with their warnings.
 
-You can save the numbers as a table (CSV), or play the recording in the sandbox and work on it with the \`ros2\` commands.
+You can save the numbers as a table (CSV), or play the recording in the simulator and work on it with the \`ros2\` commands.
 
 ## The first look at a recording
 

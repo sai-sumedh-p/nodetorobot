@@ -49,7 +49,7 @@ const PAGES = [
     'exercises',
     'exercise question practice problem lab assignment homework three nodes custom message solution mock exam test clock timer',
   ],
-  ['Sandbox', 'A whole ROS 2 computer without a task', 'sandbox', 'terminal playground try free'],
+  ['Simulator', 'A whole ROS 2 computer without a task', 'sandbox', 'sandbox terminal playground try free'],
   [
     'Practise for a lab exam',
     'A plan for every day, programs to write from an empty file, and the questions of the viva',

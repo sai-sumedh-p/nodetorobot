@@ -219,7 +219,7 @@ for (const page of pages) {
   const words = html.replace(/<(code|script|pre)[\s\S]*?<\/\1>/g, '').replace(/<[^>]*>/g, ' ');
   const odd =
     /.{30}(undefined(?! reference)|\[object|NaN).{30}/s.exec(words) ||
-    /(href|src)="[^"]*(undefined|\[object)/.exec(html);
+    /(href|src)="[^"]*(undefined(?!-reference)|\[object)/.exec(html);
   if (odd) {
     bad++;
     console.log(`${page.path} contains odd text: ${odd[0].replace(/\s+/g, ' ')}`);

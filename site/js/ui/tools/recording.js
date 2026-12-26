@@ -269,7 +269,7 @@ export default async function recording(root) {
             },
           },
           icon('term', 16),
-          'Play it in the sandbox',
+          'Play it in the simulator',
         ),
         h(
           'button',

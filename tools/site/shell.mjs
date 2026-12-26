@@ -75,6 +75,8 @@ const READ = [
   ['/guides/ros2-without-ubuntu', 'ROS 2 without Ubuntu'],
   ['/programs', 'Example programs'],
   ['/errors', 'Error messages'],
+  ['/guides/cmd-vel-robot-does-not-move', 'The robot does not move'],
+  ['/guides/humble-jazzy-or-lyrical', 'Humble, Jazzy or Lyrical?'],
   ['/guides/ros2-interview-questions', 'Interview questions'],
   ['/guides/ros2-course-plan', 'Course plan'],
 ];
@@ -164,5 +166,6 @@ export function shell(page, assets) {
       'beforeend',
       '<link rel="preload" as="style" href="/vendor/xterm/xterm.css" fetchpriority="low">\n',
     );
-  return `<!DOCTYPE html>\n${d.documentElement.outerHTML}\n`;
+  // Two buttons side by side: without a space, a search engine reads "Start learningOpen the simulator".
+  return `<!DOCTYPE html>\n${d.documentElement.outerHTML.replace(/<\/(a|button)><(a|button)\b/g, '</$1> <$2')}\n`;
 }

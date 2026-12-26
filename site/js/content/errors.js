@@ -2,9 +2,11 @@
 // re matches terminal output; the reference page lists the same entries.
 // rank: 1 is a wide pattern and counts only if no exact one fits, 2 is wider
 // still, 3 is harmless and must not hide a real problem in the same output.
+// page: this message has a page of its own below /errors, see tools/site/errorpages.mjs.
 export const ERRORS = [
   {
     id: 'not-found',
+    page: 'ros2-command-not-found',
     re: /\bros2:? command not found|ros2: not found/,
     say: 'ros2: command not found',
     why: 'This terminal does not know where ROS 2 is installed. Every new terminal has to be told once.',
@@ -13,6 +15,7 @@ export const ERRORS = [
   },
   {
     id: 'old-turtlesim',
+    page: 'no-module-named-turtlesim-msg',
     re: /turtlesim\/(msg|srv|action)\/\w+|No module named 'turtlesim\.(msg|srv|action)'/,
     say: "ModuleNotFoundError: No module named 'turtlesim.msg'",
     why: 'In older versions, up to Kilted, the messages of the turtle were in the package turtlesim. In Lyrical they have a package of their own. Most examples on the web still use the old name.',
@@ -29,6 +32,7 @@ export const ERRORS = [
   },
   {
     id: 'pkg-missing',
+    page: 'package-not-found',
     re: /Package '([^']+)' not found/,
     say: "Package 'my_pkg' not found",
     why: 'The name is misspelled, or the package lives in a workspace this terminal has not sourced, or it was never built.',
@@ -37,6 +41,7 @@ export const ERRORS = [
   },
   {
     id: 'no-exec',
+    page: 'no-executable-found',
     re: /No executable found/,
     say: 'No executable found',
     why: 'The package exists, but has no program with that name. For your own Python packages, the program must be listed in setup.py under console_scripts, and the package rebuilt.',
@@ -73,6 +78,7 @@ export const ERRORS = [
   },
   {
     id: 'type-invalid',
+    page: 'the-passed-message-type-is-invalid',
     re: /The passed (message|service|action) type is invalid/,
     say: 'The passed message type is invalid',
     why: 'The type name is misspelled, or its package is not sourced. A type has three parts: package, kind and name.',
@@ -80,6 +86,7 @@ export const ERRORS = [
   },
   {
     id: 'no-pub',
+    page: 'topic-does-not-appear-to-be-published-yet',
     re: /does not appear to be published yet/,
     say: 'WARNING: topic [/scan] does not appear to be published yet',
     why: 'Nobody uses a topic with exactly that name right now. Check the spelling and the namespace, and that the publisher is running.',
@@ -87,6 +94,7 @@ export const ERRORS = [
   },
   {
     id: 'dup-node',
+    page: 'nodes-share-an-exact-name',
     re: /share an exact name/,
     say: 'there are nodes in the graph that share an exact name',
     why: 'Two running nodes have the same name. Tools show only one of them, and parameters may go to the wrong one.',
@@ -94,6 +102,7 @@ export const ERRORS = [
   },
   {
     id: 'qos',
+    page: 'incompatible-qos',
     re: /requesting incompatible QoS|offering incompatible QoS/,
     say: 'offering incompatible QoS. No messages will be received from it',
     why: 'Publisher and subscriber found each other but disagree about delivery. A reliable subscriber cannot use a best-effort publisher, and a transient-local subscriber cannot use a volatile one.',
@@ -102,6 +111,7 @@ export const ERRORS = [
   },
   {
     id: 'param-type',
+    page: 'wrong-parameter-type',
     re: /Wrong parameter type|Trying to set parameter '.*' of type/,
     say: 'Wrong parameter type, parameter {x} is of type {double}, setting it to {integer} is not allowed',
     why: 'ROS parameters keep the type they were declared with. 1 is an integer and 1.0 is a double.',
@@ -109,6 +119,7 @@ export const ERRORS = [
   },
   {
     id: 'param-undeclared',
+    page: 'parameter-was-not-declared',
     re: /because it was not declared|undeclared parameter/,
     say: "parameter 'speed' cannot be set because it was not declared",
     why: 'The node never declared a parameter with that name.',
@@ -116,6 +127,7 @@ export const ERRORS = [
   },
   {
     id: 'float-field',
+    page: 'field-must-be-of-type-float',
     re: /The '(\w+)' field must be of type 'float'/,
     say: "The 'x' field must be of type 'float'",
     why: 'The field holds a decimal number and got an integer. Python does not convert it for you.',
@@ -145,6 +157,7 @@ export const ERRORS = [
   },
   {
     id: 'no-module',
+    page: 'no-module-named-my-package',
     rank: 1,
     re: /ModuleNotFoundError: No module named '([\w.]+)'/,
     say: "ModuleNotFoundError: No module named 'my_interfaces'",
@@ -213,6 +226,7 @@ export const ERRORS = [
   },
   {
     id: 'logger-warn',
+    page: 'rcutilslogger-has-no-attribute-warn',
     re: /'RcutilsLogger' object has no attribute 'warn'/,
     say: "AttributeError: 'RcutilsLogger' object has no attribute 'warn'. Did you mean: 'warning'?",
     why: 'Lyrical has removed the short name warn(). Older versions know both names, so with warning() your program runs everywhere.',
@@ -326,6 +340,7 @@ export const ERRORS = [
   },
   {
     id: 'not-init',
+    page: 'rclpy-init-has-not-been-called',
     re: /rclpy\.init\(\) has not been called/,
     say: 'rclpy.init() has not been called',
     why: 'A node was created before ROS was started in this program.',
@@ -364,6 +379,7 @@ export const ERRORS = [
   },
   {
     id: 'tf-missing',
+    page: 'frame-does-not-exist',
     re: /passed to (?:lookupTransform|canTransform) argument \w+ (?:does not exist|- frame does not exist)/,
     say: '"base_link" passed to lookupTransform argument source_frame does not exist',
     why: 'Nobody has published that frame yet, or the name is spelled differently.',
@@ -371,6 +387,7 @@ export const ERRORS = [
   },
   {
     id: 'tf-trees',
+    page: 'tf-has-two-or-more-unconnected-trees',
     re: /two or more unconnected trees/,
     say: 'Tf has two or more unconnected trees',
     why: 'Both frames exist, but no chain of transforms links them. One link is missing.',
@@ -378,6 +395,7 @@ export const ERRORS = [
   },
   {
     id: 'tf-future',
+    page: 'extrapolation-into-the-future',
     re: /extrapolation into the future/,
     say: 'Lookup would require extrapolation into the future',
     why: 'You asked for a moment that has no data yet, often "now". The newest transform is always a little old.',
@@ -386,6 +404,7 @@ export const ERRORS = [
   },
   {
     id: 'tf-past',
+    page: 'extrapolation-into-the-past',
     re: /extrapolation into the past/,
     say: 'Lookup would require extrapolation into the past',
     why: 'The stamp is older than anything in the buffer. A common cause is mixing real time and simulated time.',
@@ -393,6 +412,7 @@ export const ERRORS = [
   },
   {
     id: 'dropped-scan',
+    page: 'message-filter-dropping-message',
     re: /Message Filter dropping message/,
     say: "Message Filter dropping message: frame 'base_scan'",
     why: "The node cannot place the message in time or in space. Either its clock differs from the sender's, or the transform is missing.",
@@ -400,6 +420,7 @@ export const ERRORS = [
   },
   {
     id: 'initial-pose',
+    page: 'amcl-please-set-the-initial-pose',
     re: /Please set the initial pose/,
     say: 'AMCL cannot publish a pose. Please set the initial pose',
     why: 'Localization needs a first guess of where the robot is.',
@@ -407,6 +428,7 @@ export const ERRORS = [
   },
   {
     id: 'no-plan',
+    page: 'nav2-failed-to-create-plan',
     re: /failed to create plan with tolerance/,
     say: 'GridBased: failed to create plan with tolerance 0.50.',
     why: 'There is no way from the robot to the goal on the costmap. The goal is inside an obstacle, or the robot radius or inflation closes a gap.',
@@ -428,6 +450,7 @@ export const ERRORS = [
   },
   {
     id: 'launch-file',
+    page: 'launch-file-not-found-in-the-share-directory',
     re: /was not found in the share directory of package/,
     say: "file 'robot.launch.py' was not found in the share directory of package 'my_robot'",
     why: 'The launch file was not installed. For Python packages it must be listed in data_files in setup.py.',
@@ -474,6 +497,7 @@ export const ERRORS = [
   },
   {
     id: 'launch-exec',
+    page: 'executable-not-found-on-the-libexec-directory',
     re: /executable '([^']+)' not found on the libexec directory/,
     say: "executable 'talker' not found on the libexec directory",
     why: 'The launch file names a program the package does not have.',
@@ -488,6 +512,7 @@ export const ERRORS = [
   },
   {
     id: 'iface-group',
+    page: 'member-of-group-rosidl-interface-packages',
     re: /member_of_group>rosidl_interface_packages/,
     say: "Packages installing interfaces must include '<member_of_group>rosidl_interface_packages'",
     why: 'package.xml has to say that this package contains message definitions.',
@@ -517,6 +542,7 @@ export const ERRORS = [
   },
   {
     id: 'port-denied',
+    page: 'permission-denied-dev-ttyusb0',
     re: /(\/dev\/tty\w+).{0,80}Permission denied|Permission denied:? '?\/dev\/tty/i,
     say: "could not open port /dev/ttyUSB0: [Errno 13] Permission denied: '/dev/ttyUSB0'",
     why: 'Your user may not use serial ports. On Ubuntu they belong to the group dialout.',
@@ -532,6 +558,7 @@ export const ERRORS = [
   },
   {
     id: 'apt-find',
+    page: 'unable-to-locate-package-ros',
     re: /E: Unable to locate package (\S+)/,
     say: 'E: Unable to locate package ros-lyrical-nav2',
     why: 'The name is misspelled, the list of packages is old, or the ROS 2 package source has not been added to this computer.',
@@ -617,6 +644,7 @@ export const ERRORS = [
   // C++
   {
     id: 'cmake-ament',
+    page: 'unknown-cmake-command-ament-target-dependencies',
     re: /Unknown CMake command "ament_target_dependencies"/,
     say: 'Unknown CMake command "ament_target_dependencies"',
     why: 'This command was removed in Lyrical. Most tutorials on the web still use it. Plain CMake does the same.',
@@ -631,6 +659,7 @@ export const ERRORS = [
   },
   {
     id: 'cmake-find',
+    page: 'could-not-find-a-package-configuration-file',
     re: /package configuration file provided by\s+"([\w-]+)"|Could NOT find (\w+)/,
     say: 'Could not find a package configuration file provided by "nav2_msgs"',
     why: 'CMakeLists.txt asks for a package that is not there yet. Either it is not installed, or the workspace that has it is not sourced. Or it is in the same workspace, and package.xml does not name it: then colcon does not know that it has to be built first.',
@@ -638,6 +667,7 @@ export const ERRORS = [
   },
   {
     id: 'cpp-header',
+    page: 'hpp-no-such-file-or-directory',
     re: /fatal error: ([\w/.]+): No such file or directory/,
     say: 'fatal error: std_msgs/msg/string.hpp: No such file or directory',
     why: 'The compiler does not know where this file is. The package is missing in find_package() or in target_link_libraries(), or the name of the file is misspelled.',
@@ -646,6 +676,7 @@ export const ERRORS = [
   },
   {
     id: 'cpp-link',
+    page: 'undefined-reference-to-rclcpp',
     re: /undefined reference to/,
     say: "undefined reference to `rclcpp::Node::Node(...)'",
     why: 'The code is fine, but the finished part that belongs to it was not linked. Look at the name in the message: which library is it from?',
@@ -729,6 +760,7 @@ export const ERRORS = [
   // MoveIt
   {
     id: 'moveit-goal',
+    page: 'unable-to-sample-any-valid-states-for-goal-tree',
     re: /Unable to sample any valid states for goal tree|Unable to sample goal/,
     say: 'Unable to sample any valid states for goal tree',
     why: 'The arm has no position in which the hand is where you want it: too far away, a direction that the joints cannot reach, or something is in the way there.',
@@ -766,6 +798,7 @@ export const ERRORS = [
   // ---- what people really ask about on Robotics Stack Exchange ----
   {
     id: 'apt-key',
+    page: 'gpg-error-expkeysig-f42ed6fbab17c654',
     re: /EXPKEYSIG F42ED6FBAB17C654|packages\.ros\.org[\s\S]{0,240}NO_PUBKEY/,
     say: 'GPG error: http://packages.ros.org/ros2/ubuntu ... EXPKEYSIG F42ED6FBAB17C654',
     why: 'The key that proves that packages come from the ROS team has expired on this computer, or it was never added. So Ubuntu refuses them.',
@@ -791,6 +824,7 @@ export const ERRORS = [
   },
   {
     id: 'pip-managed',
+    page: 'externally-managed-environment',
     re: /externally-managed-environment/,
     say: 'error: externally-managed-environment',
     why: 'Since Ubuntu 24.04, pip may not change the Python of the system, because Ubuntu itself depends on it.',
@@ -806,6 +840,7 @@ export const ERRORS = [
   },
   {
     id: 'rclpy-ext',
+    page: 'no-module-named-rclpy-pybind11',
     re: /No module named 'rclpy\._rclpy|The C extension '[^']*_rclpy/,
     say: "ModuleNotFoundError: No module named 'rclpy._rclpy_pybind11'",
     why: 'ROS 2 is built for exactly one Python, the one of Ubuntu. Here another Python runs your program, often from conda or pyenv.',
@@ -840,6 +875,7 @@ export const ERRORS = [
   },
   {
     id: 'zero-packages',
+    page: 'summary-0-packages-finished',
     // The same line ends a build in which the only package failed.
     re: /Summary: 0 packages finished[^\n]*(\n(?!\s+\d+ packages? (failed|aborted))|$)/,
     say: 'Summary: 0 packages finished',
@@ -873,6 +909,7 @@ export const ERRORS = [
   },
   {
     id: 'empy',
+    page: 'module-em-has-no-attribute-buffered-opt',
     re: /has no attribute 'BUFFERED_OPT'|module 'em' has no attribute/,
     say: "AttributeError: module 'em' has no attribute 'BUFFERED_OPT'",
     why: 'ROS 2 writes message code with the tool empy, and pip has installed a version that is too new for your ROS.',
@@ -930,6 +967,7 @@ export const ERRORS = [
   },
   {
     id: 'rosdep-key',
+    page: 'cannot-locate-rosdep-definition',
     re: /Cannot locate rosdep definition for \[([^\]]+)\]|could not have their rosdep keys resolved/,
     say: 'Cannot locate rosdep definition for [my_msgs]',
     why: 'rosdep does not know a name in your package.xml. It is misspelled, your list is old, or it is a package that you must clone into src yourself.',
@@ -1128,6 +1166,7 @@ export const ERRORS = [
   },
   {
     id: 'display',
+    page: 'could-not-connect-to-display',
     re: /libGL error|libEGL warning|No matching fbConfigs|could not connect to display|no Qt platform plugin could be initialized/i,
     say: 'qt.qpa.xcb: could not connect to display',
     why: 'A window cannot be drawn. This terminal is in a container or on another computer, without access to the screen or the graphics card.',
@@ -1174,6 +1213,7 @@ export const ERRORS = [
   },
   {
     id: 'shutdown-twice',
+    page: 'rcl-shutdown-already-called',
     re: /rcl_shutdown already called|failed to shutdown: rcl_shutdown/,
     say: 'RCLError: failed to shutdown: rcl_shutdown already called on the given context',
     why: 'Ctrl+C has already closed ROS, and then the program closes it once more.',
@@ -1337,6 +1377,7 @@ export const ERRORS = [
   },
   {
     id: 'rsp-empty',
+    page: 'robot-description-parameter-must-not-be-empty',
     re: /robot_description parameter must not be empty/,
     say: 'robot_description parameter must not be empty',
     why: 'robot_state_publisher got no model. Up to Kilted, the name of the file was enough. Lyrical wants the text of the file as a parameter.',
@@ -1345,6 +1386,7 @@ export const ERRORS = [
   },
   {
     id: 'rviz-stereo',
+    page: 'rviz-stereo-is-not-supported',
     rank: 1,
     re: /Stereo is NOT SUPPORTED/,
     say: 'Stereo is NOT SUPPORTED',
@@ -1413,6 +1455,7 @@ export const ERRORS = [
   // ---- tf2, RViz and models ----
   {
     id: 'tf-old',
+    page: 'tf-old-data-ignoring-data-from-the-past',
     re: /TF_OLD_DATA/,
     say: 'Warning: TF_OLD_DATA ignoring data from the past for frame wheel',
     why: 'A transform arrived that is older than the last one. Two programs publish the same frame, or some use the clock of the simulator and others the clock of the computer.',
@@ -1436,6 +1479,7 @@ export const ERRORS = [
   },
   {
     id: 'rviz-shape',
+    page: 'error-retrieving-file-package-meshes',
     re: /Error retrieving file \[|Errors loading geometries|Could not load resource \[/,
     say: 'Error retrieving file [package://my_robot/meshes/base.stl]',
     why: 'RViz does not find a shape of your robot. The path must begin with package:// or file://, the package must be sourced, and its folder meshes must be installed.',
@@ -1468,6 +1512,7 @@ export const ERRORS = [
   // ---- ros2_control and Gazebo ----
   {
     id: 'cm-none',
+    page: 'could-not-contact-service-controller-manager',
     re: /Controller manager not available|waiting for (service )?'?\/?\S*controller_manager|Could not contact service \S*controller_manager/i,
     say: 'Could not contact service /controller_manager/list_controllers',
     why: 'The spawner found no controller manager. It did not start, it has crashed, or it runs in another namespace.',
@@ -1500,6 +1545,7 @@ export const ERRORS = [
   },
   {
     id: 'gz-classic',
+    page: 'service-spawn-entity-unavailable',
     re: /Was Gazebo started with GazeboRosFactory|libgazebo_ros_\w+\.so: cannot open shared object|Failed to load plugin libgazebo_ros/,
     say: 'Service /spawn_entity unavailable. Was Gazebo started with GazeboRosFactory?',
     why: 'This belongs to Gazebo Classic, which ended in January 2025. It did not start, or its ROS plugins are missing.',
@@ -1578,6 +1624,7 @@ export const ERRORS = [
   },
   {
     id: 'no-progress',
+    page: 'nav2-failed-to-make-progress',
     re: /Failed to make progress/,
     say: '[controller_server]: Failed to make progress',
     why: 'The robot should drive but does not come closer. Something blocks it, the wheels do not turn at a small speed, or the position is wrong.',
@@ -1621,6 +1668,7 @@ export const ERRORS = [
   // ---- the last two are general: they match only if nothing else did ----
   {
     id: 'died',
+    page: 'process-has-died-exit-code',
     rank: 2,
     re: /process has died \[pid \d+, exit code (-?\d+)/,
     say: 'process has died [pid 4711, exit code 1, cmd ...]',

@@ -14,6 +14,7 @@ import { FramesView, Graph, LogView, PlotView, RobotView } from './views.js';
 import { Files } from './editor.js';
 import { StepView } from './stepview.js';
 import { GitView, ProcView, TreeView } from './sysviews.js';
+import { SIM_FAQ } from '../content/simfaq.js';
 import { ALL_IDS, TRACKS, partName, trackOf, skin } from '../content/tracks.js';
 import { code, goalOf, minutesOf, nickOf, titleOf } from '../content/levels.js';
 import { level } from '../content/index.js';
@@ -468,7 +469,7 @@ class Bench {
     const t =
       this.mode === 'level'
         ? [h('span', { class: 'code-tag' }, code(this.id)), h('b', {}, titleOf(this.id))]
-        : [h('b', {}, this.mode === 'sandbox' ? 'Sandbox' : this.def.title)];
+        : [h('b', {}, this.mode === 'sandbox' ? 'Simulator' : this.def.title)];
     return h(
       'header',
       { class: 'bench-bar' },
@@ -519,7 +520,7 @@ class Bench {
           b('Save my packages as a project for my own computer', 'save', () => this.takeHome()),
         b(
           this.mode === 'sandbox'
-            ? 'Empty the sandbox'
+            ? 'Delete my files here'
             : this.mode === 'challenge'
               ? 'Bring back the original files'
               : this.task
@@ -570,7 +571,7 @@ class Bench {
         'h2',
         {},
         this.mode === 'sandbox'
-          ? 'Empty the sandbox?'
+          ? 'Delete your files here?'
           : this.mode === 'challenge'
             ? 'Bring back the original files?'
             : this.task
@@ -1087,6 +1088,17 @@ class Bench {
     if (def.md) L.append(h('div', { class: 'prose', html: md(def.md) }));
     if (mode === 'sandbox') {
       L.append(def.made ? this.made(def.made) : this.offerMaker(), this.recipes());
+      if (!def.made)
+        L.append(
+          h(
+            'div',
+            { class: 'recipes' },
+            h('h2', {}, 'Questions about this simulator'),
+            SIM_FAQ.map(([q, a]) =>
+              h('details', {}, h('summary', {}, q), h('div', { class: 'prose', html: md(a) })),
+            ),
+          ),
+        );
       return;
     }
     if (mode === 'challenge') {
@@ -1631,7 +1643,7 @@ class Bench {
     if (this.decoded === d.id && performance.now() - this.decodedAt < 15000) return;
     this.decoded = d.id;
     this.decodedAt = performance.now();
-    this.advise('About that message', d.why, d.fix, d.note);
+    this.advise('About that message', d.why, d.fix, d.note, d.page);
   }
   /** A file was not found. If it is only in another folder, this says where. */
   astray(e) {
@@ -1658,7 +1670,7 @@ class Bench {
     return true;
   }
   /** Shows something in the box below the lesson: a title, why, and a command that helps. */
-  advise(title, why, fix, note) {
+  advise(title, why, fix, note, page) {
     if (!this.coachBox) return;
     this.coachBox.hidden = false;
     fill(
@@ -1679,6 +1691,8 @@ class Bench {
       h('p', {}, why),
       h('p', { class: 'coach-fix' }, h('code', {}, fix)),
       note && h('p', {}, note),
+      // In a tab of its own, so that the work here goes on.
+      page && h('p', {}, h('a', { href: `/errors/${page}`, target: '_blank' }, 'All steps for this message')),
     );
   }
 

@@ -2,6 +2,7 @@
 // The pages of the app are drawn by the app itself, so both say the same.
 import { readFile } from 'node:fs/promises';
 
+import { ERROR_PAGES } from './errorpages.mjs';
 import { SITE, PERSON, urlOf } from './shell.mjs';
 import { ERROR_GROUPS, GUIDES, PROGRAMS, SYSTEMS } from './texts.mjs';
 
@@ -12,6 +13,7 @@ const { LEVELS, code, hoursOf, minutesOf, titleOf } = await import('../../site/j
 const { ALL_IDS, TRACKS } = await import('../../site/js/content/tracks.js');
 const { CONCEPTS } = await import('../../site/js/content/concepts.js');
 const { ERRORS } = await import('../../site/js/content/errors.js');
+const { SIM_FAQ } = await import('../../site/js/content/simfaq.js');
 const { FAULTS, WORKSPACES } = await import('../../site/js/content/drills.js');
 const { explain } = await import('../../site/js/content/why.js');
 const { TOOLS } = await import('../../site/js/content/tools.js');
@@ -26,13 +28,16 @@ const { exercise } = await import('../../site/js/content/exercises/index.js');
 const { describe } = await import('../../site/js/ui/course.js');
 const { FAQ } = await import('../../site/js/ui/home.js');
 
+/** What the simulator answers to the examples of the error pages. Made by tools/error-sessions.mjs. */
+const SESSIONS = JSON.parse(await readFile(new URL('error-sessions.json', import.meta.url), 'utf8'));
 const text = (path) => readFile(new URL(`../../site/js/content/${path}`, import.meta.url), 'utf8');
 const plain = (t) =>
   t
     .replace(/`/g, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\*+/g, '');
-const upper = (t) => t[0].toUpperCase() + t.slice(1);
+/** A big letter at the beginning, but not for the command ros2. */
+const upper = (t) => (t.startsWith('ros2 ') ? t : t[0].toUpperCase() + t.slice(1));
 const pre = (lang, t) => `<pre><code>${paint(lang, t)}</code></pre>`;
 const box = (title, inner) =>
   `<div class="code">${title ? `<div class="code-title">${esc(title)}</div>` : ''}${inner}</div>`;
@@ -187,7 +192,7 @@ function simulator() {
     kind: 'tool',
     bench: true,
     body: wrap(
-      `<article><h1>${esc(g.h1)}</h1><p class="lede">${esc(g.lede)}</p><div class="prose">${sections(g.md)}</div></article>`,
+      `<article><h1>${esc(g.h1)}</h1><p class="lede">${esc(g.lede)}</p><div class="prose">${sections(g.md)}</div><section class="learn-end"><h2>Questions about this simulator</h2>${SIM_FAQ.map(([q, a]) => `<h3>${esc(q)}</h3><div class="prose">${md(a)}</div>`).join('')}</section></article>`,
     ),
   };
 }
@@ -203,8 +208,41 @@ function errors() {
     throw new Error(`tools/site/texts.mjs: messages without a group: ${lost}; twice or unknown: ${twice}`);
   const pathTo = (group) => `/errors/${group.replace('errors-', '')}`;
   const groups = Object.entries(ERROR_GROUPS);
+  // Messages that people search for have a page of their own.
+  const groupOf = (e) => e.group || groups.find(([, g]) => g[2].includes(e.id))[0];
+  const own = ERROR_PAGES.map((e) => ({ ...(byId.get(e.id) || {}), ...e, group: groupOf(e) }));
+  for (const e of own)
+    if (!e.say || !e.why || !e.fix || (e.id && e.page !== e.path))
+      throw new Error(
+        `tools/site/errorpages.mjs: ${e.path} has no text, or errors.js does not know its page`,
+      );
+  const ownOf = new Map(own.filter((e) => e.id).map((e) => [e.id, `/errors/${e.path}`]));
+  const linkTo = (group, id) => ownOf.get(id) || `${pathTo(group)}#${id}`;
   const one = ({ id, say, why, fix, note }) =>
-    `<section class="learn-err" id="${id}"><h2><code>${esc(say)}</code></h2><p>${esc(why)}</p><p><strong>What helps:</strong></p>${box('', pre('sh', fix))}${note ? `<p>${esc(note)}</p>` : ''}</section>`;
+    `<section class="learn-err" id="${id}"><h2><code>${esc(say)}</code></h2><p>${esc(why)}</p><p><strong>What helps:</strong></p>${box('', pre('sh', fix))}${note ? `<p>${esc(note)}</p>` : ''}${ownOf.has(id) ? `<p><a href="${ownOf.get(id)}">All steps, with an example from the terminal</a></p>` : ''}</section>`;
+  const shown = (l) =>
+    l
+      .map((x) => `$ ${x.c}${x.out.trim() ? `\n${x.out}` : ''}`)
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n');
+  const page = (e) => {
+    const [what] = ERROR_GROUPS[e.group];
+    const near = own.filter((x) => x.group === e.group && x.path !== e.path).slice(0, 6);
+    const [to, text] = e.go;
+    return {
+      path: `/errors/${e.path}`,
+      title: `${e.name}: what to do`,
+      about: `${e.why.replace(/`/g, '').split('. ')[0].replace(/\.$/, '')}. How to find the reason in ROS 2 and what helps, step by step.`,
+      kind: 'article',
+      up: [
+        ['Error messages', '/errors'],
+        [upper(what), pathTo(e.group)],
+      ],
+      body: wrap(
+        `<div class="err-page"><p class="con-where"><a href="/errors">All error messages</a> / <a href="${pathTo(e.group)}">${esc(upper(what))}</a></p><h1 class="err-h"><code>${esc(e.say)}</code></h1><p class="lede">${inline(e.why)}</p><p class="err-help"><strong>This helps most often:</strong></p>${box('', pre('sh', e.fix))}${e.note ? `<p>${inline(e.note)}</p>` : ''}<h2>Step by step</h2><ol class="err-steps">${e.steps.map(([t, c]) => `<li><div class="prose">${md(t)}</div>${c ? box('', pre('sh', c)) : ''}</li>`).join('')}</ol>${SESSIONS[e.path] ? `<h2>What it looks like</h2>${box('Terminal', pre('sh', shown(SESSIONS[e.path])))}` : ''}${/^#concepts|^\//.test(to) ? `<h2>What is behind it</h2><p>${inline(`[${text}](${to})`)}.</p>` : `<h2>Try it without risk</h2><p>${inline(`[${text}](${to})`)}. It runs in your browser, and nothing can break.</p>`}${e.also ? `<h2>The same problem in other words</h2><ul class="err-also">${e.also.map((x) => `<li><code>${esc(x)}</code></li>`).join('')}</ul>` : ''}<section class="learn-end"><h2>Read on</h2>${links([`<a href="${pathOf(`#concepts/${e.more}`)}">${esc(CONCEPTS.get(e.more).name)}, explained simply</a>`, ...near.map((x) => `<a href="/errors/${x.path}"><code>${esc(x.say)}</code></a>`)])}</section></div>`,
+      ),
+    };
+  };
   return [
     {
       path: '/errors',
@@ -212,7 +250,7 @@ function errors() {
       about: `${ERRORS.length} messages that stop people most often in ROS 2, Nav2, MoveIt, colcon, C++, Python, Linux and Git: what they mean, and how to fix them.`,
       kind: 'list',
       body: wrap(
-        `<h1>Error messages, and what to do</h1><p class="lede">${ERRORS.length} messages in ten groups. In the <a href="/reference">error helper</a> you can paste your own message.</p>${groups.map(([n, [what, , ids]]) => `<section><h2><a href="${pathTo(n)}">${esc(upper(what))}</a></h2>${links(ids.map((id) => `<a href="${pathTo(n)}#${id}"><code>${esc(byId.get(id).say)}</code></a>`))}</section>`).join('')}`,
+        `<h1>Error messages, and what to do</h1><p class="lede">${ERRORS.length} messages in ten groups. In the <a href="/reference">error helper</a> you can paste your own message.</p>${groups.map(([n, [what, , ids]]) => `<section><h2><a href="${pathTo(n)}">${esc(upper(what))}</a></h2>${links([...ids.map((id) => `<a href="${linkTo(n, id)}"><code>${esc(byId.get(id).say)}</code></a>`), ...own.filter((e) => !e.id && e.group === n).map((e) => `<a href="/errors/${e.path}"><code>${esc(e.say)}</code></a>`)])}</section>`).join('')}`,
       ),
     },
     ...groups.map(([n, [what, about, ids]]) => ({
@@ -225,6 +263,7 @@ function errors() {
         `<p class="con-where"><a href="/errors">All error messages</a></p><h1>ROS 2 errors: ${esc(what)}</h1><p class="lede">${ids.length} messages, what each one means, and what helps. Read the <b>first</b> error in your terminal, not the last one. The others often follow from it.</p>${ids.map((id) => one(byId.get(id))).join('')}<section class="learn-end"><h2>Your message is not here?</h2><p>Paste it into the <a href="/reference">error helper</a>. It knows many forms of the same message.</p>${links(groups.filter(([x]) => x !== n).map(([x, [w]]) => `<a href="${pathTo(x)}">Errors: ${esc(w)}</a>`))}</section>`,
       ),
     })),
+    ...own.map(page),
   ];
 }
 
@@ -349,7 +388,7 @@ async function benches() {
 async function guides() {
   const viva = parseViva(await text('viva.md'));
   const asked = viva.flatMap((g) => g.items);
-  const { roadmap, 'course-plan': plan, ubuntu } = GUIDES;
+  const { roadmap, 'course-plan': plan, ubuntu, still, versions } = GUIDES;
   const steps = TRACKS.map(
     (t) =>
       `<li><h2>${esc(t.name)}</h2><p>${esc(t.line)}</p><p><b>After this:</b> ${esc(t.can)} About ${Math.max(0.5, Math.round(hoursOf(t) * 2) / 2)} hours, twice as long if everything is new. You need: ${esc(t.needs)}.</p><p><a href="${pathOf(`#${t.id}1`)}">Begin with ${code(`${t.id}1`)} ${esc(titleOf(`${t.id}1`))}</a></p></li>`,
@@ -373,6 +412,8 @@ async function guides() {
   return [
     guide('/guides/ros2-roadmap', roadmap, 'course', `<ol class="learn-steps">${steps.join('')}</ol>`),
     guide('/guides/ros2-without-ubuntu', ubuntu, 'article', ''),
+    guide('/guides/cmd-vel-robot-does-not-move', still, 'article', ''),
+    guide('/guides/humble-jazzy-or-lyrical', versions, 'article', ''),
     guide('/guides/ros2-course-plan', plan, 'course', `<h2>The twelve weeks</h2>${weeks.join('')}`),
     {
       path: '/guides/ros2-interview-questions',

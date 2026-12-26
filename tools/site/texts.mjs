@@ -4,13 +4,10 @@
 // name: { title, about, h1, lede, app: what the button opens, button, md }
 export const GUIDES = {
   simulator: {
-    title: 'ROS 2 simulator online: try ROS 2 in the browser',
-    about:
-      'Run ros2 commands, turtlesim, your own Python and C++ nodes, SLAM and Nav2 in the browser. Free, without installing Ubuntu, Docker or ROS 2, and without an account.',
-    h1: 'ROS 2 simulator online',
-    lede: 'Open a terminal in your browser and type real ros2 commands. A simulated robot answers. Free, and there is nothing to install.',
+    h1: 'ROS 2 simulator online, in your browser',
+    lede: 'A free online ROS 2 simulator that runs in your browser. Type real ros2 commands into a terminal, and a simulated robot answers. No Ubuntu, no Docker, nothing to install.',
     app: 'sandbox',
-    button: 'Open the ROS 2 sandbox',
+    button: 'Open the simulator',
     tool: 'DeveloperApplication',
     md: `## What you can do in it
 
@@ -23,7 +20,7 @@ export const GUIDES = {
 
 ## Try this first
 
-Type these lines into two terminals of the sandbox:
+Type these lines into two terminals of the simulator:
 
 \`\`\`sh
 ros2 run turtlesim turtlesim_node
@@ -73,11 +70,11 @@ A real computer with Ubuntu, then a small robot. The pages [install ROS 2](#conc
   },
 
   ubuntu: {
-    title: 'ROS 2 without Ubuntu: seven ways compared',
+    title: 'ROS 2 without Ubuntu: on Windows or Mac, no dual boot',
     about:
-      'Learn and use ROS 2 without installing Ubuntu: in the browser, with WSL on Windows, Docker, a virtual machine, RoboStack or a computer in the cloud. What each way can do, and what it cannot.',
-    h1: 'ROS 2 without Ubuntu: seven ways',
-    lede: 'ROS 2 is at home on Ubuntu. But you do not have to begin with a second operating system. Which way is right depends on what you want to do this week.',
+      'Learn ROS 2 on Windows or on a Mac without dual boot: in the browser, with WSL, Docker, a virtual machine, RoboStack or a computer in the cloud. What each way can do, and what it cannot.',
+    h1: 'ROS 2 without Ubuntu: seven ways, on Windows and Mac',
+    lede: 'ROS 2 is at home on Ubuntu. But you do not have to begin with a second operating system and a dual boot. Which way is right depends on what you want to do this week.',
     app: 'sandbox',
     button: 'Way 1: try it now, in the browser',
     md: `| Way | Good for | What it cannot do |
@@ -134,6 +131,175 @@ An old PC with Ubuntu, or a Raspberry Pi, used from your laptop over the network
 - **You have a lab course on Windows:** way 1 now, and way 2 at the weekend.
 - **You have a Mac:** way 1, then 4 or 5.
 - **You have a robot:** way 7, or Ubuntu itself. [Install ROS 2 on Ubuntu](#concepts/install)`,
+  },
+
+  still: {
+    title: 'Robot does not move on /cmd_vel? A checklist',
+    about:
+      'You publish on /cmd_vel, and the robot stands still. Nine checks with commands: topic names, Twist or TwistStamped, how often you send, two senders, units, controllers, networks and Gazebo.',
+    h1: 'Why does the robot not move? A checklist for /cmd_vel',
+    lede: 'You send a speed, and nothing happens. Go through these questions from top to bottom. The first three take a minute, and they find most of the faults.',
+    app: 'drill-names-3',
+    button: 'Practise it on a broken robot',
+    md: `## 1. Does anybody listen?
+
+\`\`\`sh
+ros2 topic info /cmd_vel --verbose
+\`\`\`
+
+*Subscription count: 0* means that nobody listens to this name. The driver does not run, or it listens to another topic. This is the most common case.
+
+## 2. Is the name the same on both sides?
+
+\`\`\`sh
+ros2 topic list | grep cmd_vel
+\`\`\`
+
+\`/cmd_vel\`, \`/robot1/cmd_vel\` and \`/diff_drive_controller/cmd_vel\` are three different topics. You can connect them when you start a program:
+
+\`\`\`sh
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r cmd_vel:=/robot1/cmd_vel
+\`\`\`
+
+[Practise it: commands go nowhere](#drill-names-3)
+
+## 3. Is it Twist or TwistStamped?
+
+\`\`\`sh
+ros2 topic list -t | grep cmd_vel
+\`\`\`
+
+Newer programs send \`TwistStamped\`, a \`Twist\` with a time stamp. A publisher and a subscriber with different types never connect, and nobody reports an error. If you see both types in this list, you have found it.
+
+- The keyboard can send both. Add \`--ros-args -p stamped:=true\`.
+- Nav2 sends the new type since Kilted. \`enable_stamped_cmd_vel: false\` brings the old one back.
+- \`diff_drive_controller\` of ros2_control wants the new type.
+
+## 4. Do the messages keep coming?
+
+\`\`\`sh
+ros2 topic hz /cmd_vel
+\`\`\`
+
+Most drivers stop the motors when nothing has arrived for half a second. That is good: a robot that has lost its computer should not drive on. But it means that a single message with \`--once\` is only a twitch. For a test, send ten each second:
+
+\`\`\`sh
+ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.1}}"
+\`\`\`
+
+## 5. Does somebody else send, too?
+
+Did the first command say *Publisher count: 2*? Then, for example, Nav2 says "stop" while your keyboard says "drive", ten times a second. Stop one of them, or put the package \`twist_mux\` between them. It decides who is more important.
+
+[Practise it: Kit twitches, then stops](#drill-rival-3)
+
+## 6. Are the numbers right?
+
+\`linear.x\` is in metres per second, and \`angular.z\` in radians per second. With 0.01, many motors do not even begin to turn. And perhaps somebody has set a limit:
+
+\`\`\`sh
+ros2 param dump /motor_driver
+\`\`\`
+
+[Practise it: Kit crawls](#drill-limit-3), or [Kit spins like a top](#drill-units-3)
+
+## 7. Is the robot ready?
+
+With ros2_control, the controller has to be *active*, and not only loaded:
+
+\`\`\`sh
+ros2 control list_controllers
+\`\`\`
+
+Is the emergency stop pressed, the battery empty, or the power of the motors switched off? The computer runs on, and only the wheels stand still.
+
+## 8. Are there two computers?
+
+Does your laptop see the topics of the robot at all? This number has to be the same on both:
+
+\`\`\`sh
+echo $ROS_DOMAIN_ID
+\`\`\`
+
+[Practise it: the robot is out of reach](#drill-far-3)
+
+## 9. Is it a simulation?
+
+Is it running, or is it paused? With the new Gazebo, commands have to cross a bridge. The bracket \`]\` means: from ROS to Gazebo.
+
+\`\`\`sh
+ros2 run ros_gz_bridge parameter_bridge /cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist
+\`\`\`
+
+## What you see, and where to look
+
+| What you see | Look at |
+|:--|:--|
+| nothing at all, and no error | 1, 2 and 3 |
+| a short twitch, then nothing | 4 and 5 |
+| it drives, but it crawls | 6 |
+| it spins wildly | 6: somebody has sent degrees |
+| it worked yesterday | 7 and 8 |
+
+More about speeds, wheels and drivers: [wheels and cmd_vel](#concepts/drives). More about looking for faults: [finding a fault](#concepts/debugging).`,
+  },
+
+  versions: {
+    title: 'ROS 2 Humble, Jazzy or Lyrical: which one to learn?',
+    about:
+      'Which version of ROS 2 should you learn? Dates, Ubuntu versions, what really differs between Humble, Jazzy and Lyrical, measured with 540 commands, and an answer for five situations.',
+    h1: 'Humble, Jazzy or Lyrical: which version should you learn?',
+    lede: 'Learn the newest one, Lyrical, unless your robot or your course uses another. Nearly everything that you learn stays true in all three.',
+    app: 'sandbox',
+    button: 'Try Lyrical now, in the browser',
+    md: `## The short answer
+
+- **You begin, and you have no robot:** Lyrical. Here in the browser, or on Ubuntu 26.04.
+- **Your college uses Humble:** take Humble on the computers of the lab. It is supported until May 2027. The ideas and nearly all commands are the same.
+- **Your laptop has Ubuntu 24.04:** Jazzy. It is supported until May 2029.
+- **You buy a robot:** take the version that its maker supports. Ask before you pay.
+- **You begin a project of two years:** Lyrical, if every package that you need exists for it. The [ROS index](https://index.ros.org) shows that.
+
+## The dates
+
+| Version | From | Until | Ubuntu |
+|:--|:--|:--|:--|
+| **Lyrical** | May 2026 | May 2031 | 26.04 |
+| Kilted | May 2025 | November 2026, over | 24.04 |
+| **Jazzy** | May 2024 | May 2029 | 24.04 |
+| **Humble** | May 2022 | May 2027 | 22.04 |
+
+The versions of even years are supported for five years. Take one of those.
+
+## How much do they really differ?
+
+We have measured it. On 26 December 2026, the same 540 commands went to the official containers of all three versions, and a program compared the answers line by line:
+
+| | the same answer | small differences in the text | another answer |
+|:--|--:|--:|--:|
+| Humble and Jazzy | 417 | 103 | 20 |
+| Jazzy and Lyrical | 411 | 111 | 18 |
+| Humble and Lyrical | 367 | 142 | 31 |
+
+So three of four answers are the same from one version to the next, and only about one in thirty is really different. [How we measure](#about/checked)
+
+## What you will stumble over
+
+| | Humble and Jazzy | Lyrical |
+|:--|:--|:--|
+| the messages of the turtle | \`turtlesim/msg/Pose\` | \`turtlesim_msgs/msg/Pose\` |
+| a warning in Python | \`warn()\` or \`warning()\` | only \`warning()\` |
+| CMake for C++ | \`ament_target_dependencies\` | \`target_link_libraries\` |
+| \`rclpy.shutdown()\` after Ctrl+C | an error | allowed |
+| the demo nodes | \`std_msgs/msg/String\` | \`example_interfaces/msg/String\` |
+
+You can write programs that run in all three: use \`warning()\`, \`target_link_libraries\` and \`rclpy.try_shutdown()\`.
+
+A whole number in a decimal field shows how small such differences are. Humble names the field at once. Jazzy and Lyrical stop later, when the message is sent. [Read more about this message](/errors/field-must-be-of-type-float)
+
+## Can I change later?
+
+Yes. A new version costs you an afternoon, and not a second course. Try it in a [container](#concepts/docker) beside the old one, build your workspace there, and read what the build complains about. Do not mix two versions in one terminal, and use the same version on the laptop and on the robot.`,
   },
 
   'course-plan': {
