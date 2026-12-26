@@ -7,7 +7,7 @@ export const CONFIG = {
     key: 'sb_publishable_aKD-so8vOM4r7Lsjgpk4Ig_SDK6LeH9', // the publishable key. It may be public.
     names: true, // a user name and a password. Needs the function supabase/functions/account.
     // The client ID of "Continue with Google". It may be public. There is no secret key for it.
-    google: '',
+    google: '248169558670-tghat3l6mthsr6qgle9j0p8ld6cgphnp.apps.googleusercontent.com',
     github: false, // true, once "Continue with GitHub" is switched on
   },
   // Whose servers deliver this copy, and what they keep. For the privacy page.
