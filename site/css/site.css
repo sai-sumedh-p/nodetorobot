@@ -541,6 +541,7 @@ body:not(.at-home) .top nav a:hover {
   background: var(--run);
   color: var(--run-ink);
   color-scheme: light;
+  overflow-anchor: none; /* its tracks open and close while somebody scrolls */
   transition:
     background 0.7s var(--ease),
     color 0.4s;
@@ -583,6 +584,9 @@ body:not(.at-home) .top nav a:hover {
 }
 .road-list button i {
   font: 400 17px/1 var(--display);
+}
+.road-list button b {
+  padding-right: 14px;
 }
 .road-list button span {
   font-weight: 550;
@@ -633,11 +637,40 @@ body:not(.at-home) .top nav a:hover {
   align-self: stretch;
   min-height: 420px;
 }
-.road-stage canvas {
+/* the robot stays in the window while the list goes by, and it uses the space beside the page, too */
+.road-hold {
+  position: sticky;
+  top: 64px;
+  width: min(100% + max(20px, 4vw) + max(0px, (100vw - 1240px) / 2) - 16px, 1080px);
+  height: min(100%, 100svh - 64px);
+}
+.road-hold canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+@media (min-width: 861px) {
+  /* its parts come flying from the left */
+  .road-hold canvas {
+    mask-image: linear-gradient(to right, transparent, #000 7%);
+  }
+}
+/* Both columns wait in the window for a while, so that nobody misses a part. A list that is longer than
+   the window waits as soon as its end is there. --text: its height, see reserve() in ui/home.js */
+@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  body:not(.no-3d) .road > .wrap {
+    align-items: start;
+  }
+  body:not(.no-3d) .road-text {
+    position: sticky;
+    top: min(64px + clamp(20px, 2.6vw, 44px), 100svh - var(--text, 100svh) - 28px);
+  }
+  body:not(.no-3d) .road-copy::after {
+    content: "";
+    display: block;
+    height: 60svh;
+  }
 }
 .no-3d .road > .wrap {
   grid-template-columns: minmax(0, 1fr);
@@ -6916,14 +6949,31 @@ html.js #view[data-bench] > .page {
 }
 @media (max-width: 860px) {
   .road > .wrap {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     gap: 0;
-    padding-top: 28px;
+    padding-top: 0;
   }
+  .road {
+    transition: background 0.7s var(--ease); /* every letter in every shade would be too much for a phone */
+  }
+  /* the robot waits at the upper edge, and the list goes by below it */
   .road-stage {
     order: -1;
+    position: sticky;
+    z-index: 1;
+    top: 64px;
+    height: clamp(180px, 36svh, 300px);
     min-height: 0;
-    height: 300px;
+    margin-inline: calc(-1 * max(20px, 4vw));
+    background: var(--run);
+    transition: background 0.7s var(--ease);
+  }
+  .road-hold {
+    position: static;
+    width: 100%;
+    height: 100%;
   }
   .road-list button span {
     display: none;

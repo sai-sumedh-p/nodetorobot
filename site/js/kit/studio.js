@@ -94,7 +94,24 @@ export function shoot(scene, camera, canvas, w, h, dpr = ratio()) {
   const c = canvas.getContext('2d');
   c.clearRect(0, 0, W, H);
   c.drawImage(s.r.domElement, 0, 0);
+  const g = s.r.getContext();
+  if (ordered) g.deleteSync(ordered);
+  ordered = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  g.flush();
   return true;
+}
+let ordered = null; // a mark behind the last picture in the queue of the graphics card
+/**
+ * Is the last picture still being painted? A computer without a graphics card needs half a second for each.
+ * Whoever orders a new one 60 times a second gets a queue that breaks the page. So: wait while this is true.
+ */
+export function painting() {
+  const g = gl?.r.getContext();
+  if (!ordered || g.isContextLost()) return false;
+  if (g.clientWaitSync(ordered, 0, 0) === g.TIMEOUT_EXPIRED) return true;
+  g.deleteSync(ordered);
+  ordered = null;
+  return false;
 }
 
 /**

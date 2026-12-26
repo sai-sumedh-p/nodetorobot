@@ -129,7 +129,7 @@ export async function levels(root) {
       ),
     ),
   );
-  const [{ Runner }, { KitModel, T, light, makeParts, shoot, studio }] = await Promise.all([
+  const [{ Runner }, { KitModel, T, light, makeParts, painting, shoot, studio }] = await Promise.all([
     import('../kit/runner.js'),
     import('../kit/studio.js'),
   ]);
@@ -141,7 +141,7 @@ export async function levels(root) {
       const r = new Runner(f, { color: TRACKS[i].color, fitted, shade: TRACKS[i].id === 'f' ? 0.5 : 0.3 });
       off.push(() => r.destroy());
     });
-    if (studio()) off.push(mine(cv, fitted, { KitModel, T, light, shoot }));
+    if (studio()) off.push(mine(cv, fitted, { KitModel, T, light, painting, shoot }));
   });
   return () => {
     gone = true;
@@ -254,7 +254,7 @@ const hours = (r) => {
 };
 
 // The learner's robot on a turntable. Drag to turn it.
-export function mine(cv, fitted, { KitModel, T, light, shoot }, { zoom = 1, drop = null } = {}) {
+export function mine(cv, fitted, { KitModel, T, light, painting, shoot }, { zoom = 1, drop = null } = {}) {
   const s = new T.Scene();
   light(s, { size: 6.4, dir: [-4, 9, 7], power: 3 });
   const dark = !cv.closest('.fit-pic') && Number(/\d+/.exec(getComputedStyle(cv).color)[0]) > 140;
@@ -275,6 +275,10 @@ export function mine(cv, fitted, { KitModel, T, light, shoot }, { zoom = 1, drop
   const draw = (now) => {
     raf = 0;
     if (!on) return;
+    if (painting()) {
+      ask();
+      return;
+    }
     const b = cv.getBoundingClientRect();
     if (!b.width) return;
     yaw += (to - yaw) * 0.16;

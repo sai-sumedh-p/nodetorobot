@@ -53,6 +53,7 @@ export function draw() {
   $('#path-lede').textContent =
     `${TRACKS.length} tracks, ${PART_COUNT} levels, about ${TOTAL_HOURS} hours, or twice as long if everything is new to you. Every level adds a part to Kit.`;
   fill($('#road-list'), TRACKS.map(stop));
+  if (chosen) unfold(chosen);
   what();
   doors();
   shelf();
@@ -126,13 +127,17 @@ async function hero() {
     import('./terminal.js'),
     import('../kit/studio.js'),
   ]);
-  await makeParts();
+  await makeParts(); // the robot further down needs them, too
+  // Whoever scrolls on at once shall not wait for something that is no longer in the window.
+  const seen = () => near($('.hero-demo'), '60px').then(calm);
+  await seen();
   const sys = createMachine();
   const bg = sys.newTty({ cols: 100 });
   await bg.boot();
   bg.submit('ros2 launch kit_sim world.launch.py world:=room');
   const tty = sys.newTty({ cols: 80, rows: 9 });
   await tty.boot();
+  await seen();
   const stage = new Stage($('#hero-canvas'), sys, {
     theme: 'green',
     layers: { scan: true, trail: true },
@@ -317,68 +322,111 @@ function stop(r) {
 
 let chosen = null;
 let robot = null; // moves the 3D robot to a track, when it has loaded
-let touched = false;
-/** Opens one track. byHand: somebody has clicked, so the robot stops building by itself. */
-function choose(id, byHand = false) {
-  touched ||= byHand;
-  if (chosen === id) return;
-  chosen = id;
-  const r = TRACKS.find((x) => x.id === id);
-  const section = $('#road');
-  section.style.setProperty('--run', r.color);
-  section.style.setProperty('--run-ink', r.ink);
+let touched = false; // somebody has chosen a track, so the section does not follow the scrolling
+/** Shows the details of this track, and closes those of the others. 'all' and '' do it for every track. */
+function unfold(id) {
   for (const li of $$('#road-list > li')) {
-    const on = li.dataset.track === id;
+    const on = id === 'all' || li.dataset.track === id;
     li.classList.toggle('on', on);
     li.querySelector('button').setAttribute('aria-expanded', String(on));
     li.querySelector('.road-more').hidden = !on;
   }
-  robot?.(TRACKS.indexOf(r) + 1);
+}
+/** Opens one track, in its colour. byHand: somebody has clicked on it. */
+function choose(id, byHand = false) {
+  const i = TRACKS.findIndex((x) => x.id === id);
+  if (byHand) {
+    touched = true;
+    robot?.(i + 1);
+  }
+  if (chosen === id) return;
+  chosen = id;
+  const section = $('#road');
+  section.style.setProperty('--run', TRACKS[i].color);
+  section.style.setProperty('--run-ink', TRACKS[i].ink);
+  unfold(id);
 }
 
+const small = matchMedia('(max-width: 860px)');
+/**
+ * How far somebody has come through the section: 0 when the robot is in the window, 1 when the end of the
+ * section is there. On a phone, the robot stands above the list, so it can begin earlier.
+ */
+function travelled() {
+  const { top, height } = $('#road').getBoundingClientRect();
+  const [begin, end] = small.matches ? [0.5, 1] : [0.2, 1.1]; // in heights of the window
+  const [from, to] = [innerHeight * begin, innerHeight * end - height];
+  return height ? Math.min(1, Math.max(0, (from - top) / (from - to))) : 0;
+}
+/** The list keeps the height of its longest state. Or the page would jump whenever a track opens. */
+function reserve() {
+  const list = $('#road-list');
+  if (!list.offsetHeight) return;
+  // All closed and all open: two layouts are enough to know every state.
+  const [shut, open] = ['', 'all'].map((x) => {
+    unfold(x);
+    return [...list.children].map((li) => li.getBoundingClientRect().height);
+  });
+  unfold(chosen);
+  const rows = shut.reduce((sum, x) => sum + x, 0);
+  const more = Math.max(...open.map((x, i) => x - shut[i]));
+  list.style.minHeight = `${Math.ceil(list.clientTop + rows + more)}px`;
+  const text = list.parentElement;
+  text.style.setProperty('--text', `${text.offsetHeight}px`);
+}
+/** Every part has its place on the way down. Scrolling builds the robot, and takes it apart again. */
 function road() {
-  const next = store.next();
-  const own = store.fitted().size > 0 && next ? TRACKS.find((r) => r.id === next[0]).id : null;
-  choose(own || TRACKS[0].id);
+  const last = TRACKS.length;
+  const section = $('#road');
+  choose(TRACKS[0].id);
+  const now = () => (touched ? TRACKS.findIndex((r) => r.id === chosen) + 1 : 1 + travelled() * (last - 1));
+  let asked = 0;
+  const follow = () => {
+    asked = 0;
+    if (touched || reduce.matches) return;
+    const n = now();
+    choose(TRACKS[Math.ceil(n - 0.001) - 1].id);
+    robot?.(n);
+  };
+  addEventListener(
+    'scroll',
+    () => {
+      asked ||= requestAnimationFrame(follow);
+    },
+    { passive: true },
+  );
+  // Whoever goes through the list with the keyboard has chosen, too.
+  $('#road-list').addEventListener('focusin', () => {
+    touched = true;
+  });
+  let here = false;
+  new IntersectionObserver(([e]) => {
+    if (here && !e.isIntersecting) touched = false; // the next time, it follows again
+    here = e.isIntersecting;
+  }).observe(section);
   // Nothing loads before somebody comes near.
-  const near = new IntersectionObserver(
-    async ([e]) => {
-      if (!e.isIntersecting) return;
-      near.disconnect();
-      robot = await growingRobot($('#road-canvas'));
-      robot?.(TRACKS.findIndex((r) => r.id === chosen) + 1, true);
-      if (!own && !reduce.matches) buildAlone();
-    },
-    { rootMargin: '500px' },
-  );
-  near.observe($('#road'));
-}
-/** The robot builds itself, track by track, until somebody takes over. */
-function buildAlone() {
-  let i = 0;
-  const seen = new IntersectionObserver(
-    ([e]) => {
-      clearInterval(timer);
-      if (!e.isIntersecting) return;
-      timer = setInterval(() => {
-        if (touched || i >= TRACKS.length - 1) {
-          clearInterval(timer);
-          seen.disconnect();
-          return;
-        }
-        i++;
-        choose(TRACKS[i].id);
-      }, 1500);
-    },
-    { threshold: 0.45 },
-  );
-  let timer = 0;
-  seen.observe($('#road'));
+  near(section, '500px').then(async () => {
+    await document.fonts?.ready;
+    reserve();
+    let wide = innerWidth;
+    let t = 0;
+    addEventListener('resize', () => {
+      if (innerWidth === wide) return; // only the address bar of a phone
+      wide = innerWidth;
+      clearTimeout(t);
+      t = setTimeout(reserve, 150);
+    });
+    robot = await growingRobot($('#road-canvas'));
+    robot?.(reduce.matches && !touched ? last : now(), true);
+    follow(); // a page that was loaded again begins in the middle
+  });
 }
 
+/** It turns a little with every track. */
+const turn = (at) => -0.62 + at * 0.09;
 /** Returns a function that shows the robot as it is after so many tracks. */
 async function growingRobot(canvas) {
-  const { T, KitModel, light, makeParts, shoot, studio } = await import('../kit/studio.js');
+  const { T, KitModel, light, makeParts, painting, shoot, studio } = await import('../kit/studio.js');
   if (!studio()) return null;
   await makeParts();
   const scene = new T.Scene();
@@ -394,6 +442,34 @@ async function growingRobot(canvas) {
   floor.receiveShadow = true;
   scene.add(floor);
   const cam = new T.PerspectiveCamera(27, 1, 0.1, 100);
+  // The camera goes as near as the bench allows, which is the widest part, in every form of window.
+  const corners = [...kit.parts.values()].flatMap((m) => {
+    m.frustumCulled = false; // everything is in the picture
+    m.updateMatrix();
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const { min, max } = m.geometry.boundingBox;
+    return [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
+      new T.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(
+        m.matrix,
+      ),
+    );
+  });
+  const [HIGH, AIM] = [4.7, 2.7]; // where the camera is, and where it looks
+  const farFor = (aspect) => {
+    const tan = Math.tan((cam.fov * Math.PI) / 360);
+    const fits = (d, a) =>
+      corners.every(({ x, y, z }) => {
+        const l = Math.hypot(HIGH - AIM, d);
+        const [up, away] = [y - HIGH, z * Math.cos(a) - x * Math.sin(a) - d];
+        const deep = tan * (((AIM - HIGH) * up - d * away) / l);
+        const [X, Y] = [x * Math.cos(a) + z * Math.sin(a), (d * up - (HIGH - AIM) * away) / l];
+        return Math.abs(X) < 0.92 * deep * aspect && Math.abs(Y) < 0.96 * deep;
+      });
+    let d = 10;
+    while (d < 80 && ![1, 6, 12].every((n) => fits(d, turn(n)))) d *= 1.015;
+    return d;
+  };
+  let [far, form] = [0, 0];
   const parts = TRACKS.map((r) => r.parts.map((_, i) => `${r.id}${i + 1}`));
   let at = 0;
   let goal = 0;
@@ -410,6 +486,7 @@ async function growingRobot(canvas) {
         const e = 1 - (1 - t) ** 3;
         const { p, q } = m.userData.home;
         m.visible = t > 0;
+        if (!m.visible) return;
         m.position.lerpVectors(new T.Vector3(p.x * 1.7 - 4, p.y + 1.6, p.z * 1.5 + 2.6), p, e);
         m.quaternion.copy(q);
         if (e < 1)
@@ -418,22 +495,27 @@ async function growingRobot(canvas) {
           );
       }),
     );
-    kit.rotation.y = -0.62 + at * 0.09;
+    kit.rotation.y = turn(at);
     cam.aspect = box.width / box.height;
-    cam.position.set(0, 4.7, Math.max(15.6, 13.6 / cam.aspect));
-    cam.lookAt(0, 2.7, 0);
+    if (form !== cam.aspect) [far, form] = [farFor(cam.aspect), cam.aspect];
+    cam.position.set(0, HIGH, far);
+    cam.lookAt(0, AIM, 0);
     cam.updateProjectionMatrix();
     shoot(scene, cam, canvas, box.width, box.height);
   };
   let last = 0;
   const step = (now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    if (painting()) {
+      raf = requestAnimationFrame(step);
+      return;
+    }
+    const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
-    const way = goal - at;
+    const left = goal - at;
     at =
-      Math.abs(way) < 0.004
+      Math.abs(left) < 0.004
         ? goal
-        : at + Math.sign(way) * Math.min(Math.abs(way), dt * Math.max(0.9, Math.abs(way) * 2.4));
+        : at + Math.sign(left) * Math.min(Math.abs(left), dt * Math.max(0.9, Math.abs(left) * 4));
     paintNow();
     raf = at === goal ? 0 : requestAnimationFrame(step);
   };

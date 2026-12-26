@@ -1,4 +1,4 @@
-// node tests/visit.mjs [ADDRESS]   Uses the physics lab and the robot viewer as a visitor does: makes a
+// node tests/visit.mjs [ADDRESS]   Uses the front page, the lab and the viewers as a visitor does: makes a
 // mistake in a model, repairs it, drives, pushes, clicks too fast, and looks whether everything stays in
 // the picture. Each step was broken until 26 December 2026, and no other test had noticed it.
 // It needs Playwright and a browser, like tests/look.mjs, and takes the same variables.
@@ -109,6 +109,77 @@ const first = (p) =>
   p.evaluate(() => document.querySelectorAll('.side-panel:not([hidden]) output')[1]?.textContent);
 
 const PARTS = {
+  // The robot on the front page that grows while somebody scrolls. It once did that only for visitors
+  // without progress, and nobody noticed until the owner had finished two levels.
+  async 'the road on the front page'(open, pages) {
+    const p = await (await b.newContext({ viewport: { width: 1366, height: 650 } })).newPage();
+    pages.push(p);
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(home, { waitUntil: 'load' });
+    await p.evaluate(async () => {
+      const { store } = await import('/js/core/store.js');
+      for (const id of ['l1', 'l2']) store.finish(id, { clean: true, ms: 60000, xp: 100 });
+    });
+    await p.reload({ waitUntil: 'load' });
+    /** Goes to a place on the way through the section, from 0 to 1, and says what is there. */
+    const go = (f) =>
+      p.evaluate(async (k) => {
+        const s = document.querySelector('#road');
+        const { top, height } = s.getBoundingClientRect();
+        const [from, to] = [innerHeight * 0.2, innerHeight * 1.1 - height];
+        scrollTo({ top: scrollY + top - (from + (to - from) * k), behavior: 'instant' });
+        await new Promise((r) => {
+          requestAnimationFrame(() => requestAnimationFrame(r));
+        });
+        const below = document.querySelector('#begin').getBoundingClientRect().top + scrollY;
+        return [document.querySelector('#road-list .on').dataset.track, Math.round(below)];
+      }, f);
+    await p.waitForFunction(() => document.querySelector('#road-list .on'), null, { timeout: WAIT });
+    // The parts above it load late and move it, so this looks for it until the robot is there.
+    for (let i = 0; i < 100; i++) {
+      await go(0);
+      if (await p.evaluate(() => document.querySelector('#road-canvas').width > 320)) break;
+      await sleep(600);
+    }
+    await go(0);
+    const seen = [];
+    for (let i = 0; i <= 44; i++) seen.push(await go(i / 44));
+    const all = await p.evaluate(() =>
+      [...document.querySelectorAll('#road-list > li')].map((x) => x.dataset.track),
+    );
+    const ways = seen.map((x) => x[0]).filter((x, i, a) => x !== a[i - 1]);
+    check('front page: every track opens on the way down', ways.join() === all.join(), ways.join(' '));
+    const places = [...new Set(seen.map((x) => x[1]))];
+    check('front page: nothing below it jumps', places.length === 1, places.join(', '));
+    /** How much of the canvas is covered, and whether something is cut off at its edges. */
+    const look = () =>
+      p.evaluate(() => {
+        const c = document.querySelector('#road-canvas');
+        const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+        let [full, edge] = [0, 0];
+        for (let i = 3, x = 0; i < data.length; i += 4, x = (x + 1) % c.width)
+          if (data[i] > 250) {
+            full++;
+            if (!x || x === c.width - 1) edge++;
+          }
+        return [full / (c.width * c.height), edge];
+      });
+    // One look only: without a graphics card, reading the picture back takes seconds.
+    const settled = async () => {
+      await sleep(process.env.GPU ? 2500 : 9000);
+      return look();
+    };
+    const whole = await settled();
+    await go(0);
+    const bench = await settled();
+    check(
+      'front page: the robot grows, and none of it is cut off',
+      whole[0] > 1.6 * bench[0] && !whole[1] && !bench[1],
+      `${(100 * bench[0]).toFixed(0)} % of the picture, then ${(100 * whole[0]).toFixed(0)} %`,
+    );
+    check('front page: no error', !errors.length, errors.join(' | '));
+  },
   async 'a mistake in a model'(open) {
     const p = await open('mujoco-online', 'own');
     await p.press('Edit the model');
@@ -338,7 +409,9 @@ await Promise.all(
   Array.from({ length: 3 }, async () => {
     for (let j = jobs.shift(); j; j = jobs.shift()) {
       const pages = [];
-      await j[1]((...a) => visit(pages, ...a)).catch((e) => check(j[0], false, e.message.split('\n')[0]));
+      await j[1]((...a) => visit(pages, ...a), pages).catch((e) =>
+        check(j[0], false, e.message.split('\n')[0]),
+      );
       // Without a graphics card, a scene that goes on would take the time of all the others.
       await Promise.all(pages.map((p) => p.context().close()));
     }

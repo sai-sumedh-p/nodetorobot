@@ -1884,7 +1884,7 @@ class Bench {
     });
     d.showModal();
     let stop = null;
-    const { KitModel, T, light, makeParts, shoot, studio } = await import('../kit/studio.js');
+    const { KitModel, T, light, makeParts, painting, shoot, studio } = await import('../kit/studio.js');
     if (!studio()) {
       cv.parentElement.remove();
       sound('snap', store.data.set.sound);
@@ -1900,7 +1900,7 @@ class Bench {
     stop = mine(
       cv,
       store.fitted(),
-      { KitModel, T, light, shoot },
+      { KitModel, T, light, painting, shoot },
       { drop: mode === 'level' ? id : null, zoom: 1.02 },
     );
   }

@@ -3,7 +3,7 @@
 import * as T from '../../vendor/three.js';
 import { trackOf } from '../content/tracks.js';
 import { PARTS, partGeometry } from './parts.js';
-import { light, plastic, ratio, shoot, studio, warmUp } from './studio.js';
+import { light, painting, plastic, ratio, shoot, studio, warmUp } from './studio.js';
 
 const U = 100; // pixels per unit
 const BAR = 0.062;
@@ -235,7 +235,11 @@ export class Runner {
     this.moving = true;
     let last = performance.now();
     const go = (t) => {
-      const dt = Math.min(0.05, (t - last) / 1000);
+      if (painting()) {
+        requestAnimationFrame(go);
+        return;
+      }
+      const dt = Math.min(0.25, (t - last) / 1000);
       last = t;
       let busy = false;
       for (const [k, v] of this.lifts) {

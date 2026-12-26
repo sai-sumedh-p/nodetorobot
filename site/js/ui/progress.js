@@ -204,11 +204,11 @@ export async function progress(root, where) {
   );
   let stop = null;
   let gone = false;
-  const { KitModel, T, light, makeParts, shoot, studio } = await import('../kit/studio.js');
+  const { KitModel, T, light, makeParts, painting, shoot, studio } = await import('../kit/studio.js');
   if (studio()) {
     const { mine } = await import('./levels.js');
     makeParts().then(() => {
-      if (!gone) stop = mine(cv, fit, { KitModel, T, light, shoot });
+      if (!gone) stop = mine(cv, fit, { KitModel, T, light, painting, shoot });
     });
   }
   if (where === 'keep' || where === 'report') document.getElementById(where)?.scrollIntoView();

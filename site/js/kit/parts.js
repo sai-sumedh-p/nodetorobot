@@ -22,14 +22,21 @@ const flat = (g) => {
 };
 export const join = (...gs) => T.mergeGeometries(gs.flat().filter(Boolean).map(flat), false);
 
-const box = (w, h, d, r = 0.06, at) =>
-  place(new T.RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2.01, h / 2.01, d / 2.01)), at);
+/**
+ * How many steps a rounding needs. Most are only a few pixels wide on the screen, and the light looks round
+ * anyway. With four steps everywhere, the robot had 1.4 million corners, and a phone needed ten seconds.
+ */
+const steps = (r) => (r <= 0.026 ? 1 : r <= 0.07 ? 2 : r <= 0.16 ? 3 : 4);
+const box = (w, h, d, r = 0.06, at) => {
+  const edge = Math.min(r, w / 2.01, h / 2.01, d / 2.01);
+  return place(new T.RoundedBoxGeometry(w, h, d, steps(edge), edge), at);
+};
 // A turned solid with softened edges; axis along Y.
 const cyl = (r, h, at, { b = 0.05, r2 = r, seg = 48 } = {}) => {
   const pts = [];
   const y0 = -h / 2;
   const y1 = h / 2;
-  const k = 5;
+  const k = steps(b) + 1;
   pts.push(new T.Vector2(0, y0));
   for (let i = 0; i <= k; i++) {
     const a = (i / k) * (Math.PI / 2);
@@ -44,8 +51,9 @@ const cyl = (r, h, at, { b = 0.05, r2 = r, seg = 48 } = {}) => {
   g.computeVertexNormals();
   return place(g, at);
 };
-const ring = (r, t, at, seg = 56) => place(new T.TorusGeometry(r, t, 14, seg), at);
-const ball = (r, at) => place(new T.SphereGeometry(r, 32, 20), at);
+const ring = (r, t, at, seg = 56) => place(new T.TorusGeometry(r, t, t <= 0.06 ? 9 : 14, seg), at);
+const ball = (r, at) =>
+  place(r <= 0.12 ? new T.SphereGeometry(r, 20, 12) : new T.SphereGeometry(r, 32, 20), at);
 const tube = (pts, r, at, closed = false) =>
   place(
     new T.TubeGeometry(
@@ -72,8 +80,9 @@ const plate = (pts, d, { holes = [], b = 0.035, at } = {}) => {
     bevelThickness: b,
     bevelSize: b,
     bevelOffset: -b,
-    bevelSegments: 4,
-    curveSegments: 20,
+    bevelSegments: steps(b),
+    // A whole circle is one curve, a rounded corner only a quarter of one.
+    curveSegments: [pts, ...holes].some((x) => x.c) ? 24 : 10,
   });
   g.translate(0, 0, -(d - 2 * b) / 2);
   return place(g, at);
