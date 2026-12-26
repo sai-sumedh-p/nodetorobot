@@ -383,7 +383,7 @@ function road() {
   let asked = 0;
   const follow = () => {
     asked = 0;
-    if (touched || reduce.matches) return;
+    if (touched) return;
     const n = now();
     choose(TRACKS[Math.ceil(n - 0.001) - 1].id);
     robot?.(n);
@@ -417,13 +417,13 @@ function road() {
       t = setTimeout(reserve, 150);
     });
     robot = await growingRobot($('#road-canvas'));
-    robot?.(reduce.matches && !touched ? last : now(), true);
+    robot?.(now(), true);
     follow(); // a page that was loaded again begins in the middle
   });
 }
 
-/** It turns a little with every track. */
-const turn = (at) => -0.62 + at * 0.09;
+/** It turns a little with every track. With less motion, it stands still, and its parts appear in their places. */
+const turn = (at) => (reduce.matches ? -0.2 : -0.62 + at * 0.09);
 /** Returns a function that shows the robot as it is after so many tracks. */
 async function growingRobot(canvas) {
   const { T, KitModel, light, makeParts, painting, shoot, studio } = await import('../kit/studio.js');
@@ -483,7 +483,7 @@ async function growingRobot(canvas) {
         const m = kit.parts.get(id);
         // The parts of a track arrive one after the other.
         const t = Math.min(1, Math.max(0, (at - i - (k / list.length) * 0.5) / 0.5));
-        const e = 1 - (1 - t) ** 3;
+        const e = reduce.matches ? 1 : 1 - (1 - t) ** 3;
         const { p, q } = m.userData.home;
         m.visible = t > 0;
         if (!m.visible) return;

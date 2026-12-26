@@ -658,7 +658,7 @@ body:not(.at-home) .top nav a:hover {
 }
 /* Both columns wait in the window for a while, so that nobody misses a part. A list that is longer than
    the window waits as soon as its end is there. --text: its height, see reserve() in ui/home.js */
-@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 861px) {
   body:not(.no-3d) .road > .wrap {
     align-items: start;
   }
@@ -1631,6 +1631,11 @@ body:not(.at-home) .top nav a:hover {
     animation-iteration-count: 1 !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+  /* a colour that fades is no motion, and one that jumps is worse */
+  .road,
+  .road-stage {
+    transition: background 0.7s !important;
   }
 }
 
