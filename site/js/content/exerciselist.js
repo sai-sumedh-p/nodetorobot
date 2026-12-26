@@ -19,10 +19,10 @@ export const EXERCISES = {
   ],
   repair: [
     'Repair a program',
-    'Somebody has written the node, and it does not work. Read the errors, and find three mistakes.',
+    'Somebody has written a node, or a server and its client, and it does not work. Read the errors, and find three mistakes.',
     20,
     2,
-    ['c1', 'c2', 'c3', 'b2'],
+    ['c1', 'c2', 'c3', 'c5'],
   ],
   inspect: [
     'Look into a running system',

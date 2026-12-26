@@ -130,7 +130,6 @@ export class CppClient extends PyClient {
     link.onOps = (ops) => {
       if (!this.dead) this.ops(ops);
     };
-    this.types = new Map();
     this.objects = new Map();
     sys.native = (n) => (this.is(n) ? (p) => this.exec(p, n) : null);
   }
@@ -324,7 +323,8 @@ export class CppClient extends PyClient {
         })
         .join('\n'),
     };
-    const j = { p, net, nodes: new Map(), ents: new Map(), goals: new Map() };
+    // The numbers of publishers and subscriptions begin with 1 in every program, so their types belong to it.
+    const j = { p, net, nodes: new Map(), ents: new Map(), goals: new Map(), types: new Map() };
     this.jobs.set(p.pid, j);
     p.sanitize = prog.sanitize;
     if (this.link.local && !this.ticks)
@@ -396,7 +396,7 @@ export class CppClient extends PyClient {
     }
     const T = this.sys.types;
     const o = { t: m.t, pid: m.pid, now: this.sys.sched.now };
-    const type = this.types.get(m.e);
+    const type = j?.types?.get(m.e);
     if (m.t === 'spawn') Object.assign(o, m);
     else if (m.t === 'graph') {
       if (!j?.graph) return;
@@ -431,7 +431,7 @@ export class CppClient extends PyClient {
   op(o, j) {
     const T = this.sys.types;
     if (o.e !== undefined && o.type) {
-      this.types.set(o.e, o.type);
+      j.types.set(o.e, o.type);
       if (!T.has(o.type)) {
         j.p.err(`the type ${o.type} is not known in this terminal\n`);
         return;
@@ -451,9 +451,9 @@ export class CppClient extends PyClient {
       this.local = null;
       return;
     }
-    if (o.op === 'request') o.req = decode(T, `${this.types.get(o.e)}_Request`, o.data);
+    if (o.op === 'request') o.req = decode(T, `${j.types.get(o.e)}_Request`, o.data);
     else if (o.op === 'srv_res') o.res = decode(T, `${this.srvType(o.rid)}_Response`, o.data);
-    else if (o.op === 'send_goal') o.goal = decode(T, `${this.types.get(o.e)}_Goal`, o.data);
+    else if (o.op === 'send_goal') o.goal = decode(T, `${j.types.get(o.e)}_Goal`, o.data);
     else if (o.op === 'feedback' || o.op === 'result') {
       const h = j.goals.get(o.gid);
       if (!h) return;

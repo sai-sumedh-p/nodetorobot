@@ -1083,6 +1083,7 @@ class Bench {
       );
     L.replaceChildren(head);
     if (def.report) L.append(h('div', { class: 'ticket report', html: md(def.report) }));
+    if (def.note) L.append(h('p', { class: 'fine' }, def.note));
     if (def.md) L.append(h('div', { class: 'prose', html: md(def.md) }));
     if (mode === 'sandbox') {
       L.append(def.made ? this.made(def.made) : this.offerMaker(), this.recipes());

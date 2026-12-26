@@ -425,7 +425,7 @@ export function write(root, rest) {
         h(
           'p',
           { class: 'lede' },
-          `Exercises as in a lab exam: a page of text, an empty folder, and a tutor who tells you what is missing. There are ${EXERCISE_IDS.length} kinds, from one node to a safety system that is harder than any exam, and ${QUESTIONS} questions of each kind.`,
+          `Exercises as in a lab exam: a page of text, an empty folder, and a tutor who tells you what is missing. Write in Python or in C++. There are ${EXERCISE_IDS.length} kinds, from one node to a safety system that is harder than any exam, and ${QUESTIONS} questions of each kind.`,
         ),
         h(
           'ul',

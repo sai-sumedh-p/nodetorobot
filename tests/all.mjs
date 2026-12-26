@@ -54,6 +54,7 @@ const ALL = [
   T('exercises 3', 'exercises', 'decide', 'hard'),
   T('exercises 4', 'exercises', 'stop', 'ask', 'job'),
   T('exercises 5', 'exercises', 'repair'),
+  T('exercises in C++', 'cppexercises'),
   ...[1, 2, 3].map((i) => T(`mistakes in exercises ${i}`, 'exercises', `mistakes:${i}/3`)),
   T('exercises as in an exam', 'exercises', 'exam'),
   T('node maker py', 'nodemaker', 'py'),

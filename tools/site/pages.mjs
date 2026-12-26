@@ -385,7 +385,7 @@ async function guides() {
         acceptedAnswer: { '@type': 'Answer', text: plain(q.a) },
       })),
       body: wrap(
-        `<h1>ROS 2 interview and viva questions, with answers</h1><p class="lede">${asked.length} questions from interviews and lab exams. The answers are as long as you would say them aloud.</p><p>${button('#exam/viva', 'Let the page ask you, ten at a time')}</p>${links(viva.map((g) => `<a href="#viva-${g.id}">${esc(g.name)}</a> ${g.items.length} questions`))}${viva.map((g) => `<section id="viva-${g.id}"><h2>${esc(g.name)}</h2>${g.items.map((q) => `<h3>${esc(q.q)}</h3><div class="prose">${md(q.a)}</div>`).join('')}</section>`).join('')}<section class="learn-end"><h2>The practical part</h2><p><a href="/programs">Nine complete example programs</a> that are asked for again and again.</p></section>`,
+        `<h1>ROS 2 interview and viva questions, with answers</h1><p class="lede">${asked.length} questions from interviews and lab exams. Each answer is about as long as what you would say aloud.</p><p>${button('#exam/viva', 'Let the page ask you, ten at a time')}</p>${links(viva.map((g) => `<a href="#viva-${g.id}">${esc(g.name)}</a> ${g.items.length} questions`))}${viva.map((g) => `<section id="viva-${g.id}"><h2>${esc(g.name)}</h2>${g.items.map((q) => `<h3>${esc(q.q)}</h3><div class="prose">${md(q.a)}</div>`).join('')}</section>`).join('')}<section class="learn-end"><h2>The practical part</h2><p><a href="/programs">Nine complete example programs</a> that are asked for again and again.</p></section>`,
       ),
     },
   ];

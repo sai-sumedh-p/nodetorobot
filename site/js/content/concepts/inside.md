@@ -650,7 +650,7 @@ Try it in the demo: start it in terminal 1, then `ros2 lifecycle set /cam config
 
 ## Mistakes people make
 
-- **A node of Nav2 "does nothing".** Look at its state. If it is not *active*, read the log of the lifecycle manager. It says which node refused.
+- **A Nav2 node "does nothing".** Look at its state. If it is not *active*, read the log of the lifecycle manager. It says which node refused.
 - **Work in the constructor.** Then the node does everything before anybody said `configure`. The constructor only declares parameters.
 - **Making every node a lifecycle node.** For a small helper it is only more code. Use it for hardware and for everything that must start in order.
 

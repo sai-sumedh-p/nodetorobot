@@ -477,7 +477,7 @@ and in VS Code choose *Python: Remote Attach* with port 5678. The node waits unt
 
 **Tasks.** A file `.vscode/tasks.json` with one entry for `colcon build` makes Ctrl+Shift+B build your workspace and lists the compiler's errors with a click to the line.
 
-**Formatting.** The styles of ROS are checked by `ament_flake8` and `ament_uncrustify`. For C++, many projects use `clang-format` with the file from Nav2 or MoveIt. Format on save, and never discuss it again.
+**Formatting.** The ROS code style is checked by `ament_flake8` and `ament_uncrustify`. For C++, many projects use `clang-format` with the file from Nav2 or MoveIt. Format on save, and never discuss it again.
 
 **A complete environment as a file.** A folder `.devcontainer` describes the container in which VS Code should work: same Ubuntu, same ROS, same extensions for everybody in the team. The [project starter](#tools/container) makes one for you.
 

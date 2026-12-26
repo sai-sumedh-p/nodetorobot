@@ -954,6 +954,7 @@ body:not(.at-home) .top nav a:hover {
 .what h2,
 .begin h2,
 .proof h2,
+.own h2,
 .building h2,
 .measured h2,
 .broken h2,
@@ -995,6 +996,97 @@ body:not(.at-home) .top nav a:hover {
   height: 210px;
   background: #202226;
   position: relative;
+}
+
+/* an exercise that is nearly done */
+.own {
+  background: var(--sheet);
+}
+.own h2 {
+  margin-bottom: 12px;
+}
+.own-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+  margin: 34px 0 30px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.own-task {
+  background: var(--raise);
+  padding: 28px 30px 30px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.own-task h3 {
+  font-size: 23px;
+}
+.own-task ul {
+  display: grid;
+  gap: 11px;
+  margin-top: 6px;
+}
+.own-task li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 11px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.own-task li.ok {
+  color: var(--mute);
+  font-weight: 500;
+}
+.own-task .box {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  display: grid;
+  place-items: center;
+}
+.own-task .ok .box {
+  background: var(--ink);
+  color: var(--raise);
+}
+.own-code {
+  background: var(--term);
+  color: var(--term-ink);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.own-code .odd {
+  background: #ff5c4338;
+}
+.own-tutor {
+  background: #ffc21a;
+  color: #17181a;
+  padding: 17px 22px 19px;
+  display: grid;
+  gap: 3px;
+  line-height: 1.5;
+}
+.own-tutor code {
+  background: #17181a17;
+  color: inherit;
+}
+@media (max-width: 900px) {
+  .own-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .own-task {
+    padding: 22px 20px 24px;
+  }
+}
+@media (max-width: 560px) {
+  .own-code .proof-code {
+    font-size: 13px;
+  }
+  .own-code .proof-code div,
+  .own-tutor {
+    padding-inline: 20px;
+  }
 }
 
 /* the build that ends without an error */
@@ -1850,6 +1942,7 @@ i[class^="t-"] {
   font-style: normal;
 }
 .proof-live,
+.own-code,
 .code,
 .cmd {
   --c-k: #ffcf4a;
@@ -6686,7 +6779,7 @@ html.js #view[data-bench] > .page {
 }
 
 /* the front page: one rhythm for all sections */
-#home-view > :is(.what, .begin, .kitbox, .proof, .building, .measured, .broken, .community, .faq) {
+#home-view > :is(.what, .begin, .kitbox, .proof, .own, .building, .measured, .broken, .community, .faq) {
   padding-block: clamp(44px, 5vw, 78px);
 }
 .what-copy .btn {

@@ -269,7 +269,7 @@ export const MAN = {
     [['sort names.txt | uniq -c', 'how often does each name appear?']],
   ],
   cut: [
-    'print columns of a text',
+    'print columns of text',
     'cut -d C -f LIST [FILE]...',
     [
       ['-d C', 'columns are separated by C'],
@@ -523,7 +523,7 @@ export const MAN = {
     'bash [OPTION]... [FILE [ARGUMENT]...]',
     [
       ['-x', 'print every command before it runs'],
-      ["-c 'COMMANDS'", 'run a text as commands'],
+      ["-c 'COMMANDS'", 'run text as commands'],
     ],
     [['bash -x start.sh', 'find out where a script goes wrong']],
   ],

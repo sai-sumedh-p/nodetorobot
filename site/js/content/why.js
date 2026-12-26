@@ -38,7 +38,7 @@ function judge(t) {
       ? `The limit is a parameter, and ${code(on)} reads it each time. If it were read once in ${code('__init__')}, ${code('ros2 param set')} would change nothing.`
       : '',
     /Bool/.test(t)
-      ? 'It answers with two messages: a flag for programs, true or false, and a text for people.'
+      ? 'It answers with two messages: a flag for programs, true or false, and a status in words for people.'
       : 'It publishes the result, and also writes it to the terminal.',
   ];
 }

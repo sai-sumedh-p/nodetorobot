@@ -1,6 +1,6 @@
 // Harder than an exam: a guard whose stop stays until somebody resets it, that notices a silent
 // sensor, that tells its status to nodes which start later, and one launch file for everything.
-import { alive, base, first, gap, packageOf, wrongTopic } from '../tutor.js';
+import { alive, base, first, gap, inCpp, packageOf, wrongTopic } from '../tutor.js';
 import { ifacePackage, pyPackage, rc } from '../ws.js';
 import { F, program } from './code.js';
 import { file, key, names, writePrograms } from './common.js';
@@ -65,7 +65,7 @@ export function hard(o) {
   Object.assign(x, { ws, uses: ['rclpy', 'std_msgs', 'std_srvs', faces] });
   const { pkg } = x;
   const src = `${ws}/src/${pkg}`;
-  const has = { ws };
+  const has = { ws, both: true };
 
   /** Follows what the sensor sends, what the guard says, and how it answers a reset. */
   const listen = (s) => {
@@ -146,7 +146,7 @@ export function hard(o) {
 
 The message type and the sensor are there already, in the workspace \`${ws}\`. The program \`${sensor}\` of the package \`${sim}\` publishes \`${x.type}\` on \`${topic}\`. Its parameter \`mode\` is \`normal\`, \`trouble\` or \`silent\`, so you can test everything that may go wrong.
 
-Write the package \`${pkg}\` in Python:
+Write the package \`${pkg}\`:
 
 1. **\`${guard}\`** calculates ${c.calc}. Its status is one of three texts: \`${good}\`, or \`${bad}\` if the result is ${c.over ? 'above' : 'below'} the parameter \`${param}\`, or \`${SILENT}\` if no message has arrived for more seconds than the parameter \`timeout\`.
 2. A stop stays. After \`${bad}\` or \`${SILENT}\`, the status becomes \`${good}\` again only when somebody calls the service \`${reset}\`, a \`std_srvs/srv/Trigger\`. As long as there is a problem, the guard refuses: \`success\` is false.
@@ -176,7 +176,7 @@ Write the package \`${pkg}\` in Python:
           'The guard refuses a reset during a problem, and accepts it afterwards',
           `When the sensor is silent, the status becomes \`${SILENT}\` after about a second`,
           `\`${logger}\` has written down all three texts`,
-          `\`package.xml\` of \`${pkg}\` names every package that your programs import`,
+          `\`package.xml\` of \`${pkg}\` names every package that your programs use`,
         ],
         checks: [
           { ok: launched },
@@ -209,7 +209,8 @@ Write the package \`${pkg}\` in Python:
               if (nodes.every((n) => s.node(`/${n}`))) return null;
               const k = packageOf(s, pkg);
               const f = s.fs.files(k.dir).find((p) => base(p) === 'safety.launch.py');
-              const setup = s.fs.read(`${k.dir}/setup.py`);
+              const cpp = inCpp(s, pkg);
+              const setup = s.fs.read(`${k.dir}/${cpp ? 'CMakeLists.txt' : 'setup.py'}`);
               if (!f) {
                 const e = s.node(`/${guard}`) ? null : alive(s, pkg, guard);
                 return s.node(`/${guard}`) || !s.log.some((l) => l.line.includes(`ros2 run ${pkg} ${guard}`))
@@ -217,7 +218,9 @@ Write the package \`${pkg}\` in Python:
                   : e;
               }
               if (!/launch/.test(setup) || !/config/.test(setup))
-                return `\`setup.py\` does not install the launch file and the settings yet. It needs two lines in \`data_files\`: \`('share/' + package_name + '/launch', glob('launch/*.launch.py')),\` and \`('share/' + package_name + '/config', glob('config/*.yaml')),\`, and \`from glob import glob\` at the top.`;
+                return cpp
+                  ? '`CMakeLists.txt` does not install the launch file and the settings yet. It needs one more line above `ament_package()`: `install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})`.'
+                  : `\`setup.py\` does not install the launch file and the settings yet. It needs two lines in \`data_files\`: \`('share/' + package_name + '/launch', glob('launch/*.launch.py')),\` and \`('share/' + package_name + '/config', glob('config/*.yaml')),\`, and \`from glob import glob\` at the top.`;
               if (!s.fs.isFile(`${k.ws}/install/${pkg}/share/${pkg}/launch/safety.launch.py`))
                 return 'The launch file is not installed yet. Run `colcon build` again.';
               const r = s.log.filter((l) => l.line.includes(`ros2 launch ${pkg}`)).at(-1);

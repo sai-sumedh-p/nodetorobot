@@ -83,7 +83,7 @@ export function job({ pick, r }) {
   x.uses = ['rclpy', faces];
   const name = `/${c.id}/${c.path}`;
   const type = `${faces}/action/${c.action}`;
-  const has = { ws };
+  const has = { ws, both: true };
   const send = (k, more = '') => `ros2 action send_goal ${name} ${type} "{${c.goal}: ${k}}"${more}`;
   const total = (k) => (Number.isInteger(each) ? k * each : Math.round(k * each * 100) / 100);
   /** Follows every goal from the beginning to the end, whoever has sent it. */
@@ -134,7 +134,8 @@ export function job({ pick, r }) {
         (g) =>
           g.status === 5 &&
           Number(g.result?.[c.done]) < g.want &&
-          Number(g.result?.[c.done]) === (g.news.at(-1) || 0) &&
+          // Whoever looks at the request before the last feedback has counted one more.
+          [0, 1].includes(Number(g.result?.[c.done]) - (g.news.at(-1) || 0)) &&
           !wrong(g),
       ),
   };
@@ -142,13 +143,13 @@ export function job({ pick, r }) {
     title: c.title,
     terms: 2,
     views: ['files', 'log'],
-    report: `${c.story} Write the program for this job, in the workspace \`${ws}\`. There is no real robot: use \`time.sleep\` in place of the work.
+    report: `${c.story} Write the program for this job, in the workspace \`${ws}\`. There is no real robot: let the program sleep in place of the work.
 
 The package \`${faces}\` defines the action type \`${c.action}\`:
 
 ${code('', x.lines.join('\n'))}
 
-The package \`${pkg}\` has one node in Python, \`${c.server}\`. It offers the action \`${name}\`:
+The package \`${pkg}\` has one node, \`${c.server}\`. It offers the action \`${name}\`:
 
 - Every ${c.one} takes ${seconds} seconds. After each one, the server sends feedback with the number of ${c.many} so far.
 - The result says how many ${c.many} are done, and ${words}.
@@ -166,7 +167,7 @@ The package \`${pkg}\` has one node in Python, \`${c.server}\`. It offers the ac
           `You have sent a goal with \`--feedback\`. Feedback came after every ${c.one}, and the result was right`,
           `You have sent a goal of 0 and a goal of ${most + 1}, and the server refused both`,
           'You have cancelled a goal with Ctrl+C. The server stopped early, and the result says what was done',
-          `\`package.xml\` of \`${pkg}\` names every package that your program imports`,
+          `\`package.xml\` of \`${pkg}\` names every package that your program uses`,
         ],
         checks: [
           { ok: (s) => typeOk(s, x) },

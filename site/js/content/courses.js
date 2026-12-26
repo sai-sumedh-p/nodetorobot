@@ -95,7 +95,7 @@ export const COURSES = [
     id: `study-${group}`,
     name: `A study, group ${group.toUpperCase()}`,
     time: '110 minutes',
-    who: `For research: does it help to see the messages? The first half is done ${first} the picture, the second ${second} it. Give half of the people group A and the others group B, by chance.`,
+    who: `For research: does it help to see the messages? The first half is done ${first} the picture, the second ${second} it. Put people into group A or group B at random, half and half.`,
     course: {
       title: `Finding faults (group ${group.toUpperCase()})`,
       by: '',

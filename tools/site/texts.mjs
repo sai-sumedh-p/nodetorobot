@@ -122,7 +122,7 @@ RoboStack builds ROS 2 for conda and pixi, also for Apple chips and Windows. RVi
 
 ## 6. Directly on Windows: about an hour
 
-There is an official package of ROS 2 for Windows. It has the basis, but not Nav2, MoveIt and most drivers. It is made for people whose software has to run on Windows. For learning, WSL is the better way.
+There is an official ROS 2 package for Windows. It has the basics, but not Nav2, MoveIt and most drivers. It is made for people whose software has to run on Windows. For learning, WSL is the better way.
 
 ## 7. A second computer: an afternoon
 
@@ -231,6 +231,10 @@ export const ERROR_GROUPS = {
       'entry',
       'not-init',
       'no-return',
+      'type-support',
+      'too-many-arguments',
+      'none-attribute',
+      'wrong-kind',
       'param-object',
       'no-parentheses',
       'missing-argument',
@@ -270,6 +274,7 @@ export const ERROR_GROUPS = {
     'Could not find a package configuration file, setup.py install is deprecated, rosidl, and other messages of colcon build',
     [
       'cmake-ament',
+      'cmake-source',
       'cmake-find',
       'cmake-notfound',
       'cmake-order',
@@ -313,6 +318,7 @@ export const ERROR_GROUPS = {
       'cpp-asan',
       'cpp-tsan',
       'segfault',
+      'cpp-parameter',
       'cpp-throw',
       'cpp-unused',
       'cpp-const',

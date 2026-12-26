@@ -44,7 +44,7 @@ print(distance)
 
 ## Say it in a sentence
 
-`2.7143...` is hard to read. Put an `f` in front of a text, and Python fills in whatever is in the braces. `:.2f` means two digits after the point:
+`2.7143...` is hard to read. Put an `f` in front of the quotes, and Python fills in whatever is in the braces. `:.2f` means two digits after the point:
 
 ```py
 print(f'The radius is {radius:.2f} m')

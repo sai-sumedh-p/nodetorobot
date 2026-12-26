@@ -78,7 +78,7 @@ export async function practice(root) {
           h(
             'p',
             { class: 'lede' },
-            `Three nodes, a message type of your own, a limit that can be changed: from a page of text to programs that run. ${EXERCISE_IDS.length} kinds of exercises, ${QUESTIONS} questions of each, and a tutor who tells you what is missing.`,
+            `Three nodes, a message type of your own, a limit that can be changed: from a page of text to programs that run, in Python or in C++. ${EXERCISE_IDS.length} kinds of exercises, ${QUESTIONS} questions of each, and a tutor who tells you what is missing.`,
           ),
         ),
         h(

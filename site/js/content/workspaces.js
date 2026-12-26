@@ -544,7 +544,7 @@ def generate_launch_description():
         ],
         hints: [
           how === 'name'
-            ? `\`colcon list\` shows what it takes each folder for. One of the two is only \`(python)\`, and not a package of ROS. Compare both folders with \`ls\`, letter by letter.`
+            ? `\`colcon list\` shows what it takes each folder for. One of the two is only \`(python)\`, and not a ROS package. Compare both folders with \`ls\`, letter by letter.`
             : `\`colcon list\` shows which packages it finds. How does it recognise one? Look in both folders with \`ls -A\`.`,
           {
             mark: 'A file with the name `COLCON_IGNORE` tells `colcon` to leave the folder out. Somebody forgot it there.',
@@ -1085,7 +1085,7 @@ if __name__ == '__main__':
           { t: 1, c: 'rosdep install --from-paths src --ignore-src -r -y' },
           { t: 1, c: `ros2 run ${pkg} ${exe}` },
         ],
-        debrief: `\`rosdep\` goes through every \`package.xml\` below \`src\`, translates the names into packages of the system, and installs what is missing. It cannot know what your code imports: that is your promise in \`package.xml\`. The names come from [a public list](https://github.com/ros/rosdistro/tree/master/rosdep), and they are not always the names of Python. ${serial ? 'The module is called `serial`, on PyPI it is `pyserial`, and for `rosdep` it is `python3-serial`.' : 'Packages of ROS keep their own name: `tf_transformations` becomes `ros-lyrical-tf-transformations`.'}`,
+        debrief: `\`rosdep\` goes through every \`package.xml\` below \`src\`, translates the names into packages of the system, and installs what is missing. It cannot know what your code imports: that is your promise in \`package.xml\`. The names come from [a public list](https://github.com/ros/rosdistro/tree/master/rosdep), and they are not always the names that Python uses. ${serial ? 'The module is called `serial`, on PyPI it is `pyserial`, and for `rosdep` it is `python3-serial`.' : 'ROS packages keep their own name: `tf_transformations` becomes `ros-lyrical-tf-transformations`.'}`,
       };
     },
   },

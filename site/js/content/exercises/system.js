@@ -133,7 +133,7 @@ export function three(o) {
     },
   ];
   const look = lookAround({ nodes: [sensor, guard, logger], topic, guard });
-  const has = { ws };
+  const has = { ws, both: true };
   return {
     title: c.title,
     report: `${c.story} Write the software that keeps watch, in the workspace \`${ws}\`.
@@ -142,7 +142,7 @@ The package \`${faces}\` defines the message type \`${c.msg}\`:
 
 ${code('', x.lines.join('\n'))}
 
-The package \`${pkg}\` has three nodes in Python. Every program has the same name as its node:
+The package \`${pkg}\` has three nodes. Every program has the same name as its node:
 
 1. **\`${sensor}\`** publishes ${c.sensor[2]} on \`${topic}\`, ${x.often}. There is no real sensor: make up values that change, so that the guard has to warn from time to time. The field \`${x.name[0]}\` always says \`${x.who}\`.
 2. **\`${guard}\`** listens to it and ${judging(x)}.
@@ -158,7 +158,7 @@ The package \`${pkg}\` has three nodes in Python. Every program has the same nam
           `\`${sensor}\` publishes ${x.often}, with values that change`,
           `\`${guard}\` judges every message correctly`,
           `\`${logger}\` shows all fields and the latest status in its line`,
-          `\`package.xml\` of \`${pkg}\` names every package that your programs import`,
+          `\`package.xml\` of \`${pkg}\` names every package that your programs use`,
           'You have shown the system with `ros2 node list`, `ros2 node info`, `ros2 topic info --verbose` and `ros2 topic hz`',
           `You have changed \`${param}\` while the guard was running, and it judged differently`,
           'You have sent a message by hand that is over the limit, and then one that is not'.replace(
@@ -280,7 +280,7 @@ export function sensorPackage(s, x) {
 export function decide(o) {
   const x = world(o);
   const { c, faces, sensor, guard, topic, out, param, limit } = x;
-  const has = { ws: x.ws };
+  const has = { ws: x.ws, both: true };
   return {
     title: c.title,
     terms: 3,
@@ -288,7 +288,7 @@ export function decide(o) {
 
 The sensor is there already. In the workspace \`~/ros2_ws\`, the package \`${x.sim}\` has the program \`${sensor}\`. It publishes ${c.sensor[2]} on \`${topic}\`, with the type \`${x.type}\`.
 
-Write the package \`${x.pkg}\` with one node in Python, \`${guard}\`. It ${judging(x)}.`,
+Write the package \`${x.pkg}\` with one node, \`${guard}\`. It ${judging(x)}.`,
     setup: (s) => sensorPackage(s, x),
     steps: [
       {

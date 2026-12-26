@@ -518,7 +518,7 @@ msg.max_range = 4.0
 msg.range = 1.25
 ```
 
-`self.get_clock().now()` is the time of ROS, and `.to_msg()` makes a message of it. Two mistakes are common: forgetting `.to_msg()`, and taking `time.time()` instead. In both cases, the program dies when it sends the message.
+`self.get_clock().now()` gives the current ROS time, and `.to_msg()` turns it into a message. Two mistakes are common: forgetting `.to_msg()`, and taking `time.time()` instead. In both cases, the program dies when it sends the message.
 
 For a position there is `geometry_msgs/msg/PoseStamped`, with a `header` and a `pose`. Its direction is a quaternion. `msg.pose.orientation.w = 1.0` means straight ahead. If you leave it out, all four numbers are zero, and that is no direction at all.
 
@@ -530,7 +530,7 @@ For a position there is `geometry_msgs/msg/PoseStamped`, with a `header` and a `
 - **Degrees.** ROS uses metres, seconds and radians, everywhere.
 
 @deep limits, defaults, constants, and changing a type later
-The simple kinds are `bool`, `byte`, `char`, `float32`, `float64`, `int8` to `int64`, `uint8` to `uint64`, `string` and `wstring`. Every kind can be a list: `float32[]` of any length, `float32[3]` of exactly three, `float32[<=10]` of at most ten. `string<=20` is a text of at most twenty characters. Fields can have a default (`int32 x 42`), and constants use `=` (`uint8 RED=1`).
+The simple kinds are `bool`, `byte`, `char`, `float32`, `float64`, `int8` to `int64`, `uint8` to `uint64`, `string` and `wstring`. Every kind can be a list: `float32[]` of any length, `float32[3]` of exactly three, `float32[<=10]` of at most ten. `string<=20` is a string of at most twenty characters. Fields can have a default (`int32 x 42`), and constants use `=` (`uint8 RED=1`).
 
 Lists with a limit are worth it when you count bytes: the middleware can then reserve memory once, and [zero-copy transport](#concepts/big-data) needs types without any open-ended part.
 
@@ -1222,7 +1222,7 @@ Node(
 - **Frames do not follow.** Namespaces rename topics, not the `frame_id` inside a message. Two robots also need different [frame names](#concepts/frames), usually through a prefix.
 
 @deep the exact rules, order, and names you must not use
-A name may contain letters, digits, underscores and slashes. A part must not begin with a digit, and there are no two underscores in a row. Names that begin with an underscore are hidden from the lists.
+A name may contain letters, digits, underscores and slashes. A part must not begin with a digit, and two underscores in a row are not allowed. Names that begin with an underscore are hidden from the lists.
 
 Names are expanded in this order: `~` is replaced by the full node name, then a relative name gets the namespace in front, and only then are the remapping rules compared with the complete name. The first rule that fits wins. Both sides of a rule are expanded too, so `-r scan:=front_scan` in the namespace `/left` turns `/left/scan` into `/left/front_scan`.
 

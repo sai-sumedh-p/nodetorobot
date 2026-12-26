@@ -217,7 +217,7 @@ The page [Arduino, ESP32 and micro-ROS](#concepts/microcontrollers) shows how th
 
 ## How to start it
 
-Unpack the ZIP file, open the folder in VS Code, and choose *Reopen in Container*. The first time takes some minutes, because the image of ROS 2 is large. If you have Ubuntu with ROS 2, it also works without a container. The README in the ZIP file has every command.
+Unpack the ZIP file, open the folder in VS Code, and choose *Reopen in Container*. The first time takes some minutes, because the ROS 2 image is large. If you have Ubuntu with ROS 2, it also works without a container. The README in the ZIP file has every command.
 
 ## Why a container?
 

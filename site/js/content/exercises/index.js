@@ -4,6 +4,7 @@
 //
 // The same number always gives the same question, so a teacher can hand out numbers.
 import { rng } from '../../engine/util.js';
+import { inTheirLanguage } from '../tutor.js';
 import { EXERCISES, examMinutes, isExercise } from '../exerciselist.js';
 import { SCENES } from './scenes.js';
 import { ask } from './ask.js';
@@ -15,6 +16,8 @@ import { report } from './report.js';
 import { decide, three } from './system.js';
 import { stop } from './stop.js';
 
+const LANGUAGES =
+  'Write it in Python or in C++, as you like. The page looks at what your programs do. Its own solution is in Python.';
 const MAKERS = { report, decide, repair, inspect, three, stop, ask, job, hard };
 
 /** Splits "three-17" into the kind and the number. Without a number it is question 1. */
@@ -32,6 +35,7 @@ export function exercise(id) {
   const at = no * 5 + (kind === 'repair' ? 3 : kind.length);
   const d = MAKERS[kind]({ r, no, scene: SCENES[at % SCENES.length], pick });
   const [title, , minutes, hard] = EXERCISES[kind];
+  const writes = kind !== 'inspect' && kind !== 'repair';
   return {
     kind,
     no,
@@ -48,5 +52,7 @@ export function exercise(id) {
     views: ['files', 'graph'],
     tabs: ['files', 'graph', 'plot', 'log'],
     ...d,
+    note: writes ? LANGUAGES : '',
+    steps: d.steps.map((x) => (x.look ? { ...x, look: (s) => inTheirLanguage(s, x.look(s)) } : x)),
   };
 }

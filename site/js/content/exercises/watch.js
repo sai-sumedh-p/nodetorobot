@@ -319,15 +319,19 @@ export const typeOk = (s, { faces, file, lines }) => {
       .replace(/^(\w+)\/msg\/(\w+)/, '$1/$2');
   return s.fs.read(f).split('\n').map(clean).filter(Boolean).join('|') === lines.join('|');
 };
-/** Packages that the programs import, and package.xml does not name. */
+/** Packages that the programs import or include, and package.xml does not name. */
 const undeclared = (s, pkg) => {
   const k = packageOf(s, pkg);
-  if (!k || !s.fs.isDir(`${k.dir}/${pkg}`)) return null;
+  if (!k) return null;
   const used = new Set();
-  for (const f of s.fs.files(`${k.dir}/${pkg}`))
-    if (f.endsWith('.py'))
-      for (const m of s.fs.read(f).matchAll(/^\s*(?:from|import)\s+(\w+)/gm))
-        if (m[1] !== pkg && (s.sys.pkgs.has(m[1]) || packageOf(s, m[1]) || m[1] === 'rclpy')) used.add(m[1]);
+  const take = (d) => {
+    if (d !== pkg && (s.sys.pkgs.has(d) || packageOf(s, d) || /^rcl(py|cpp)$/.test(d))) used.add(d);
+  };
+  for (const f of s.fs.files(k.dir))
+    if (f.startsWith(`${k.dir}/${pkg}/`) && f.endsWith('.py'))
+      for (const m of s.fs.read(f).matchAll(/^\s*(?:from|import)\s+(\w+)/gm)) take(m[1]);
+    else if (/\.(cpp|cc|cxx|hpp|h)$/.test(f))
+      for (const m of s.fs.read(f).matchAll(/^\s*#\s*include\s*[<"](\w+)\//gm)) take(m[1]);
   return used.size ? [...used].filter((d) => !new RegExp(`<\\w*depend>\\s*${d}\\s*<`).test(k.xml)) : null;
 };
 export const dependsOk = (s, pkg) => undeclared(s, pkg)?.length === 0;

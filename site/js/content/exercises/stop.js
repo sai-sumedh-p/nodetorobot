@@ -177,7 +177,7 @@ export function stop({ r, no, pick }) {
   const { ws, pkg, sensor, guard, logger, topic, param } = x;
   const nodes = [sensor, guard, logger];
   const look = lookAround({ nodes, topic, guard });
-  const has = { ws };
+  const has = { ws, both: true };
   /** The speed and the pose of the pretended robot. */
   const robotGap = (s) => {
     const { speed: v, pose } = s.s.robot;
@@ -204,7 +204,7 @@ export function stop({ r, no, pick }) {
   const compare = `${c.field} ${c.over ? '>' : '<'} limit`;
   return {
     title: c.title,
-    report: `${c.story} Write the software for it, and test it before the robot drives for real. The workspace is \`${ws}\`, the package \`${pkg}\`. It has three nodes in Python, and every program has the same name as its node:
+    report: `${c.story} Write the software for it, and test it before the robot drives for real. The workspace is \`${ws}\`, the package \`${pkg}\`. It has three nodes, and every program has the same name as its node:
 
 1. **\`${sensor}\`** pretends to be the robot, with values that are dangerous from time to time. ${often[0].toUpperCase()}${often.slice(1)}, it publishes three messages:
    on \`${topic}\` a \`${c.type}\` with ${c.what}, and with the current time and the frame \`${c.frame}\` in its header;
@@ -237,7 +237,7 @@ export function stop({ r, no, pick }) {
           `\`${sensor}\` publishes all three messages ${often}, and the speed is the parameter \`speed\``,
           `\`${guard}\` sends the right flag and the right reason for every message`,
           `\`${logger}\` shows the reason, the speed and the position, and \`STOP\` when it has to`,
-          '`package.xml` names every package that your programs import',
+          '`package.xml` names every package that your programs use',
           'You have shown the system with `ros2 node list`, `ros2 node info`, `ros2 topic info --verbose` and `ros2 topic hz`',
           `You have changed \`${param}\` while the guard was running, and it judged differently`,
           'You have sent a dangerous message by hand, and then a harmless one',
@@ -404,7 +404,7 @@ export function stop({ r, no, pick }) {
     ],
     debrief: `**Does the robot really stop now?** Not yet. The flag is only a message. The node that drives the motors has to listen to it and send zero. On a real machine, there is a red button, too, that needs no software at all.
 
-**Why a flag and a text?** The flag is for programs: true or false, nothing to misunderstand. The text is for people.
+**Why a flag and a status in words?** The flag is for programs: true or false, nothing to misunderstand. The words are for people.
 
 **What happens if the guard crashes?** No new flag arrives, and a careless motor node would drive on. That is why such nodes also stop when a message is *missing* for too long.
 

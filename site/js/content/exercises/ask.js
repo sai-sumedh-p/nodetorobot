@@ -1,5 +1,6 @@
 // A service with a type of our own: a server that calculates an answer, and a client that asks from
 // the command line.
+import { decode } from '../errors.js';
 import { alive, first, gap } from '../tutor.js';
 import { program } from './code.js';
 import { bare, build, code, key, makePackages, start, writePrograms, writeTypes } from './common.js';
@@ -176,11 +177,12 @@ const yaml = (v) =>
       ? `${v}.0`
       : String(v);
 
-export function ask({ pick, r }) {
+/** A server and its client: their names, their programs, and how to see whether they are right. */
+export function service({ pick, r }, folder = null) {
   const c = pick(ROBOTS);
   const x = {
     c,
-    ws: `~/${c.id}_ws`,
+    ws: folder || `~/${c.id}_ws`,
     pkg: `${c.id}_office`,
     faces: `${c.id}_interfaces`,
     file: `srv/${c.srv}.srv`,
@@ -188,13 +190,11 @@ export function ask({ pick, r }) {
     deps: c.deps || [],
     kind: 'service',
   };
-  const { ws, pkg, faces } = x;
+  const { pkg, faces } = x;
   const { server, client } = c;
   x.uses = ['rclpy', faces];
   const name = `/${c.id}/${c.path}`;
   const type = `${faces}/srv/${c.srv}`;
-  const has = { ws };
-  const text = `${x.lines.join('\n')}\n`;
   const call = (q) => `ros2 service call ${name} ${type} "${yaml(q)}"`;
   const mine = r.pick(c.probes);
   /** Every answer of the server is compared with the right one. */
@@ -210,14 +210,25 @@ export function ask({ pick, r }) {
   };
   const offered = (s) =>
     [...(s.g.services.get(name)?.servers || [])].find((e) => e.node.fq === `/${server}` && e.type === type);
+  const asked = (s, re) => s.progs({ all: true }).filter((e) => re.test(e.line));
+  /** Somebody has asked, and got an answer. Before that, nobody shall see the server fail by itself. */
+  const known = (s) =>
+    asked(s, /^ros2 (service call|run)\b/).some(
+      (e) =>
+        (e.line.includes(name.slice(1)) && /response:/.test(e.out)) ||
+        (e.line.includes(` ${client} `) && e.code === 0 && e.out),
+    );
   /** Difficult questions, asked out of sight. */
   const tested = (s) => {
-    const e = offered(s);
+    const e = known(s) && offered(s);
     if (!e) return null;
     const out = c.probes.map((q, i) => s.probe(`${e.node.proc?.pid}-${i}`, call(q)));
     return out.every((o) => o !== null) ? s.s.asked.slice(-40) : null;
   };
-  const asked = (s, re) => s.progs({ all: true }).filter((e) => re.test(e.line));
+  const answersOk = (s) => {
+    const l = tested(s);
+    return !!l && l.length >= c.probes.length && l.slice(-c.probes.length).every((e) => !e.wrong);
+  };
   const clientOk = (s) =>
     asked(s, new RegExp(`ros2 run ${pkg} ${client} `)).some((e) => {
       const args = e.line.split(`${client} `)[1].trim().split(/\s+/);
@@ -225,118 +236,58 @@ export function ask({ pick, r }) {
       const got = (e.out.replace(/\[[\d.]+\]/g, '').match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
       return e.code === 0 && want.every((w) => got.some((g) => Math.abs(g - w) <= 0.051));
     });
-  return {
-    title: c.title,
-    terms: 2,
-    views: ['files', 'log'],
-    report: `${c.story} Write both programs, in the workspace \`${ws}\`.
-
-The package \`${faces}\` defines the service type \`${c.srv}\`:
-
-${code('', text)}
-
-The package \`${pkg}\` has two programs in Python:
-
-1. **\`${server}\`** offers the service \`${name}\`. These are the rules:
-
-${c.rules}
-
-2. **\`${client}\`** asks it. It takes ${c.args} from the command line, waits for the server, prints the answer, and ends. For example: \`ros2 run ${pkg} ${client} ${c.example}\`.`,
-    setup: bare,
-    steps: [
-      {
-        t: 'Build both programs',
-        md: 'You begin with an empty home folder. When the server runs, ask it with `ros2 service call`, before you write the client.',
-        begin: listen,
-        goals: [
-          `ROS knows the type \`${type}\``,
-          `\`${server}\` offers \`${name}\``,
-          'You have asked it with `ros2 service call`',
-          'Its answers are right, even for difficult questions',
-          `\`${client}\` prints the right answer, and ends`,
-          `\`package.xml\` of \`${pkg}\` names every package that your programs import`,
+  const gaps = {
+    offer: (s) => {
+      if (offered(s)) return null;
+      const e = [...s.g.services.values()]
+        .flatMap((v) => [...v.servers].map((q) => [v.name || q.name, q]))
+        .find(([n, q]) => q.node.fq === `/${server}` && !/parameter|type_description/.test(n));
+      return !e
+        ? `\`${server}\` runs, but it offers no service. That is \`self.create_service(${c.srv}, '${name}', self.on_request)\`.`
+        : e[1].type !== type
+          ? `The service has the type \`${e[1].type}\`. The question asks for \`${type}\`.`
+          : `The service is called \`${e[0]}\`. The question asks for \`${name}\`.`;
+    },
+    answers: (s) => {
+      const e = (tested(s) || s.s.asked).findLast((q) => q.wrong);
+      if (!e) return null;
+      return e.empty
+        ? `For \`${yaml(e.req)}\`, the field \`${e.empty}\` is empty.`
+        : `For \`${yaml(e.req)}\`, \`${e.wrong}\` should be ${yaml(e.want[e.wrong])}. Your server says ${yaml(e.res[e.wrong] ?? 'nothing')}.`;
+    },
+    call: (s) =>
+      asked(s, /^ros2 service call\b/).some((e) => e.line.includes(name))
+        ? null
+        : `The server is ready. Ask it from a second terminal: \`${call(mine)}\`.`,
+    client: (s) => {
+      if (clientOk(s)) return null;
+      const e = asked(s, new RegExp(`ros2 run ${pkg} ${client}\\b`)).at(-1);
+      const why = e?.code > 0 && decode(e.out.slice(-3000));
+      return !e
+        ? `Now run the client: \`ros2 run ${pkg} ${client} ${c.example}\`.`
+        : e.code === null
+          ? /Waiting for the server/.test(e.out) && offered(s)
+            ? `\`${client}\` waits, although the server is there. Does it ask for \`${name}\`, letter by letter?`
+            : `\`${client}\` is still running. It should end after the answer. \`rclpy.spin_until_future_complete(node, future)\` waits for one answer, \`rclpy.spin(node)\` waits forever.`
+          : e.code > 0
+            ? `\`${client}\` has stopped with an error. Read its last line. ${why ? why.why : `Did you give it all values, as in \`${client} ${c.example}\`?`}`
+            : `\`${client}\` has ended, but the right numbers are not in its output.`;
+    },
+  };
+  const programs = {
+    [server]: program({
+      name: server,
+      imports: [...(c.imports || []), `from ${faces}.srv import ${c.srv}`],
+      top: c.top,
+      init: [`self.create_service(${c.srv}, '${name}', self.on_request)`],
+      methods: [
+        [
+          'on_request(self, request, response)',
+          [...c.py, "self.get_logger().info(f'{request} -> {response}')", 'return response'],
         ],
-        checks: [
-          { ok: (s) => typeOk(s, x) },
-          { ok: (s) => !!offered(s) },
-          {
-            ok: (s) =>
-              asked(s, /^ros2 service call\b/).some((e) => e.line.includes(name) && /response:/.test(e.out)),
-          },
-          {
-            ok: (s) => {
-              const l = tested(s);
-              return !!l && l.length >= c.probes.length && l.slice(-c.probes.length).every((e) => !e.wrong);
-            },
-          },
-          { ok: (s) => clientOk(s) },
-          { ok: (s) => dependsOk(s, pkg) && !!offered(s) },
-        ],
-        look: (s) =>
-          first(
-            () => typeGap(s, x),
-            () => gap(s, pkg, [server], has),
-            () => alive(s, pkg, server),
-            () => {
-              if (offered(s)) return null;
-              const e = [...s.g.services.values()]
-                .flatMap((v) => [...v.servers].map((q) => [v.name || q.name, q]))
-                .find(([n, q]) => q.node.fq === `/${server}` && !/parameter|type_description/.test(n));
-              return !e
-                ? `\`${server}\` runs, but it offers no service. That is \`self.create_service(${c.srv}, '${name}', self.on_request)\`.`
-                : e[1].type !== type
-                  ? `The service has the type \`${e[1].type}\`. The question asks for \`${type}\`.`
-                  : `The service is called \`${e[0]}\`. The question asks for \`${name}\`.`;
-            },
-            () => {
-              const e = (tested(s) || s.s.asked).findLast((q) => q.wrong);
-              if (!e) return null;
-              return e.empty
-                ? `For \`${yaml(e.req)}\`, the field \`${e.empty}\` is empty.`
-                : `For \`${yaml(e.req)}\`, \`${e.wrong}\` should be ${yaml(e.want[e.wrong])}. Your server says ${yaml(e.res[e.wrong] ?? 'nothing')}.`;
-            },
-            () =>
-              asked(s, /^ros2 service call\b/).some((e) => e.line.includes(name))
-                ? null
-                : `The server is ready. Ask it from a second terminal: \`${call(mine)}\`.`,
-            () => gap(s, pkg, [client], has),
-            () => {
-              if (clientOk(s)) return null;
-              const e = asked(s, new RegExp(`ros2 run ${pkg} ${client}\\b`)).at(-1);
-              return !e
-                ? `Now run the client: \`ros2 run ${pkg} ${client} ${c.example}\`.`
-                : e.code === null
-                  ? `\`${client}\` is still running. It should end after the answer. \`rclpy.spin_until_future_complete(node, future)\` waits for one answer, \`rclpy.spin(node)\` waits forever.`
-                  : e.code > 0
-                    ? `\`${client}\` has stopped with an error. Read its last line. Did you give it all values, as in \`${client} ${c.example}\`?`
-                    : `\`${client}\` has ended, but the right numbers are not in its output.`;
-            },
-            () => dependsGap(s, pkg),
-            'Everything looks right. Give it a few seconds.',
-          ),
-        hints: [
-          `Two packages, made in \`${ws}/src\`: \`ros2 pkg create ${faces} --build-type ament_cmake\`, and \`ros2 pkg create ${pkg} --build-type ament_python --dependencies ${x.uses.join(' ')}\`.`,
-          `The file \`${x.file}\` has the question above the three dashes, and the answer below. \`CMakeLists.txt\` and \`package.xml\` need the same lines as for a message.${x.deps.length ? ' The type uses `geometry_msgs`, so both files have to name that, too.' : ''}`,
-          `The server: \`self.create_service(${c.srv}, '${name}', self.on_request)\`. The function gets \`request\` and \`response\`. It fills the response and returns it.`,
-          `The client: \`create_client\`, \`wait_for_service\`, \`call_async\`, \`spin_until_future_complete\`, \`future.result()\`. The words of the command line are in \`sys.argv\`.`,
-        ],
-        seq: [
-          ...makePackages(x),
-          ...writeTypes(x, { [x.file]: text }),
-          ...writePrograms(x, {
-            [server]: program({
-              name: server,
-              imports: [...(c.imports || []), `from ${faces}.srv import ${c.srv}`],
-              top: c.top,
-              init: [`self.create_service(${c.srv}, '${name}', self.on_request)`],
-              methods: [
-                [
-                  'on_request(self, request, response)',
-                  [...c.py, "self.get_logger().info(f'{request} -> {response}')", 'return response'],
-                ],
-              ],
-            }),
-            [client]: `import sys
+      ],
+    }),
+    [client]: `import sys
 
 import rclpy
 from ${faces}.srv import ${c.srv}
@@ -361,12 +312,90 @@ ${c.fill.map((l) => `    ${l}`).join('\n')}
 if __name__ == '__main__':
     main()
 `,
-          }),
+  };
+  const text = `${x.lines.join('\n')}\n`;
+  return {
+    ...{ c, x, name, type, text, programs, gaps, listen, offered, asked, answersOk, clientOk },
+    question: call(mine),
+  };
+}
+
+export function ask(o) {
+  const v = service(o);
+  const { c, x, name, type, text, gaps, asked } = v;
+  const { ws, pkg, faces } = x;
+  const { server, client } = c;
+  const has = { ws, both: true };
+  return {
+    title: c.title,
+    terms: 2,
+    views: ['files', 'log'],
+    report: `${c.story} Write both programs, in the workspace \`${ws}\`.
+
+The package \`${faces}\` defines the service type \`${c.srv}\`:
+
+${code('', text)}
+
+The package \`${pkg}\` has two programs:
+
+1. **\`${server}\`** offers the service \`${name}\`. These are the rules:
+
+${c.rules}
+
+2. **\`${client}\`** asks it. It takes ${c.args} from the command line, waits for the server, prints the answer, and ends. For example: \`ros2 run ${pkg} ${client} ${c.example}\`.`,
+    setup: bare,
+    steps: [
+      {
+        t: 'Build both programs',
+        md: 'You begin with an empty home folder. When the server runs, ask it with `ros2 service call`, before you write the client.',
+        begin: v.listen,
+        goals: [
+          `ROS knows the type \`${type}\``,
+          `\`${server}\` offers \`${name}\``,
+          'You have asked it with `ros2 service call`',
+          'Its answers are right, even for difficult questions',
+          `\`${client}\` prints the right answer, and ends`,
+          `\`package.xml\` of \`${pkg}\` names every package that your programs use`,
+        ],
+        checks: [
+          { ok: (s) => typeOk(s, x) },
+          { ok: (s) => !!v.offered(s) },
+          {
+            ok: (s) =>
+              asked(s, /^ros2 service call\b/).some((e) => e.line.includes(name) && /response:/.test(e.out)),
+          },
+          { ok: (s) => v.answersOk(s) },
+          { ok: (s) => v.clientOk(s) },
+          { ok: (s) => dependsOk(s, pkg) && !!v.offered(s) },
+        ],
+        look: (s) =>
+          first(
+            () => typeGap(s, x),
+            () => gap(s, pkg, [server], has),
+            () => alive(s, pkg, server),
+            () => gaps.offer(s),
+            () => gaps.answers(s),
+            () => gaps.call(s),
+            () => gap(s, pkg, [client], has),
+            () => gaps.client(s),
+            () => dependsGap(s, pkg),
+            'Everything looks right. Give it a few seconds.',
+          ),
+        hints: [
+          `Two packages, made in \`${ws}/src\`: \`ros2 pkg create ${faces} --build-type ament_cmake\`, and \`ros2 pkg create ${pkg} --build-type ament_python --dependencies ${x.uses.join(' ')}\`.`,
+          `The file \`${x.file}\` has the question above the three dashes, and the answer below. \`CMakeLists.txt\` and \`package.xml\` need the same lines as for a message.${x.deps.length ? ' The type uses `geometry_msgs`, so both files have to name that, too.' : ''}`,
+          `The server: \`self.create_service(${c.srv}, '${name}', self.on_request)\`. The function gets \`request\` and \`response\`. It fills the response and returns it.`,
+          `The client: \`create_client\`, \`wait_for_service\`, \`call_async\`, \`spin_until_future_complete\`, \`future.result()\`. The words of the command line are in \`sys.argv\`.`,
+        ],
+        seq: [
+          ...makePackages(x),
+          ...writeTypes(x, { [x.file]: text }),
+          ...writePrograms(x, v.programs),
           ...build(x),
           key(1, `ros2 interface show ${type}`),
           ...start(x, [server]),
           key(2, `source ${ws}/install/setup.bash`),
-          key(2, call(mine)),
+          key(2, v.question),
           key(2, `ros2 run ${pkg} ${client} ${c.example}`),
         ],
       },

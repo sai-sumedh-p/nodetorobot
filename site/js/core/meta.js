@@ -99,7 +99,7 @@ export function metaOf(name) {
   if (EXERCISES[x])
     return {
       title: `${EXERCISES[x][0]} | ROS 2 exercise with solution`,
-      about: `${EXERCISES[x][1]} A ROS 2 exercise in Python that is checked in the browser, with hints and a complete solution.`,
+      about: `${EXERCISES[x][1]} ${x === 'inspect' ? 'A ROS 2 exercise' : x === 'repair' ? 'A ROS 2 exercise in Python' : 'A ROS 2 exercise in Python or C++'} that is checked in the browser, with hints and a complete solution.`,
     };
   if (page === 'tools' && TOOL_META[sub]) return TOOL_META[sub];
   const [title, about] = FIXED[page] || [];

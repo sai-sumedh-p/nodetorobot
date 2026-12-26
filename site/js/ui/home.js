@@ -1,7 +1,7 @@
 // The front page. draw() fills in everything that is text, so that it can also
 // run when the site is built. mountHome() then brings it to life: the robot, the
 // terminal, the road and the graph.
-import { $, $$, fill, h, icon, md, paint } from './dom.js';
+import { $, $$, fill, h, icon, inline, md, paint } from './dom.js';
 import { makerCard } from './maker.js';
 import { picture } from './pics.js';
 import { MEASURED } from '../content/measured.js';
@@ -56,6 +56,7 @@ export function draw() {
   what();
   doors();
   shelf();
+  own();
   building();
   measured();
   tickets();
@@ -594,6 +595,74 @@ function measured() {
   );
   $('#measured-text').textContent =
     `A simulation that answers wrongly teaches mistakes. So the same ${commands} commands went to this site and to the real ROS 2, and a program compared the answers line by line. Every square is one command.`;
+}
+
+/** An exercise that is nearly done: the task, the program, and what the tutor says about it. */
+const GUARD = `class ForceGuard(Node):
+    def __init__(self):
+        super().__init__('force_guard')
+        self.declare_parameter('max_force', 35.0)
+        self.create_subscription(
+            ToolForce, '/polisher/forces', self.on_message, 10
+        )
+        self.pub = self.create_publisher(String, '/polisher/contact', 10)
+
+    def on_message(self, msg):
+        limit = self.get_parameter('max_force').value`;
+function own() {
+  fill(
+    $('#own-panel'),
+    h(
+      'div',
+      { class: 'own-task' },
+      h('h3', {}, 'The polishing arm'),
+      h(
+        'p',
+        {},
+        'A robot arm polishes the doors of cars. If it presses too hard, it leaves a scratch. Write the software that keeps watch.',
+      ),
+      h(
+        'ul',
+        {},
+        [
+          ['ROS knows the type `ToolForce`', 1],
+          ['`force_sensor` publishes five times a second', 1],
+          ['`force_guard` judges every message correctly', 0],
+          ['`force_logger` shows every message in one line', 0],
+        ].map(([t, ok]) =>
+          h(
+            'li',
+            { class: ok ? 'ok' : '' },
+            h(
+              'span',
+              { class: 'box', role: 'img', 'aria-label': ok ? 'done' : 'still to do' },
+              ok ? icon('check') : '',
+            ),
+            h('span', { html: inline(t) }),
+          ),
+        ),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'own-code' },
+      h(
+        'div',
+        { class: 'proof-code', tabindex: 0, role: 'region', 'aria-label': 'The program of the learner' },
+        paint('py', GUARD)
+          .split('\n')
+          .map((l) => h('div', { class: l.includes('/polisher/forces') ? 'odd' : '', html: l || ' ' })),
+      ),
+      h(
+        'div',
+        { class: 'own-tutor' },
+        h('b', {}, 'What is missing?'),
+        h('p', {
+          html: inline('`force_guard` listens to `/polisher/forces`. The task asks for `/polisher/force`.'),
+        }),
+      ),
+    ),
+  );
 }
 
 /** A build without an error, and a program that is not found. The drill behind it is the same case. */

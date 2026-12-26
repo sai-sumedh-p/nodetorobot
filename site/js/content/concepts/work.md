@@ -1160,7 +1160,7 @@ rclpy.spin(Ask())
 ```
 In Python: `IncludeLaunchDescription(source, launch_arguments={'fps': '30'}.items())`. All values are texts.
 
-**Join an argument with a text.** Put both into a list: `name=[LaunchConfiguration('robot'), '_camera']`. A `+` does not work, because the value is not known yet. For paths there is `PathJoinSubstitution`.
+**Join an argument with a string.** Put both into a list: `name=[LaunchConfiguration('robot'), '_camera']`. A `+` does not work, because the value is not known yet. For paths there is `PathJoinSubstitution`.
 
 **Start one program after another has ended:**
 

@@ -106,7 +106,7 @@ export function report(o) {
       { topic, pick: allOf },
     ],
   });
-  const has = { ws };
+  const has = { ws, both: true };
   const look = [
     ['show', /^ros2 interface show\b/, `string ${c.fields[0][1]}`, `ros2 interface show ${x.type}`],
     ['list', /^ros2 topic list\b.*(-t|--show-types)\b/, [topic, second], 'ros2 topic list -t'],
@@ -134,7 +134,7 @@ The package \`${faces}\` defines the message type \`${c.msg}\`:
 
 ${code('', x.lines.join('\n'))}
 
-The package \`${pkg}\` has one node in Python, \`${node}\`. It has a timer, and sends two messages ${x.often}:
+The package \`${pkg}\` has one node, \`${node}\`. It has a timer, and sends two messages ${x.often}:
 
 1. On \`${second}\`, ${std.what}.
 2. On \`${topic}\`, a \`${c.msg}\` with ${c.sensor[2]}. The values change, as they do on a real robot. The field \`${x.name[0]}\` always says \`${x.who}\`.
@@ -159,7 +159,7 @@ Each time, it also writes the values of both messages to the terminal.`,
           `\`${node}\` sends a \`${stdMsg}\` on \`${second}\` ${x.often}, ${std.goal}`,
           `\`${node}\` sends a \`${c.msg}\` on \`${topic}\` ${x.often}, with values that change`,
           'The terminal shows the values of both messages',
-          `\`package.xml\` of \`${pkg}\` names every package that your program imports`,
+          `\`package.xml\` of \`${pkg}\` names every package that your program uses`,
           'You have checked it with `ros2 interface show`, `ros2 topic list -t`, `ros2 topic echo` and `ros2 topic hz`',
         ],
         checks: [

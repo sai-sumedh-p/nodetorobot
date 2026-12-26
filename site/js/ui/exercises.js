@@ -127,7 +127,7 @@ export function exercises(root) {
         h(
           'p',
           { class: 'lede' },
-          'Write a whole system, from an empty folder. You get a page of text, as in a lab exam or on the first day of a job. The page checks your work, and a tutor tells you what is missing. When it goes well, try one as in an exam: against the clock, and without help.',
+          'Write a whole system from an empty folder, in Python or in C++. You get a page of text, as in a lab exam or on the first day of a job. The page checks your work, and a tutor tells you what is missing. When it goes well, try one as in an exam: against the clock, and without help.',
         ),
         h(
           'p',

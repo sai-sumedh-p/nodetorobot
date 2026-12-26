@@ -10,6 +10,7 @@ import { ROBOTS as JOBS } from '../../site/js/content/exercises/job.js';
 import { interfaces } from '../../site/js/content/exercises/code.js';
 import { KINDS, define, make } from '../../site/js/content/nodemaker.js';
 import { combine, parseLessons } from '../../site/js/content/parse.js';
+import { SOLVED, inCpp } from '../cppsolutions.mjs';
 import { HOME, both, command, withFlag } from './scene.mjs';
 
 withFlag(fileURLToPath(import.meta.url));
@@ -52,9 +53,9 @@ const any = (say) => say.replaceAll('[^]', '[\\s\\S]');
 const quick = (c, say, secs = 25) => ({ c, say: any(say), secs });
 
 /** One exercise. The proof: the graph is as its table says, and messages flow on every topic. */
-async function solved(id) {
-  const def = exercise(id);
-  const [step] = def.steps;
+async function solved(id, cpp = false) {
+  const { d: def, all: seq } = cpp ? inCpp(id) : { d: exercise(id) };
+  const step = seq ? { ...def.steps[0], seq } : def.steps[0];
   const table = def.steps.find((x) => x.table)?.table;
   const list = await before(def);
   const proof = [];
@@ -122,7 +123,7 @@ async function solved(id) {
     step.seq.filter((s) => /^ros2 (run|launch)/.test(s.c || '') && !/ask_/.test(s.c)).map((s) => s.t),
   ))
     proof.push({ term: x, say: '^(?![^]*Traceback)[^]*$' });
-  return { id, steps: list, proof };
+  return { id: cpp ? `cpp-${id}` : id, steps: list, proof };
 }
 
 // ---- levels ----
@@ -327,13 +328,14 @@ const EXERCISES = [
 ];
 const all = [];
 for (const id of EXERCISES) all.push([id, () => solved(id)]);
+for (const id of SOLVED) all.push([`cpp-${id}`, () => solved(id, true)]);
 for (const id of Object.keys(LESSONS)) all.push([`level-${id}`, () => lesson(id)]);
 for (const n of ['everything', 'drive', 'types', 'own']) all.push([`made-py-${n}`, () => made('py', n)]);
 for (const n of ['everything', 'drive']) all.push([`made-cpp-${n}`, () => made('cpp', n)]);
 for (const n of Object.keys(FACES)) all.push([`faces-${n}`, () => mistake(n)]);
 const scenes = [];
 for (const [id, f] of all) if (!only || only.split(',').some((w) => id.includes(w))) scenes.push(await f());
-for (const s of scenes) s.cpp = s.id.startsWith('made-cpp');
+for (const s of scenes) s.cpp = /^(made-)?cpp-/.test(s.id);
 for (const x of scenes) for (const p of x.proof) p.say = any(p.say);
 await both(scenes, out, 'exercises', only);
 process.exit(0);
