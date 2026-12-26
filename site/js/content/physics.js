@@ -3,6 +3,7 @@ export const BALANCE = `"""Keeps a robot on two wheels upright."""
 from math import asin
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Imu, JointState
@@ -37,12 +38,16 @@ class Balance(Node):
 
 
 rclpy.init()
-rclpy.spin(Balance())
+try:
+    rclpy.spin(Balance())
+except (KeyboardInterrupt, ExternalShutdownException):
+    pass      # Ctrl+C ends it
 `;
 export const WALK = `"""Makes four legs trot: two diagonal legs swing while the other two push."""
 from math import cos, pi, sin
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import Float64MultiArray
 
@@ -73,13 +78,17 @@ class Walk(Node):
 
 
 rclpy.init()
-rclpy.spin(Walk())
+try:
+    rclpy.spin(Walk())
+except (KeyboardInterrupt, ExternalShutdownException):
+    pass      # Ctrl+C ends it
 `;
 export const HOVER = `"""Holds a drone at one height, and keeps it level."""
 from math import asin, atan2
 
 import rclpy
 from nav_msgs.msg import Odometry
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Imu
@@ -116,11 +125,15 @@ class Hover(Node):
 
 
 rclpy.init()
-rclpy.spin(Hover())
+try:
+    rclpy.spin(Hover())
+except (KeyboardInterrupt, ExternalShutdownException):
+    pass      # Ctrl+C ends it
 `;
 /** A program that repeats moves of an arm. way: [angles and gripper..., seconds] for each move. */
 export const movesProgram = (way) => `"""Repeats moves of the SO-101 arm, one after the other."""
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import Float64MultiArray
 
@@ -156,7 +169,10 @@ class Moves(Node):
 
 
 rclpy.init()
-rclpy.spin(Moves())
+try:
+    rclpy.spin(Moves())
+except (KeyboardInterrupt, ExternalShutdownException):
+    pass      # Ctrl+C ends it
 `;
 export const OWN = `<mujoco model="pendulum">\n  <compiler angle="degree"/>\n  <option timestep="0.002"/>\n  <worldbody>\n    <geom name="floor" type="plane" size="0 0 .05"/>\n    <body name="stand" pos="0 0 .5">\n      <geom type="box" size=".03 .03 .03" rgba=".2 .21 .23 1"/>\n      <body name="arm">\n        <joint name="shoulder" type="hinge" axis="0 1 0" damping=".002"/>\n        <geom type="capsule" fromto="0 0 0 .22 0 0" size=".014" rgba="1 .76 .1 1"/>\n        <body name="forearm" pos=".22 0 0">\n          <joint name="elbow" type="hinge" axis="0 1 0" damping=".001"/>\n          <geom type="capsule" fromto="0 0 0 .18 0 0" size=".011" rgba=".24 .42 .94 1"/>\n          <geom type="sphere" pos=".18 0 0" size=".03" rgba=".88 .19 .09 1"/>\n        </body>\n      </body>\n    </body>\n  </worldbody>\n  <actuator>\n    <motor joint="shoulder" ctrllimited="true" ctrlrange="-2 2"/>\n  </actuator>\n</mujoco>\n`;
 
@@ -164,6 +180,7 @@ export const OWN = `<mujoco model="pendulum">\n  <compiler angle="degree"/>\n  <
 const num = (x) => (Number.isInteger(x) ? `${x}.0` : String(Number(x.toFixed(3))));
 const HEAD = (doc, more) => `"""${doc}"""
 ${more}import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 `;
 // Motors that follow an angle need only the angle. Motors that push with a force
@@ -199,7 +216,10 @@ class Hold(Node):
 
 
 rclpy.init()
-rclpy.spin(Hold())
+try:
+    rclpy.spin(Hold())
+except (KeyboardInterrupt, ExternalShutdownException):
+    pass      # Ctrl+C ends it
 `
     : `${HEAD('Moves the motors of your model, one a little later than the other.', 'from math import sin\n\n')}from std_msgs.msg import Float64MultiArray
 
@@ -228,5 +248,8 @@ class Move(Node):
 
 
 rclpy.init()
-rclpy.spin(Move())
+try:
+    rclpy.spin(Move())
+except (KeyboardInterrupt, ExternalShutdownException):
+    pass      # Ctrl+C ends it
 `;

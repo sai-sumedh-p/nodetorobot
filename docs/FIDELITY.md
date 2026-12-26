@@ -188,8 +188,13 @@ actions, callback groups, and coordinate frames with tf2. This test also found p
 events of the middleware, `ParameterEventHandler` and `AsyncParameterClient`. They are there now, with a test of their own
 (`tests/rclpy.mjs`).
 
-These parts are still missing: `rosbag2_py` (a recording from your own program), `AsyncNode` and other programs with `asyncio`, the
-introspection of services, `sensor_msgs_py`, and `yaml`.
+Five modules beside `rclpy` followed on the same day, because tutorials use them: `message_filters`, `rosbag2_py`, `sensor_msgs_py`,
+`rosidl_runtime_py` and `yaml`. This time the real ROS 2 was asked first, with 35 commands, and then our version was written. `yaml` is
+written by hand, so it got a harder test: 687 random structures to write, and 635 texts to read, most of them damaged by chance. In
+**all 1,322 cases** our answer is the same as in Lyrical and in Jazzy, also the text of every error message (`tests/real/programs.mjs`,
+the set `THIRD`).
+
+These parts are still missing: `AsyncNode` and other programs with `asyncio`, and the introspection of services.
 
 Exercises can be solved in C++, too. Four complete solutions (three nodes, a service, an action, and the safety system) reach every
 goal in the simulator, and they also work on the real Lyrical, Jazzy and Humble.

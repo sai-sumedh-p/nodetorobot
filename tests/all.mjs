@@ -26,6 +26,7 @@ const ALL = [
   T('sandbox', 'sandbox'),
   T('report', 'report'),
   T('physics', 'physics'),
+  T('robots in the lab', 'labrobots'),
   T('project', 'project'),
   T('shell', 'shell'),
   T('git', 'git'),

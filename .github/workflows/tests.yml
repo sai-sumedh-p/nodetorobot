@@ -44,7 +44,7 @@ jobs:
           - { name: build, run: npm ci --ignore-scripts=false && npx prettier --check . && npm run build }
           - {
               name: robots as a person sees them,
-              run: npm install --no-save --ignore-scripts playwright@1.66.1 && npx playwright install --with-deps chromium && node tests/look.mjs,
+              run: npm install --no-save --ignore-scripts playwright@1.66.1 && npx playwright install --with-deps chromium && node tests/look.mjs && node tests/visit.mjs,
             }
           - {
               name: database,

@@ -16,11 +16,16 @@ export async function openText(src, main, { args = {}, keep = new Map(), lab = n
   const text = await get(main);
   if (!/\.xacro$/i.test(main) && !/xmlns:xacro/.test(text)) return { text, warns: [] };
   const packs = await src.packages();
+  // Packages of other projects that are not here. Often only a small part comes from there, and
+  // then the robot can be shown without it.
+  const without = new Set();
+  let firstError = null;
   for (let round = 0; round < 300; round++) {
     let want = null;
     const warns = [];
     const lost = [];
     const read = (f) => {
+      if (f.startsWith('/not-here/')) return '<robot xmlns:xacro="http://www.ros.org/wiki/xacro"/>';
       const p = TIDY(f);
       if (keep.has(p)) return keep.get(p);
       if (src.has(p)) {
@@ -44,6 +49,7 @@ export async function openText(src, main, { args = {}, keep = new Map(), lab = n
       if (d) return `/${d}`;
       const l = `/opt/ros/lyrical/share/${n}`;
       if (lab?.isDir(l)) return l;
+      if (without.has(n)) return `/not-here/${n}`;
       lost.push(`${n}/`);
       return null;
     };
@@ -79,8 +85,20 @@ export async function openText(src, main, { args = {}, keep = new Map(), lab = n
       await get(want);
       continue;
     }
-    if (bad) throw Object.assign(bad, { lost: lost.at(-1) || null });
-    return { text: out.xml, warns };
+    if (bad) {
+      firstError ??= Object.assign(bad, { lost: lost.at(-1) || null });
+      const pack = lost.at(-1)?.endsWith('/') ? lost.at(-1).slice(0, -1) : null;
+      if (!pack || without.has(pack)) throw firstError;
+      without.add(pack);
+      continue;
+    }
+    // Nothing of the robot is left: then the missing package is what counts.
+    if (without.size && !/<link\b/.test(out.xml)) throw firstError;
+    for (const n of without)
+      warns.push(
+        `The package '${n}' is not in this project, so everything from it is missing in the picture. To add it, open its folder or its address on GitHub.`,
+      );
+    return { text: out.xml, warns, without: [...without] };
   }
   throw new Error('This model includes itself again and again.');
 }

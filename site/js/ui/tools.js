@@ -1,7 +1,7 @@
 // The tools: small programs for your own files and devices. Nothing is sent
 // anywhere; everything happens in this browser.
 import { fill, h, icon, md } from './dom.js';
-import { HEADS, TOOLS } from '../content/tools.js';
+import { HEADS, TOOLS, WIDE } from '../content/tools.js';
 import { dropped } from '../data/gather.js';
 import { picture } from './pics.js';
 
@@ -14,8 +14,6 @@ const PICTURES = {
   angles: ['robot', 'teal'],
   container: ['folder', 'pink'],
 };
-/** Tools that use the whole width of the window, like an app. */
-const WIDE = new Set(['model', 'physics']);
 
 export async function tools(root, rest, setTitle) {
   const [id, ...more] = rest.split('/');
@@ -224,7 +222,7 @@ export function tabs(label, list) {
         onkeydown: (e) => {
           const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
           if (!step) return;
-          const ids = [...buttons.keys()];
+          const ids = [...buttons.keys()].filter((k) => !buttons.get(k).hidden);
           const next = ids[(ids.indexOf(id) + step + ids.length) % ids.length];
           el.show(next);
           buttons.get(next).focus();
@@ -257,6 +255,11 @@ export function tabs(label, list) {
     }
     el.now = id;
     el.onShow?.(id);
+  };
+  /** A tab that makes no sense at the moment goes away. */
+  el.offer = (id, on) => {
+    buttons.get(id).hidden = !on;
+    if (!on && el.now === id) el.show(list[0][0]);
   };
   el.mark = (id, text, kind = '') => {
     const i = buttons.get(id).querySelector('i');

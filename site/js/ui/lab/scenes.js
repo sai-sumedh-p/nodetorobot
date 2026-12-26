@@ -222,8 +222,8 @@ const FIRST_MOVES = [
 
 // ---- robots that drive ----
 
-/** What the three robots with a free body have in common. */
-const motion = {
+/** What all robots with a free body have in common. */
+export const motion = {
   height: { unit: 'm', read: (p) => free(p, 2) },
   'speed ahead': {
     unit: 'm/s',
@@ -236,10 +236,15 @@ const motion = {
 const push = (ph, force) =>
   mini('wrench', 'Push it', () => {
     const a = Math.random() * 6.28;
-    ph.push('body', [force * Math.cos(a), force * Math.sin(a), 0], 0.12);
+    ph.push(1, [force * Math.cos(a), force * Math.sin(a), 0], 0.12);
   });
+/** On a phone there are no arrow keys. */
+const howTo = (what, up) =>
+  globalThis.matchMedia?.('(pointer: coarse)').matches
+    ? `${what} with these buttons.`
+    : `${what} with the arrow keys or with W, A, S and D.${up ? ' R goes higher, F goes lower.' : ''}`;
 /** A panel with the pad, a push, and one slider for every number of the controller. */
-function driver(ph, brain, { text, force, up = false, numbers, more = [] }) {
+export function driver(ph, brain, { keys, text = '', force, up = false, numbers, more = [] }) {
   const drive = pad(brain.go, { up });
   const [title, target, list] = numbers;
   return {
@@ -252,7 +257,7 @@ function driver(ph, brain, { text, force, up = false, numbers, more = [] }) {
       },
     },
     panel: [
-      say(text),
+      say(`${howTo(keys, up)} ${text}`.trim()),
       drive,
       h('div', { class: 'side-bar' }, push(ph, force)),
       h('h3', {}, title),
@@ -281,8 +286,9 @@ const dog = {
   run(lab, ph) {
     const brain = new Trot(ph);
     return driver(ph, brain, {
-      text: 'Drive with the arrow keys or with W, A, S and D. Two diagonal legs swing while the other two push.',
-      force: 7,
+      keys: 'Drive it',
+      text: 'Two diagonal legs swing while the other two push.',
+      force: 5,
       numbers: [
         'Its gait',
         brain.gait,
@@ -313,7 +319,8 @@ const wobble = {
   run(lab, ph) {
     const brain = new Balance(ph);
     return driver(ph, brain, {
-      text: 'It would fall over at once. A controller moves the wheels under it, a hundred times a second. Drive it, push it, or pull at it with the mouse.',
+      keys: 'Drive it',
+      text: 'It would fall over at once, but a controller moves the wheels under it, a hundred times a second. Push it, or pull at it with the mouse.',
       force: 2.2,
       numbers: [
         'The controller',
@@ -348,7 +355,7 @@ const drone = {
   run(lab, ph) {
     const brain = new Hover(ph);
     return driver(ph, brain, {
-      text: 'Fly with the arrow keys or with W, A, S and D. R goes higher, F goes lower.',
+      keys: 'Fly it',
       force: 3,
       up: true,
       numbers: [
@@ -382,7 +389,7 @@ const dominoes = {
   id: 'dominoes',
   name: 'Dominoes',
   note: 'forty stones and a ball',
-  look: { yaw: 0.5, pitch: 0.6, dist: 1.9, follow: false },
+  look: { yaw: 0.5, pitch: 0.6, follow: false },
   model: (mj) => mj.MjModel.from_xml_string(MODELS.dominoes.xml),
   run: (lab) => ({
     panel: [
@@ -406,7 +413,7 @@ const tower = {
   id: 'tower',
   name: 'Tower',
   note: 'throw a ball at it',
-  look: { yaw: 0.9, pitch: 0.28, dist: 1.6, follow: false },
+  look: { yaw: 0.9, pitch: 0.28, follow: false },
   model: (mj) => mj.MjModel.from_xml_string(MODELS.tower.xml),
   run(lab, ph) {
     const ball = ph.joints.length ? 0 : ph.m.body_dofadr[ph.bodies.indexOf('ball')];
@@ -431,7 +438,7 @@ const tower = {
         h(
           'p',
           {},
-          'Then make the time step larger under “World”, and watch the tower shake. This is how simulations go wrong: they calculate too rarely.',
+          'Then make the time step larger under “World”. From 12 ms on, the stones tremble, and at 25 ms the tower falls apart. This is how simulations go wrong: they calculate too rarely.',
         ),
       ],
     };

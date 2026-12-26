@@ -1884,13 +1884,15 @@ class Bench {
     });
     d.showModal();
     let stop = null;
-    const { KitModel, T, light, shoot, studio } = await import('../kit/studio.js');
+    const { KitModel, T, light, makeParts, shoot, studio } = await import('../kit/studio.js');
     if (!studio()) {
       cv.parentElement.remove();
       sound('snap', store.data.set.sound);
       return;
     }
     const { mine } = await import('./levels.js');
+    await makeParts();
+    if (!d.open) return; // closed in the meantime
     cv.addEventListener('landed', () => {
       sound('snap', store.data.set.sound);
       d.classList.add('landed');

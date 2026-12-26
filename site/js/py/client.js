@@ -2,11 +2,13 @@
 // nodes, topics, services and timers in the graph, and sends events back.
 import { Node, parseRosArgs, paramsFromFile, PREFIX, checkEnclave } from '../engine/machine.js';
 import { LEVELS } from '../engine/graph.js';
+import { bagsOf } from '../engine/cli2.js';
 import { makeLifecycle } from '../engine/packages.js';
 import { Lockstep } from '../engine/sched.js';
 import { LOST } from '../core/download.js';
 import { asset } from '../core/where.js';
 import { notFound, startOf } from '../engine/startscript.js';
+import { imports } from './host.js';
 
 // Runs CPython in a worker and restarts it if it stops answering.
 export class WorkerLink {
@@ -339,11 +341,20 @@ export class PyClient {
       return 1;
     }
     if (start) m.start = { ...start, path };
-    if (!m.source.includes('numpy'))
-      for (const d of m.paths)
-        for (const f of d.startsWith('/home') ? p.fs.files(d) : [])
-          if (f.endsWith('.py') && /^\s*(import|from)\s+numpy\b/m.test(p.fs.read(f)))
-            m.source += '\nimport numpy\n';
+    // What the program and the files beside it import. Numpy is loaded only for those that need it, and
+    // recordings travel to Python only if somebody wants to read them.
+    const asks = (name) => {
+      const re = imports(name);
+      return (
+        re.test(`${m.code || ''}\n${m.source}`) ||
+        m.paths.some(
+          (d) =>
+            d.startsWith('/home') && p.fs.files(d).some((f) => f.endsWith('.py') && re.test(p.fs.read(f))),
+        )
+      );
+    };
+    if (asks('numpy') || asks('sensor_msgs_py')) m.source += '\nimport numpy\n';
+    if (asks('rosbag2_py')) m.bags = bagsOf(p.fs, p.sys);
     const j = { p, net, nodes: new Map(), ents: new Map(), goals: new Map(), path };
     this.jobs.set(p.pid, j);
     p.python = true;

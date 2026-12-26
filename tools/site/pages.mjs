@@ -16,7 +16,7 @@ const { ERRORS } = await import('../../site/js/content/errors.js');
 const { SIM_FAQ } = await import('../../site/js/content/simfaq.js');
 const { FAULTS, WORKSPACES } = await import('../../site/js/content/drills.js');
 const { explain } = await import('../../site/js/content/why.js');
-const { TOOLS } = await import('../../site/js/content/tools.js');
+const { HEADS, TOOLS, WIDE } = await import('../../site/js/content/tools.js');
 const { TOOL_TEXT } = await import('../../site/js/content/toolpages.js');
 const { TASKS, TASK_IDS, parseExam } = await import('../../site/js/content/exam.js');
 const { parseLessons } = await import('../../site/js/content/parse.js');
@@ -138,7 +138,8 @@ const tools = () =>
     ...metaOf(`tools/${id}`),
     kind: 'tool',
     up: [['Tools', '/tools']],
-    body: `<div class="tool-app"><header class="app-head"><h1>${esc(name)}</h1><p>${esc(line)}</p></header><div class="app-body"><p class="lab-wait">The tool starts here in a moment. It needs JavaScript.</p></div></div><section class="wrap tool-about prose">${md(TOOL_TEXT[id])}</section>`,
+    // The same parts as in the living tool, so that nothing jumps when it starts.
+    body: `<div class="${WIDE.has(id) ? 'tool-app' : 'wrap tool-page'}"><header class="app-head"><a class="app-back" href="/tools" aria-label="All tools">‹</a><h1>${esc(HEADS[id] || name)}</h1><p>${esc(line)}</p>${WIDE.has(id) ? '<div class="app-actions"><span class="mini">…</span></div>' : ''}</header><div class="tool">${WIDE.has(id) ? '<div class="gallery"><span class="gal-item"></span></div><div class="app-body"><div class="app-view"><p class="lab-wait">The tool starts here in a moment. It needs JavaScript.</p></div><div class="app-side"></div></div>' : '<p class="loading">The tool starts here in a moment. It needs JavaScript.</p>'}</div></div><section class="wrap tool-about prose">${md(TOOL_TEXT[id])}</section>`,
   }));
 
 async function challenges() {

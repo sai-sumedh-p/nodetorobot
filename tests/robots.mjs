@@ -157,6 +157,57 @@ same(
   ),
   ['r/urdf/robot.urdf.xacro', 'r/old.urdf', 'r/urdf/robot_macro.xacro', 'r/urdf/inc/common.xacro'],
 );
+// Projects as they really are. The first guess of 26 December was wrong for all four.
+for (const [project, files, want] of [
+  [
+    'husky',
+    ['husky_description/urdf/decorations.urdf.xacro', 'husky_description/urdf/husky.urdf.xacro'],
+    'husky_description/urdf/husky.urdf.xacro',
+  ],
+  [
+    'spot_description',
+    ['urdf/accessories.urdf.xacro', 'urdf/spot.urdf.xacro', 'urdf/spot_macro.xacro'],
+    'urdf/spot.urdf.xacro',
+  ],
+  [
+    'xarm_ros2',
+    [
+      'xarm_description/urdf/dual_xarm_device.urdf.xacro',
+      'xarm_description/urdf/gripper/gripper.urdf.xacro',
+      'xarm_description/urdf/xarm_device.urdf.xacro',
+    ],
+    'xarm_description/urdf/xarm_device.urdf.xacro',
+  ],
+  [
+    'moveit_resources',
+    [
+      'dual_arm_panda_moveit_config/config/panda.urdf.xacro',
+      'panda_description/urdf/panda.urdf.xacro',
+      'fanuc_moveit_config/config/fanuc.urdf.xacro',
+    ],
+    'panda_description/urdf/panda.urdf.xacro',
+  ],
+])
+  same(
+    `the robot in the project ${project}`,
+    models(fromTexts(Object.fromEntries(files.map((f) => [`${project}/${f}`, '']))))[0],
+    `${project}/${want}`,
+  );
+{
+  const xacro = (inside) =>
+    `<robot name="r" xmlns:xacro="http://www.ros.org/wiki/xacro"><xacro:include filename="$(find extra_parts)/urdf/mount.xacro"/><link name="base"/>${inside}</robot>`;
+  const lean = await openText(fromTexts({ 'p/r.urdf.xacro': xacro('') }), 'p/r.urdf.xacro');
+  check(
+    'a package that is missing is left out, and that is said',
+    /<link name="base"/.test(lean.text) &&
+      lean.warns.some((w) => /'extra_parts' is not in this project/.test(w)),
+  );
+  const needs = await openText(
+    fromTexts({ 'p/r.urdf.xacro': xacro('<xacro:mount/>') }),
+    'p/r.urdf.xacro',
+  ).catch((e) => e);
+  same('but not if the robot needs something from it', needs.lost, 'extra_parts/');
+}
 check(
   'build folders are left out',
   fromFiles([{ rel: 'ws/build/x/a.urdf' }, { rel: 'ws/src/x/a.urdf' }]).paths.join() === 'ws/src/x/a.urdf',

@@ -44,6 +44,8 @@ export const TOOLS = [
   ],
 ];
 
+/** Tools that use the whole width of the window, like an app. */
+export const WIDE = new Set(['model', 'physics']);
 /** The heading on the page of a tool, if it should say more than the name. */
 export const HEADS = {
   model: 'Robot model viewer: URDF and Xacro',

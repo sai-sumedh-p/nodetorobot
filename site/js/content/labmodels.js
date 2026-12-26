@@ -191,7 +191,7 @@ function stones() {
 const dominoes = file(
   'dominoes',
   `${stones()}    <geom name="ramp" type="box" size=".13 .05 .006" pos=".341 -.4756 .06" xyaxes=".5117 .748 -.4226 -.8253 .5646 0" rgba="${COLORS.ivory} 1"/>
-    <body name="ball" pos=".301 -.534 .147"><freejoint/><geom type="sphere" size=".04" mass=".3" rgba="${COLORS.teal} 1"/></body>`,
+    <body name="ball" pos=".301 -.534 .147"><freejoint/><geom type="sphere" size=".04" mass=".3" condim="6" friction="1 .003 .0004" rgba="${COLORS.teal} 1"/></body>`,
 );
 
 const block = (layer, i, offset) => {
@@ -201,7 +201,7 @@ const block = (layer, i, offset) => {
 };
 const tower = file(
   'tower',
-  `${Array.from({ length: 10 }, (_, l) => [-0.05, 0, 0.05].map((o, i) => block(l, i, o)).join('')).join('')}    <body name="ball" pos="-.7 .02 .05"><freejoint/><geom type="sphere" size=".05" mass=".6" rgba="${COLORS.red} 1"/></body>`,
+  `${Array.from({ length: 10 }, (_, l) => [-0.05, 0, 0.05].map((o, i) => block(l, i, o)).join('')).join('')}    <body name="ball" pos="-.7 .02 .05"><freejoint/><geom type="sphere" size=".05" mass=".6" condim="6" friction="1 .003 .0004" rgba="${COLORS.red} 1"/></body>`,
 );
 
 /**

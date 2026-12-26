@@ -1,7 +1,7 @@
 // The live 3D stage: the cutting mat, the world, the robot and everything the
 // robot believes (scan, map, costmap, path, frames) drawn on top.
 import * as T from '../../vendor/three.js';
-import { KitModel, light, plastic, ratio, studio } from './studio.js';
+import { KitModel, fuse, light, plastic, ratio, studio, warmUp } from './studio.js';
 import { ALL_IDS } from '../content/tracks.js';
 import { partGeometry, partMatrix } from './parts.js';
 import { L1 } from '../sim/control.js';
@@ -148,6 +148,8 @@ export class Stage {
     this.cam = new T.PerspectiveCamera(34, 1, 0.02, 60);
     this.view = { yaw: -0.7, pitch: 0.72, dist: 3.2, target: new T.Vector3(), follow: true, ...camera };
     this.want = { ...this.view };
+    this.first = { ...this.view };
+    this.alone = !camera; // nobody has said where to look from
     this.wide = 0;
     this.off = [
       sys.on('world', () => {
@@ -166,6 +168,9 @@ export class Stage {
     this.frames = new Map();
     this.lowPitch = 0.12; // how flat somebody can look at the scene
     if (orbit) this.controls();
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.painted = null;
+    });
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas.parentElement);
     this.resize();
@@ -214,11 +219,63 @@ export class Stage {
     if (!b.width || !b.height || this.dead) return;
     this.w = b.width;
     this.h = b.height;
+    this.painted = null; // a new size empties the canvas
     this.r.setPixelRatio(ratio());
     this.r.setSize(b.width, b.height, false);
     this.cam.aspect = b.width / b.height;
+    // A panel over the right side of the picture: the middle of the view moves into the free part.
+    this.hides = Math.min(this.covered || 0, b.width * 0.62);
+    if (this.hides) this.cam.setViewOffset(b.width, b.height, this.hides / 2, 0, b.width, b.height);
+    else this.cam.clearViewOffset();
     this.cam.updateProjectionMatrix();
     if (this.wide) this.overview(this.wide, true);
+  }
+
+  /** So many pixels at the right side lie under a panel. */
+  cover(px) {
+    if (Math.abs(px - (this.covered || 0)) < 2) return;
+    this.covered = px;
+    this.framed = null; // look again how everything fits
+    this.resize();
+  }
+
+  /**
+   * Without a camera of its own, the view finds one: a small robot alone would be a dot in the picture
+   * of a whole room. It leaves that to the person as soon as they have zoomed or moved it.
+   */
+  frameAlone() {
+    const { robot, arm, bench, physics } = this.sys;
+    const what = robot ? null : physics || bench || (arm && this.armModel) || this.model;
+    if (what === this.framed) return;
+    this.framed = what;
+    if (!what) return;
+    this.want.pitch = 0.42;
+    if (what === physics) this.frameBox(this.content(), { pad: 0.26, follow: physics.loose });
+    else if (what === this.model) this.frameModel({ pad: 0.16 });
+    else {
+      // The arm with its table, and the room in which it moves.
+      const room =
+        what === bench
+          ? [
+              [-0.2, -0.42, 0],
+              [0.62, 0.42, 0.6],
+            ]
+          : [
+              [-0.16, -0.2, 0],
+              [0.36, 0.2, 0.46],
+            ];
+      this.frameBox(this.boxOf(room), { pad: 0.06 });
+    }
+  }
+  /** Back to the usual view. */
+  usual() {
+    this.touched = false;
+    if (this.sys.robot) this.look({ follow: true, pitch: 0.62, dist: 2.6 });
+    else {
+      this.want.yaw = this.first.yaw;
+      this.framed = null;
+      this.frameAlone();
+    }
   }
 
   /**
@@ -323,6 +380,7 @@ export class Stage {
   /** Moves the view sideways, by so many pixels. */
   shift(dx, dy) {
     this.wide = 0;
+    this.touched = true;
     this.want.follow = false;
     const k = this.view.dist * 0.0016;
     const s = Math.sin(this.view.yaw);
@@ -335,16 +393,46 @@ export class Stage {
   }
   zoom(k) {
     this.wide = 0;
+    this.touched = true;
     this.want.dist = Math.min(18, Math.max(0.15, this.want.dist * k));
   }
   /**
    * Turns the camera to the whole robot. `pad` is the free part at each edge, and `bar` the height in
    * pixels of what lies over the lower edge of the picture, such as buttons.
    */
-  frameModel({ pad = 0.1, bar = 0 } = {}) {
-    if (!this.model) return;
-    const b = new T.Box3().setFromObject(this.model);
+  frameModel(opts) {
+    if (this.model) this.frameBox(this.modelBox(), opts);
+  }
+  modelBox() {
+    this.scene.updateMatrixWorld(); // before the first picture, nothing has its place yet
+    return new T.Box3().setFromObject(this.model);
+  }
+  /** A box in robot coordinates, [lowest corner, highest corner], as a box of the scene. */
+  boxOf([lo, hi]) {
+    return new T.Box3(new T.Vector3(lo[0], lo[2], -hi[1]), new T.Vector3(hi[0], hi[2], -lo[1]));
+  }
+  /** Everything that a camera should show: the model, or what the physics moves. */
+  content() {
+    const box = this.sys.physics?.box?.();
+    if (box) return this.boxOf(box);
+    return this.model && !this.sys.robot ? this.modelBox() : null;
+  }
+  /** Seen from above: one robot alone, or the whole room. */
+  top(opts) {
+    const box = this.content();
+    if (!box || box.isEmpty()) {
+      this.overview(1.5);
+      return;
+    }
+    this.want.pitch = 1.5;
+    this.want.yaw = 0;
+    this.frameBox(box, opts);
+  }
+  frameBox(b, { pad = 0.1, bar = 0, follow = false } = {}) {
     if (b.isEmpty()) return;
+    const across = b.getSize(new T.Vector3()).length();
+    // The axes of the frames are as long as fits to the robot: 13 cm would hide a small arm.
+    if (!this.sys.robot) this.axisSize = Math.min(1.6, Math.max(0.12, (across * 0.11) / 0.13));
     const { yaw, pitch } = this.want;
     const back = new T.Vector3(
       Math.sin(yaw) * Math.cos(pitch),
@@ -358,7 +446,7 @@ export class Stage {
         new T.Vector3(b[i & 1 ? 'max' : 'min'].x, b[i & 2 ? 'max' : 'min'].y, b[i & 4 ? 'max' : 'min'].z),
     );
     const tan = Math.tan((this.cam.fov * Math.PI) / 360);
-    const wide = tan * this.cam.aspect;
+    const wide = tan * this.cam.aspect * (1 - (this.hides || 0) / (this.w || 1));
     // The free part of the picture, where 1 is the upper edge and -1 the lower one.
     const low = -1 + pad + (2 * bar) / (this.canvas.clientHeight || 400);
     const [middle, half] = [(1 - pad + low) / 2, (1 - pad - low) / 2];
@@ -376,7 +464,7 @@ export class Stage {
       target.addScaledVector(up, ((y0 + y1) / 2 - middle) * dist * tan);
       dist *= Math.max((x1 - x0) / 2 / (1 - pad), (y1 - y0) / 2 / half);
     }
-    this.look({ dist: Math.min(17, Math.max(0.15, dist)), follow: false, target });
+    this.look({ dist: Math.min(17, Math.max(0.15, dist)), follow, target });
   }
   look(o) {
     this.wide = 0;
@@ -535,10 +623,15 @@ export class Stage {
       m.castShadow = m.receiveShadow = true;
       this.world.add(m);
     }
+    fuse(this.world, this.floor);
     if (robot) {
       this.kit = new KitModel(this.kitOptions || { have: ALL_IDS.filter((id) => !/^[lp]/.test(id)) }); // the workbench stays at home
       this.kit.scale.setScalar(0.1);
       this.kit.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'XYZ');
+      fuse(
+        this.kit,
+        ['a1', 'a2'].map((id) => this.kit.parts.get(id)), // the wheels turn
+      );
       this.holder = new T.Group();
       this.holder.add(this.kit);
       this.world.add(this.holder);
@@ -933,6 +1026,7 @@ export class Stage {
         if (k) {
           g.position.copy(k.tf.t);
           g.quaternion.copy(Q(k.tf.q));
+          g.scale.setScalar(this.axisSize || 1);
         }
       }
       for (const [n, g] of this.frames) if (!names.includes(n)) g.visible = false;
@@ -946,13 +1040,16 @@ export class Stage {
       );
       this.ros.add(this.trailMesh);
     }
+    if (this.alone && !this.touched) this.frameAlone();
     const v = this.view;
     const w = this.want;
     const k = Math.min(1, dt * 7);
     if (w.follow && this.sys.physics && !this.holding) {
       const P = this.sys.physics;
       const o = P.m.nq >= 7 && P.m.jnt_type[0] === 0 && !this.still ? P.pose : P.middle;
-      w.target = new T.Vector3(o.x, this.still ? o.z : Math.max(0.09, o.z - 0.06), -o.y);
+      // A little below the middle of the robot. For a tiny drone, that is only a few millimetres.
+      const drop = Math.min(0.06, (P.size || 1) * 0.07);
+      w.target = new T.Vector3(o.x, this.still ? o.z : Math.max(1.5 * drop, o.z - drop), -o.y);
       this.world.position.set(2 * Math.round(o.x / 2), 2 * Math.round(o.y / 2), 0);
     } else if (w.follow && robot)
       w.target = new T.Vector3(robot.x, 0.16 + Math.max(0, 2.2 - w.dist) * 0.13, -robot.y);
@@ -964,7 +1061,7 @@ export class Stage {
     v.yaw += (w.yaw - v.yaw) * k;
     v.pitch += (w.pitch - v.pitch) * k;
     v.dist += (w.dist - v.dist) * k;
-    v.target.lerp(w.target, Math.min(1, dt * 5));
+    v.target.lerp(w.target, Math.min(1, dt * (w.follow && this.sys.physics ? 9 : 5)));
     const cp = Math.cos(v.pitch);
     this.cam.position.set(
       v.target.x + Math.sin(v.yaw) * cp * v.dist,
@@ -976,7 +1073,81 @@ export class Stage {
     this.key.target.position.copy(v.target);
     this.hand?.frame();
     this.clearFloor(dt);
+    if (!this.warm) {
+      this.warm = 1;
+      warmUp(this.scene, this.cam, this.r).then(() => {
+        this.warm = 2;
+      });
+    }
+    if (this.warm < 2 && dt > 0) return;
+    // Painting is the expensive part. If nothing has changed, the last picture is still right.
+    if (dt > 0 && !this.changed()) return;
+    this.pictures = (this.pictures || 0) + 1;
     this.r.render(this.scene, this.cam);
+  }
+
+  /**
+   * Is something different from the last picture? All that can be seen is written down as numbers: where
+   * everything is, and what it looks like. What has moved by less than 0.2 mm since then does not count.
+   */
+  changed() {
+    this.facts ??= [new Float64Array(4096), new Float64Array(4096)];
+    let [now, was] = this.facts;
+    let n = 0;
+    const add = (x) => {
+      if (n === now.length) {
+        const more = new Float64Array(n * 2);
+        more.set(now);
+        now = more;
+      }
+      now[n++] = x;
+    };
+    const paint = (m) => {
+      add(m.id);
+      add(m.opacity ?? 1);
+      if (m.color) add(m.color.getHex());
+      if (m.emissive) add(m.emissive.getHex());
+      if (m.size) add(m.size);
+    };
+    const walk = (o) => {
+      if (!o.visible) return;
+      add(o.id);
+      if (o.matrixAutoUpdate) {
+        const { position: p, quaternion: q, scale: s } = o;
+        add(p.x);
+        add(p.y);
+        add(p.z);
+        add(q.x);
+        add(q.y);
+        add(q.z);
+        add(q.w);
+        add(s.x);
+        add(s.y);
+        add(s.z);
+      } else for (const x of o.matrix.elements) add(x);
+      if (Array.isArray(o.material)) o.material.forEach(paint);
+      else if (o.material) paint(o.material);
+      const g = o.geometry;
+      if (g) {
+        add(g.id);
+        add(g.attributes?.position?.version || 0);
+        add(Number.isFinite(g.drawRange?.count) ? g.drawRange.count : -1);
+      }
+      for (const c of o.children) walk(c);
+    };
+    walk(this.scene);
+    const { position: p, quaternion: q, aspect } = this.cam;
+    for (const x of [p.x, p.y, p.z, q.x, q.y, q.z, q.w, aspect, this.w, this.h, this.r.getPixelRatio()])
+      add(x);
+    let same = this.painted === n;
+    for (let i = 0; same && i < n; i++) same = Math.abs(now[i] - was[i]) < 2e-4;
+    if (same) {
+      this.facts[0] = now;
+      return false;
+    }
+    this.painted = n;
+    this.facts = [was.length < now.length ? new Float64Array(now.length) : was, now];
+    return true;
   }
 
   /** No robot stands in the floor: it goes down to the feet, or turns to glass under an arm. */
@@ -990,7 +1161,21 @@ export class Stage {
       this.standsFor = this.model;
       this.stands = stands(this.parsed, at, this.pointsOf, of);
     }
-    const { height, sunk } = floorUnder(this.parsed, at, this.pointsOf, { on: this.stands, of });
+    // Looking for the lowest corner of all shapes takes long, so only when a part has moved.
+    const where = [...at.values()].flatMap(({ t, q }) => [t.x, t.y, t.z, q.x, q.y, q.z, q.w]);
+    const same =
+      this.under?.model === this.model &&
+      this.under.of === of &&
+      this.under.where.length === where.length &&
+      this.under.where.every((x, i) => Math.abs(x - where[i]) < 1e-5);
+    if (!same)
+      this.under = {
+        model: this.model,
+        of,
+        where,
+        ...floorUnder(this.parsed, at, this.pointsOf, { on: this.stands, of }),
+      };
+    const { height, sunk } = this.under;
     const way = height - this.world.position.z;
     this.world.position.z += Math.abs(way) < 0.02 ? way : way * Math.min(1, dt * 9);
     const glass = sunk ? 0.28 : 1;
@@ -1041,19 +1226,31 @@ export class Stage {
     this.ros.add(this.rings);
   }
 
-  // Screen positions of frames, for labels drawn in HTML.
+  /**
+   * Screen positions of frames, for labels drawn in HTML. Names that would lie on top of others are
+   * left out. Links that move come first, because people look for those.
+   */
   labels() {
     if (!this.layers.tf) return [];
     const root = this.root();
+    const taken = [];
+    const free = ({ n, x, y }) => {
+      const [w, h] = [n.length * 7.9 + 14, 20];
+      if (taken.some((t) => x < t.x + t.w && t.x < x + w && y < t.y + h && t.y < y + h)) return false;
+      taken.push({ x, y, w });
+      return true;
+    };
+    const still = new Set(this.parsed?.joints.filter((j) => j.type === 'fixed').map((j) => j.child));
     return this.tf
       .names()
+      .sort((a, b) => still.has(a) - still.has(b))
       .map((n) => {
         const f = this.tf.try(root, n);
         if (!f) return null;
         const p = new T.Vector3().copy(f.tf.t).applyMatrix4(this.ros.matrixWorld).project(this.cam);
         return p.z < 1 ? { n, x: ((p.x + 1) / 2) * this.w, y: ((1 - p.y) / 2) * this.h } : null;
       })
-      .filter(Boolean);
+      .filter((l) => l && free(l));
   }
   destroy() {
     this.reach?.dispose();

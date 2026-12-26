@@ -1098,16 +1098,70 @@ while reader.has_next():
         n += 1
 ```
 
-**Use two topics together**, for example a picture and the scan of the same moment. The callback gets both when their time stamps are at most `slop` seconds apart:
+**Write a recording from your own program, and read it.** A bag needs the name and the type of every topic, and each message as bytes:
 
-```py
-from message_filters import ApproximateTimeSynchronizer, Subscriber
+@code 1 python3 ~/my_bag.py && ros2 bag info best
+@see 3 messages, 1\.5 at most
+```py ~/my_bag.py
+import rosbag2_py
+from rclpy.serialization import deserialize_message, serialize_message
+from std_msgs.msg import Float64
 
-self.image = Subscriber(self, Image, '/image')
-self.scan = Subscriber(self, LaserScan, '/scan')
-self.both = ApproximateTimeSynchronizer([self.image, self.scan], 10, slop=0.05)
-self.both.registerCallback(self.on_pair)      # def on_pair(self, image, scan)
+place = rosbag2_py.StorageOptions(uri='best', storage_id='mcap')
+plain = rosbag2_py.ConverterOptions('', '')
+
+writer = rosbag2_py.SequentialWriter()
+writer.open(place, plain)
+writer.create_topic(rosbag2_py.TopicMetadata(
+    id=0, name='/speed', type='std_msgs/msg/Float64', serialization_format='cdr'))
+for i, speed in enumerate([0.5, 1.5, 1.0]):
+    writer.write('/speed', serialize_message(Float64(data=speed)), i * 100_000_000)   # nanoseconds
+writer.close()                                 # Humble: del writer
+
+reader = rosbag2_py.SequentialReader()
+reader.open(place, plain)
+speeds = []
+while reader.has_next():
+    topic, data, *_ = reader.read_next_ext()   # Jazzy and older: read_next()
+    speeds.append(deserialize_message(data, Float64).data)
+print(f'{len(speeds)} messages, {max(speeds)} at most')
 ```
+@end
+
+**Use two topics together**, for example the laser scan and the place where the robot was at that moment. The callback gets both when their time stamps are at most `slop` seconds apart:
+
+@code 1 ros2 launch kit_sim world.launch.py world:=room & python3 ~/pair.py
+@see to the nearest thing at x =
+```py ~/pair.py
+import rclpy
+from message_filters import ApproximateTimeSynchronizer, Subscriber
+from nav_msgs.msg import Odometry
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
+
+
+class Pair(Node):
+    def __init__(self):
+        super().__init__('pair')
+        scan = Subscriber(self, LaserScan, 'scan', qos_profile=qos_profile_sensor_data)
+        odom = Subscriber(self, Odometry, 'odom')
+        self.both = ApproximateTimeSynchronizer([scan, odom], 10, slop=0.05)
+        self.both.registerCallback(self.on_pair)
+
+    def on_pair(self, scan, odom):
+        near = min(scan.ranges)
+        x = odom.pose.pose.position.x
+        self.get_logger().info(f'{near:.2f} m to the nearest thing at x = {x:.2f}')
+
+
+rclpy.init()
+try:
+    rclpy.spin(Pair())
+except KeyboardInterrupt:
+    pass
+```
+@end
 
 **Call a service inside a callback.** Never spin in a callback: that blocks the node. Make the callback `async`, wait with `await`, and give the client a callback group of its own. Otherwise the answer waits for the callback, and the callback for the answer:
 

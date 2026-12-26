@@ -1,16 +1,22 @@
-// node tests/real/sim.mjs FOLDER [programs]   Writes the scenes for the real ROS 2, and the answers that
-// the simulated one gives to them. programs: only the Python programs with typical mistakes.
+// node tests/real/sim.mjs FOLDER [programs|modules]   Writes the scenes for the real ROS 2, and the answers that
+// the simulated one gives to them. programs: only the Python programs with typical mistakes. modules: only the
+// programs with modules beside rclpy.
 import { mkdir, writeFile } from 'node:fs/promises';
-import { Lab } from '../lab.mjs';
+import { Lab, pythonHost } from '../lab.mjs';
 import { FRESH } from './fresh.mjs';
-import { PROGRAMS, SECOND } from './programs.mjs';
+import { PROGRAMS, SECOND, THIRD } from './programs.mjs';
 import { SCENES as KNOWN } from './scenes.mjs';
 
-const SCENES = process.argv[3] === 'programs' ? [...PROGRAMS, ...SECOND] : [...KNOWN, ...FRESH];
+const SCENES = { programs: [...PROGRAMS, ...SECOND], modules: THIRD }[process.argv[3]] || [
+  ...KNOWN,
+  ...FRESH,
+];
 
 const dir = process.argv[2] || 'out';
 await mkdir(dir, { recursive: true });
 await writeFile(`${dir}/scenes.json`, JSON.stringify(SCENES));
+// The clock of this test runs much faster than a real one, so numpy has to be there before it starts.
+if (SCENES === THIRD) await (await pythonHost()).prepare({ source: 'import numpy' });
 const out = [];
 for (const s of SCENES) {
   const lab = await Lab.withPython();

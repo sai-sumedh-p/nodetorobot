@@ -167,6 +167,7 @@ class Process:
         self.packages = m.get('packages') or {}
         self.prefixes = m.get('prefixes') or []
         self.start = m.get('start')    # the start script of a package: spec, name, module, attr, path
+        self.bags = m.get('bags') or {}    # the recordings on the disk, if a program asks for them
         self.lacks = set(m.get('lacks') or [])    # modules that are not installed on this computer
         self.tasks = []
         self.alive = True
@@ -183,7 +184,8 @@ class Process:
         self.exit_hooks = []
 
 
-ROS_MODS = {'rclpy', 'launch', 'launch_ros', 'launch_xml', 'launch_testing', 'ament_index_python', 'tf2_ros', 'tf2_geometry_msgs', 'tf_transformations', 'nav2_simple_commander', 'rcl_interfaces', 'moveit', 'moveit_configs_utils'}
+ROS_MODS = {'rclpy', 'launch', 'launch_ros', 'launch_xml', 'launch_testing', 'ament_index_python', 'tf2_ros', 'tf2_geometry_msgs', 'tf_transformations', 'nav2_simple_commander', 'rcl_interfaces', 'moveit', 'moveit_configs_utils',
+            'message_filters', 'rosidl_runtime_py', 'sensor_msgs_py', 'rosbag2_py'}
 _hidden = {}
 
 
@@ -1357,6 +1359,8 @@ class RosGate(importlib.abc.MetaPathFinder):
     def find_spec(self, name, path, target=None):
         if cur is not None and (name.split('.')[0] in cur.lacks or not cur.ros and name.split('.')[0] in ROS_MODS):
             raise ModuleNotFoundError(f"No module named '{name.split('.')[0]}'", name=name)
+        if cur is not None and name.split('.')[0] == 'yaml':
+            cur.own.add(name)    # programs teach it types of their own, and the next program must not know them
         if name in RCLPY_ONLY:
             raise ImportError(f'the real ROS 2 has the module {name}, but this lab does not', name=name)
         return None
@@ -2674,8 +2678,14 @@ class QoSProfile:
         self.durability = DurabilityPolicy(durability) if durability is not None else DurabilityPolicy.VOLATILE
         self.lifespan = lifespan or Duration()
         self.deadline = deadline or Duration()
-        self.liveliness = LivelinessPolicy(liveliness) if liveliness is not None else LivelinessPolicy.AUTOMATIC
+        self.liveliness = LivelinessPolicy(liveliness) if liveliness is not None else LivelinessPolicy.SYSTEM_DEFAULT
         self.liveliness_lease_duration = liveliness_lease_duration or Duration()
+        self.avoid_ros_namespace_conventions = avoid_ros_namespace_conventions
+
+    def __eq__(self, other):
+        return isinstance(other, QoSProfile) and str(self) == str(other)
+
+    __hash__ = None
 
     def _wire(self):
         inf = lambda d: None if d is Infinite or d.nanoseconds == 0 else d.nanoseconds / 1e6  # noqa: E731
@@ -2686,8 +2696,9 @@ class QoSProfile:
             q['deadline'] = inf(self.deadline)
         return q
 
-    def __repr__(self):
-        return f'QoSProfile(history={self.history.name}, depth={self.depth}, reliability={self.reliability.name}, durability={self.durability.name})'
+    def __str__(self):
+        names = ('history', 'depth', 'reliability', 'durability', 'lifespan', 'deadline', 'liveliness', 'liveliness_lease_duration', 'avoid_ros_namespace_conventions')
+        return f"{type(self).__name__}({', '.join(f'{n}={getattr(self, n)}' for n in names)})"
 
 
 class QoSPolicyKind(IntEnum):
@@ -3636,8 +3647,8 @@ class Node:
             e = TypeError(f"""rclpy_resolve_name(): incompatible function arguments. The following argument types are supported:
     1. (arg0: rclpy::Node, arg1: str, arg2: bool, arg3: bool) -> str
 
-Invoked with: <rclpy._rclpy_pybind11.Node object at {id(self):#x}>, {name!r}, False, {kind != 'topic'}""")
-            raise _rt.inner(e, 'pub', 'pub_resolve', 'resolve')
+Invoked with: <rclpy._rclpy_pybind11.Node object at {id(self):#x}>, {name!r}, False, {kind not in ('topic', 'sub')}""")
+            raise _rt.inner(e, *(('sub_handle', 'sub_resolve') if kind == 'sub' else ('pub', 'pub_resolve')), 'resolve')
         why, at = _name_fault(name)
         whole = why and 'repeated' in why    # this is only seen in the complete name
         if whole and name[0] != '/':
@@ -7119,6 +7130,1980 @@ def trace(m):
         for n in list(rt.cur.own):
             sys.modules.pop(n, None)
     return {'steps': steps, 'texts': texts, 'out': out.getvalue(), 'error': error, 'path': path}
+#=== message_filters/__init__.py
+"""Filters for messages: two sensors whose messages belong together arrive in one callback."""
+import inspect
+import itertools
+from typing import Optional, Type, TypeVar, Union
+
+from rclpy.callback_groups import CallbackGroup
+from rclpy.clock import ROSClock
+from rclpy.duration import Duration
+from rclpy.event_handler import SubscriptionEventCallbacks
+from rclpy.logging import LoggingSeverity, get_logger
+from rclpy.node import Node
+from rclpy.qos import QoSProfile
+from rclpy.time import Time
+
+MsgT = TypeVar('MsgT')
+_NO_STAMP = ('can not use message filters messages without timestamp infomation when "allow_headerless" is disabled. '
+             'auto assign ROSTIME to headerless messages once enabling constructor option of "allow_headerless".')
+
+
+async def _each(waiting):
+    for w in waiting:
+        await w
+
+
+class SimpleFilter:
+    def __init__(self):
+        self.callbacks = {}
+
+    def registerCallback(self, cb, *args):
+        conn = len(self.callbacks)
+        self.callbacks[conn] = (cb, args)
+        return conn
+
+    def unregisterCallback(self, conn):
+        del self.callbacks[conn]
+
+    def signalMessage(self, *msg):
+        done = [cb(*(msg + args)) for cb, args in list(self.callbacks.values())]
+        waiting = [x for x in done if inspect.isawaitable(x)]
+        return _each(waiting) if waiting else None
+
+
+class Subscriber(SimpleFilter):
+    def __init__(self, node: Node, msg_type: Type[MsgT], topic: str, qos_profile: Union[QoSProfile, int] = QoSProfile(depth=10), *,
+                 callback_group: Optional[CallbackGroup] = None, event_callbacks: Optional[SubscriptionEventCallbacks] = None, qos_overriding_options=None, raw: bool = False,
+                 content_filter_options=None) -> None:
+        SimpleFilter.__init__(self)
+        self.node = node
+        self.topic = topic
+        self.sub = self.node.create_subscription(msg_type, topic, self.callback, qos_profile, callback_group=callback_group, event_callbacks=event_callbacks, raw=raw)
+
+    def callback(self, msg):
+        return self.signalMessage(msg)
+
+    def getTopic(self):
+        return self.topic
+
+    def __getattr__(self, key):
+        if key == 'sub':
+            raise AttributeError(key)
+        return self.sub.__getattribute__(key)
+
+
+def _stamp(msg, name, headerless, arrival=False):
+    """When a message was made: from its header, or from the clock if that is allowed. None: it cannot be used."""
+    if not hasattr(msg, 'header') or not hasattr(msg.header, 'stamp'):
+        if not headerless:
+            log = get_logger(name)
+            log.set_level(LoggingSeverity.INFO)
+            log.warning(_NO_STAMP)
+            return None
+        return ROSClock().now()
+    return ROSClock().now() if arrival else Time.from_msg(msg.header.stamp)
+
+
+class Cache(SimpleFilter):
+    """Keeps the last messages, and finds them by time."""
+
+    def __init__(self, f, cache_size=1, allow_headerless=False):
+        SimpleFilter.__init__(self)
+        self.connectInput(f)
+        self.cache_size = cache_size
+        self.cache_msgs = []
+        self.cache_times = []
+        self.allow_headerless = allow_headerless
+
+    def connectInput(self, f):
+        self.incoming_connection = f.registerCallback(self.add)
+
+    def add(self, msg):
+        stamp = _stamp(msg, 'message_filters_cache', self.allow_headerless)
+        if stamp is None:
+            return None
+        while len(self.cache_msgs) >= self.cache_size:
+            del self.cache_msgs[0]
+            del self.cache_times[0]
+        self.cache_msgs.append(msg)
+        self.cache_times.append(stamp)
+        return self.signalMessage(msg)
+
+    def getInterval(self, from_stamp, to_stamp):
+        return [m for m, t in zip(self.cache_msgs, self.cache_times) if t >= from_stamp and t <= to_stamp]
+
+    def getElemAfterTime(self, stamp):
+        return next((m for m, t in zip(self.cache_msgs, self.cache_times) if t >= stamp), None)
+
+    def getElemBeforeTime(self, stamp):
+        older = [m for m, t in zip(self.cache_msgs, self.cache_times) if t <= stamp]
+        return older[-1] if older else None
+
+    def getLatestTime(self):
+        return self.cache_times[-1] if self.cache_times else None
+
+    def getOldestTime(self):
+        return self.cache_times[0] if self.cache_times else None
+
+    def getLast(self):
+        return None if self.getLatestTime() is None else self.getElemAfterTime(self.getLatestTime())
+
+
+def _keep(queue, key, msg, most):
+    queue[key] = msg
+    while len(queue) > most:
+        del queue[min(queue)]
+
+
+class TimeSynchronizer(SimpleFilter):
+    """Calls back with one message of every topic that have exactly the same stamp."""
+
+    def __init__(self, fs, queue_size):
+        SimpleFilter.__init__(self)
+        self.connectInput(fs)
+        self.queue_size = queue_size
+
+    def connectInput(self, fs):
+        self.queues = [{} for f in fs]
+        self.input_connections = [f.registerCallback(self.add, q, i) for i, (f, q) in enumerate(zip(fs, self.queues))]
+
+    def add(self, msg, my_queue, my_queue_index=None):
+        _keep(my_queue, Time.from_msg(msg.header.stamp).nanoseconds, msg, self.queue_size)
+        waiting = []
+        for t in sorted(set.intersection(*(set(q) for q in self.queues))):
+            waiting.append(self.signalMessage(*[q.pop(t) for q in self.queues]))
+        waiting = [w for w in waiting if w is not None]
+        return _each(waiting) if waiting else None
+
+
+class ApproximateTimeSynchronizer(TimeSynchronizer):
+    """Calls back with one message of every topic whose stamps are no more than slop seconds apart."""
+
+    def __init__(self, fs, queue_size, slop, queue_offset=False, allow_headerless=False, sync_arrival_time=False):
+        TimeSynchronizer.__init__(self, fs, queue_size)
+        self.slop = Duration(seconds=slop)
+        self.allow_headerless = allow_headerless
+        self.sync_arrival_time = sync_arrival_time
+
+    def add(self, msg, my_queue, my_queue_index=None):
+        stamp = _stamp(msg, 'message_filters_approx', self.allow_headerless, self.sync_arrival_time)
+        if stamp is None:
+            return None
+        now, slop = stamp.nanoseconds, self.slop.nanoseconds
+        _keep(my_queue, now, msg, self.queue_size)
+        near = []
+        for i, q in enumerate(self.queues):
+            times = [now] if i == my_queue_index else sorted((t for t in q if abs(t - now) <= slop), key=lambda t: abs(t - now))
+            if not times:
+                return None
+            near.append(times)
+        for times in itertools.product(*near):
+            if max(times) - min(times) < slop and all(t in q for t, q in zip(times, self.queues)):
+                return self.signalMessage(*[q.pop(t) for t, q in zip(times, self.queues)])
+        return None
+
+
+def __getattr__(name):
+    if name in ('Chain', 'TimeSequencer', 'LatestTimeSynchronizer'):
+        raise AttributeError(f'the real ROS 2 has message_filters.{name}, but this lab does not')
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+
+
+#=== rosidl_runtime_py/__init__.py
+"""Messages as text, and messages by their name."""
+from .convert import get_message_slot_types, message_to_csv, message_to_ordereddict, message_to_yaml
+from .set_message import set_message_fields
+#=== rosidl_runtime_py/utilities.py
+"""Finds the class of a message, a service or an action by its name."""
+import importlib
+
+
+def get_interface(identifier):
+    parts = identifier.split('/')
+    if len(parts) == 2:
+        parts.insert(1, 'msg')
+    return getattr(importlib.import_module('.'.join(parts[:-1])), parts[-1])
+
+
+def is_message(interface):
+    return getattr(interface, '_fields', None) is not None and not is_service(interface) and not is_action(interface)
+
+
+def is_service(interface):
+    return hasattr(interface, 'Request') and hasattr(interface, 'Response')
+
+
+def is_action(interface):
+    return hasattr(interface, 'Goal') and hasattr(interface, 'Result') and hasattr(interface, 'Feedback')
+
+
+def _get(identifier, is_one, what):
+    interface = get_interface(identifier)
+    if not is_one(interface):
+        raise ValueError(f"Expected '{identifier}' to be {what}")
+    return interface
+
+
+def get_message(identifier):
+    return _get(identifier, is_message, 'a message')
+
+
+def get_service(identifier):
+    return _get(identifier, is_service, 'a service')
+
+
+def get_action(identifier):
+    return _get(identifier, is_action, 'an action')
+
+
+#=== rosidl_runtime_py/convert.py
+"""Messages as dictionaries, YAML and CSV."""
+import array
+from collections import OrderedDict
+
+_PY = {'bool': 'boolean', 'byte': 'octet', 'char': 'uint8', 'float32': 'float', 'float64': 'double', 'string': 'string', 'wstring': 'wstring'}
+
+
+def get_message_slot_types(msg):
+    return OrderedDict((f['name'], f['type']) for f in msg._fields)
+
+
+def _short(text, most):
+    return text if most is None or len(text) <= most else text[:most] + '...'
+
+
+def _plain(value, kind, truncate_length, no_arr, no_str):
+    more = (truncate_length, no_arr, no_str)
+    if isinstance(value, bytes):
+        return _short(''.join(chr(c) for c in value), truncate_length)
+    if isinstance(value, str):
+        return f'<string length: <{len(value)}>>' if no_str else _short(value, truncate_length)
+    if isinstance(value, (list, tuple, array.array)) or type(value).__name__ == 'ndarray':
+        if no_arr:
+            return f'<sequence type: {_PY.get(kind, kind)}, length: {len(value)}>'
+        cut = truncate_length is not None and len(value) > truncate_length
+        out = [_plain(v, kind, *more) for v in (value[:truncate_length] if cut else value)]
+        return [*out, '...'] if cut else out
+    if hasattr(value, '_fields'):
+        return message_to_ordereddict(value, truncate_length=truncate_length, no_arr=no_arr, no_str=no_str)
+    return value.item() if type(value).__module__ == 'numpy' else value
+
+
+def message_to_ordereddict(msg, *, truncate_length=None, no_arr=False, no_str=False):
+    return OrderedDict((f['name'], _plain(getattr(msg, f['name']), f['type'], truncate_length, no_arr, no_str)) for f in msg._fields)
+
+
+def message_to_yaml(msg, *, truncate_length=None, no_arr=False, no_str=False, flow_style=False):
+    import yaml
+
+    class Dumper(yaml.Dumper):
+        pass
+
+    def fields(dumper, data):
+        n = dumper.represent_mapping('tag:yaml.org,2002:map', data)
+        n.flow_style = False    # the flow style is only for lists
+        return n
+    Dumper.add_representer(OrderedDict, fields)
+    d = message_to_ordereddict(msg, truncate_length=truncate_length, no_arr=no_arr, no_str=no_str)
+    return yaml.dump(d, Dumper=Dumper, allow_unicode=True, width=float('inf'), default_flow_style=flow_style, sort_keys=False)
+
+
+def message_to_csv(msg, *, truncate_length=None, no_arr=False, no_str=False):
+    def text(v):
+        if isinstance(v, dict):
+            return ','.join(text(x) for x in v.values())
+        return ','.join(text(x) for x in v) if isinstance(v, list) else str(v)
+    return text(message_to_ordereddict(msg, truncate_length=truncate_length, no_arr=no_arr, no_str=no_str))
+
+
+#=== rosidl_runtime_py/set_message.py
+"""Fills a message from a dictionary."""
+import array
+
+
+def set_message_fields(msg, values, expand_header_auto=False, expand_time_now=False):
+    import n2r_msgs
+    later = []
+    try:
+        items = values.items()
+    except AttributeError:
+        raise TypeError(f"Value '{values}' is expected to be a dictionary but is a {type(values).__name__}") from None
+    for name, value in items:
+        old = getattr(msg, name)
+        field = next(f for f in msg._fields if f['name'] == name)
+        kind = field['type']
+        if field.get('arr'):
+            if kind in n2r_msgs.CODE:
+                value = array.array(n2r_msgs.CODE[kind], value)
+            elif '/' in kind:
+                rows = []
+                for v in value:
+                    one = n2r_msgs.get(kind)()
+                    later += set_message_fields(one, v, expand_header_auto, expand_time_now) or []
+                    rows.append(one)
+                value = rows
+            else:
+                value = [type(old[0])(v) if len(old) else v for v in value]
+        elif hasattr(old, '_fields'):
+            if expand_header_auto and kind == 'std_msgs/msg/Header' and value == 'auto':
+                later.append(lambda stamp, h=old: setattr(h, 'stamp', stamp))
+                continue
+            if expand_time_now and kind == 'builtin_interfaces/msg/Time' and value == 'now':
+                later.append(lambda stamp, m=msg, n=name: setattr(m, n, stamp))
+                continue
+            later += set_message_fields(old, value, expand_header_auto, expand_time_now) or []
+            continue
+        elif isinstance(old, bytes):
+            value = value if isinstance(value, bytes) else bytes([int(value)])
+        elif not isinstance(value, type(old)):
+            value = type(old)(value)
+        setattr(msg, name, value)
+    return later
+
+
+#=== sensor_msgs_py/__init__.py
+#=== sensor_msgs_py/numpy_compat.py
+from numpy.lib.recfunctions import structured_to_unstructured, unstructured_to_structured
+#=== sensor_msgs_py/point_cloud2.py
+"""Point clouds as arrays of numpy, and back."""
+import array
+import sys
+from collections import namedtuple
+
+import numpy as np
+from numpy.lib.recfunctions import structured_to_unstructured, unstructured_to_structured
+from sensor_msgs.msg import PointCloud2, PointField
+
+_DATATYPES = {PointField.INT8: np.dtype(np.int8), PointField.UINT8: np.dtype(np.uint8), PointField.INT16: np.dtype(np.int16), PointField.UINT16: np.dtype(np.uint16),
+              PointField.INT32: np.dtype(np.int32), PointField.UINT32: np.dtype(np.uint32), PointField.FLOAT32: np.dtype(np.float32), PointField.FLOAT64: np.dtype(np.float64)}
+DUMMY_FIELD_PREFIX = 'unnamed_field'
+
+
+def dtype_from_fields(fields, point_step=None):
+    names, offsets, kinds = [], [], []
+    for i, f in enumerate(fields):
+        kind = _DATATYPES[f.datatype]
+        name = f'{DUMMY_FIELD_PREFIX}_{i}' if f.name == '' else f.name
+        assert f.count > 0, "Can't process fields with count = 0."
+        for a in range(f.count):
+            names.append(f'{name}_{a}' if f.count > 1 else name)
+            assert names[-1] not in names[:-1], 'Duplicate field names are not allowed!'
+            offsets.append(f.offset + a * kind.itemsize)
+            kinds.append(kind.str)
+    form = {'names': names, 'formats': kinds, 'offsets': offsets}
+    if point_step is not None:
+        form['itemsize'] = point_step
+    return np.dtype(form)
+
+
+def read_points(cloud, field_names=None, skip_nans=False, uvs=None, reshape_organized_cloud=False):
+    assert isinstance(cloud, PointCloud2), 'Cloud is not a sensor_msgs.msg.PointCloud2'
+    points = np.ndarray(shape=(cloud.width * cloud.height,), dtype=dtype_from_fields(cloud.fields, point_step=cloud.point_step), buffer=bytearray(cloud.data))
+    if field_names is not None:
+        assert all(n in points.dtype.names for n in field_names), 'Requests field is not in the fields of the PointCloud!'
+        points = points[list(field_names)]
+    if bool(sys.byteorder != 'little') != bool(cloud.is_bigendian):
+        points = points.byteswap(inplace=True)
+    if skip_nans and not cloud.is_dense:
+        fine = np.ones(len(points), dtype=bool)
+        for n in points.dtype.names:
+            fine = np.logical_and(fine, ~np.isnan(points[n]))
+        points = points[fine]
+    if uvs is not None:
+        if not isinstance(uvs, np.ndarray):
+            uvs = np.fromiter(uvs, int)
+        points = points[uvs]
+    if reshape_organized_cloud and cloud.height > 1:
+        points = points.reshape(cloud.width, cloud.height)
+    return points
+
+
+def read_points_numpy(cloud, field_names=None, skip_nans=False, uvs=None, reshape_organized_cloud=False):
+    assert all(cloud.fields[0].datatype == f.datatype for f in cloud.fields[1:] if field_names is None or f.name in field_names), 'All fields need to have the same datatype. Use `read_points()` otherwise.'
+    return structured_to_unstructured(read_points(cloud, field_names=field_names, skip_nans=skip_nans, uvs=uvs, reshape_organized_cloud=reshape_organized_cloud))
+
+
+def read_points_list(cloud, field_names=None, skip_nans=False, uvs=None):
+    assert isinstance(cloud, PointCloud2), 'cloud is not a sensor_msgs.msg.PointCloud2'
+    if field_names is None:
+        field_names = [f.name for f in cloud.fields]
+    Point = namedtuple('Point', field_names)
+    return [Point._make(p) for p in read_points(cloud, field_names, skip_nans, uvs)]
+
+
+def create_cloud(header, fields, points, step=None):
+    kind = dtype_from_fields(fields, point_step=step)
+    if isinstance(points, np.ndarray):
+        if points.dtype.names is None:
+            assert all(fields[0].datatype == f.datatype for f in fields[1:]), 'All fields need to have the same datatype. Pass a structured NumPy array with multiple dtypes otherwise.'
+            points = unstructured_to_structured(points, dtype=kind)
+        else:
+            assert points.dtype == kind, 'PointFields and structured NumPy array dtype do not match for all fields! Check their field order, names and types.'
+    else:
+        points = np.array(list(map(tuple, points)), dtype=kind)
+    assert len(points.shape) <= 2, 'Too many dimensions for organized cloud! Points can only be organized in max. two dimensional space'
+    width = points.shape[0]
+    cloud = PointCloud2(header=header, height=points.shape[1] if len(points.shape) == 2 else 1, width=width, is_dense=False, is_bigendian=sys.byteorder != 'little', fields=fields,
+                        point_step=points.dtype.itemsize, row_step=points.dtype.itemsize * width)
+    cloud.data = array.array('B', points.tobytes())
+    return cloud
+
+
+def create_cloud_xyz32(header, points):
+    return create_cloud(header, [PointField(name=n, offset=4 * i, datatype=PointField.FLOAT32, count=1) for i, n in enumerate('xyz')], points)
+
+
+def create_cloud_xyzrgb32(header, points):
+    fields = [PointField(name=n, offset=4 * i, datatype=PointField.FLOAT32, count=1) for i, n in enumerate('xyz')]
+    return create_cloud(header, [*fields, PointField(name='rgb', offset=12, datatype=PointField.UINT32, count=1)], points)
+
+
+#=== rosbag2_py/__init__.py
+"""Recordings: writes and reads the same bags as the command ros2 bag."""
+import os
+import warnings
+
+import n2r_msgs as _msgs
+import n2r_rt as _rt
+from rclpy.clock_type import ClockType
+from rclpy.duration import Duration
+from rclpy.logging import get_logger
+from rclpy.serialization import deserialize_message, serialize_message
+from rclpy.time import Time
+
+
+class _Record:
+    """Settings with names, as the C++ side has them."""
+    _kinds = ()    # (name, how a signature shows its type, the value without a word)
+
+    def __init__(self, *args, **kw):
+        names = [k[0] for k in self._kinds]
+        given = dict(zip(names, args))
+        need = [k[0] for k in self._kinds if len(k) == 2]
+        if len(args) > len(names) or set(kw) - set(names) or set(kw) & set(given) or any(n not in given and n not in kw for n in need):
+            sign = ', '.join(f'{k[0]}: {k[1]}' + (f' = {k[2]!r}' if len(k) > 2 else '') for k in self._kinds)
+            said = ', '.join([*(repr(a) for a in args), *(['kwargs: ' + ', '.join(f'{k}={v!r}' for k, v in kw.items())] if kw else [])])
+            raise TypeError(f'__init__(): incompatible constructor arguments. The following argument types are supported:\n    1. rosbag2_py._storage.{type(self).__name__}({sign})\n\nInvoked with: {said}')
+        for k in self._kinds:
+            v = given.get(k[0], kw.get(k[0], k[2] if len(k) > 2 else None))
+            setattr(self, k[0], list(v) if isinstance(v, list) else v)
+
+    def __eq__(self, other):
+        return type(self) is type(other) and vars(self) == vars(other)
+
+    __hash__ = None
+
+
+class StorageOptions(_Record):
+    _kinds = (('uri', 'str'), ('storage_id', 'str', ''), ('max_bagfile_size', 'typing.SupportsInt', 0), ('max_bagfile_duration', 'typing.SupportsInt', 0), ('max_cache_size', 'typing.SupportsInt', 104857600),
+              ('storage_preset_profile', 'str', ''), ('storage_config_uri', 'str', ''), ('snapshot_mode', 'bool', False), ('start_time_ns', 'typing.SupportsInt', -1),
+              ('end_time_ns', 'typing.SupportsInt', -1), ('custom_data', 'collections.abc.Mapping[str, str]', None))
+
+
+class ConverterOptions(_Record):
+    _kinds = (('input_serialization_format', 'str', ''), ('output_serialization_format', 'str', ''))
+
+
+class TopicMetadata(_Record):
+    _kinds = (('id', 'typing.SupportsInt'), ('name', 'str'), ('type', 'str'), ('serialization_format', 'str'), ('offered_qos_profiles', 'collections.abc.Sequence[rosbag2_py._storage.QoS]', []),
+              ('type_description_hash', 'str', ''))
+
+
+class StorageFilter(_Record):
+    _kinds = (('topics', 'collections.abc.Sequence[str]', []), ('regex', 'str', ''), ('exclude_topics', 'collections.abc.Sequence[str]', []))
+
+
+class TopicInformation(_Record):
+    _kinds = (('topic_metadata', 'rosbag2_py._storage.TopicMetadata'), ('message_count', 'typing.SupportsInt', 0))
+
+
+class BagMetadata(_Record):
+    _kinds = (('version', 'typing.SupportsInt', 9), ('bag_size', 'typing.SupportsInt', 0), ('storage_identifier', 'str', ''), ('relative_file_paths', 'collections.abc.Sequence[str]', []),
+              ('duration', 'object', None), ('starting_time', 'object', None), ('message_count', 'typing.SupportsInt', 0), ('topics_with_message_count', 'collections.abc.Sequence', []),
+              ('compression_format', 'str', ''), ('compression_mode', 'str', ''), ('ros_distro', 'str', 'lyrical'))
+
+
+def _place(uri):
+    """The bag at this place. The programs of this process know all bags that lay on the disk when it began."""
+    path = os.path.abspath(uri)
+    bags = _rt.cur.bags
+    b = bags.get(path) or next((b for d, b in bags.items() if f"{d}/{b['file']}" == path), None)
+    return b and {**b, 'topics': sorted(b['topics'])}
+
+
+class SequentialWriter:
+    def __init__(self):
+        self._uri = None
+        self._topics = {}
+        self._rows = []
+
+    def open(self, storage_options, converter_options=None):
+        path = os.path.abspath(storage_options.uri)
+        if os.path.exists(path) or path in _rt.cur.bags:
+            raise RuntimeError(f"Bag directory already exists ({storage_options.uri}), can't overwrite existing bag")
+        self._uri = path
+        os.makedirs(path)
+        _rt.post('ask', id=0, what='rosbag', call='make', uri=path)
+        _rt.cur.exit_hooks.append(self.close)    # a program that ends closes its bags
+
+    def _open(self):
+        if self._uri is None:
+            raise RuntimeError('Bag is not open. Call open() before writing.')
+
+    def create_topic(self, topic):
+        self._open()
+        self._topics.setdefault(topic.name, topic)
+
+    def remove_topic(self, topic):
+        self._topics.pop(topic.name, None)
+
+    def write(self, topic_name, message, time_stamp, *more):
+        self._open()
+        if topic_name not in self._topics:
+            raise RuntimeError(f"Failed to write on topic '{topic_name}'. Call create_topic() before first write.")
+        kind = self._topics[topic_name].type
+        self._rows.append([topic_name, str(int(time_stamp)), _msgs.to_wire(deserialize_message(message, _msgs.get(kind))), len(message)])
+
+    def close(self):
+        if self._uri is None:
+            return
+        kinds = [[t.name, t.type] for t in self._topics.values()]
+        _rt.post('ask', id=0, what='rosbag', call='save', uri=self._uri, topics=kinds, rows=self._rows)
+        # The same program may read it again.
+        _rt.cur.bags[self._uri] = {'topics': [[*k, sum(r[0] == k[0] for r in self._rows)] for k in kinds], 'rows': [r[:3] for r in self._rows], 'bytes': 1100 + sum(r[3] + 31 for r in self._rows),
+                                   'file': f'0_{os.path.basename(self._uri)}.mcap'}
+        self._uri = None
+
+    def take_snapshot(self):
+        return False
+
+    def split_bagfile(self):
+        pass
+
+
+class SequentialReader:
+    def __init__(self):
+        self._bag = None
+        self._filter = None
+
+    def open(self, storage_options, converter_options=None):
+        self._bag = _place(storage_options.uri)
+        if self._bag is None:
+            log = get_logger('rosbag2_storage')
+            kind = storage_options.storage_id
+            if kind:
+                log.error(f"Could not open '{storage_options.uri}' with '{kind}'. Error: No such file or directory")
+                log.error(f"Could not load/open plugin with storage id: '{kind}'")
+            log.info("Available storage plugins: 'sqlite3', 'mcap', ")
+            raise RuntimeError(f'No storage could be initialized for the input URI: {storage_options.uri}')
+        self._types = {n: t for n, t, _ in self._bag['topics']}
+        self._rows = sorted(self._bag['rows'], key=lambda r: int(r[1]))
+        self._at = 0
+
+    def open_uri(self, uri):
+        self.open(StorageOptions(uri=uri))
+
+    def _find(self):
+        if self._bag is None:
+            raise RuntimeError('Bag is not open. Call open() before reading.')
+        while self._at < len(self._rows) and not self._wanted(self._rows[self._at][0]):
+            self._at += 1
+        return self._at < len(self._rows)
+
+    def _wanted(self, name):
+        import re
+        f = self._filter
+        if f is None:
+            return True
+        near = {name, name.lstrip('/')}
+        if near & set(f.exclude_topics):
+            return False
+        return not f.topics and not f.regex or bool(near & {x.lstrip('/') for x in f.topics}) or bool(f.regex and re.fullmatch(f.regex, name))
+
+    def has_next(self):
+        return self._find()
+
+    def read_next_ext(self):
+        """(topic, data, when it arrived, when it was sent), both in nanoseconds."""
+        if not self._find():
+            raise RuntimeError('Bag is at end. No next message.')
+        name, t, wire = self._rows[self._at]
+        self._at += 1
+        return name, serialize_message(_msgs.from_wire(self._types[name], wire)), int(t), int(t)
+
+    def read_next(self):
+        warnings.warn('Use read_next_ext() which returns both send and receive timestamps instead of just receive timestamp.', DeprecationWarning, stacklevel=2)
+        return self.read_next_ext()[:3]
+
+    def seek(self, timestamp):
+        self._find()
+        self._at = next((i for i, r in enumerate(self._rows) if int(r[1]) >= int(timestamp)), len(self._rows))
+
+    def set_filter(self, storage_filter):
+        self._filter = storage_filter
+
+    def reset_filter(self):
+        self._filter = None
+
+    def set_read_order(self, read_order):
+        return True
+
+    def get_all_topics_and_types(self):
+        self._find()
+        return [TopicMetadata(id=i, name=n, type=t, serialization_format='cdr') for i, (n, t, _) in enumerate(self._bag['topics'])]
+
+    def get_metadata(self):
+        self._find()
+        return _facts(self._bag)
+
+    def close(self):
+        self._bag = None
+
+
+SequentialCompressionReader, SequentialCompressionWriter = SequentialReader, SequentialWriter
+
+
+def _facts(b):
+    times = [int(r[1]) for r in b['rows']] or [0]
+    return BagMetadata(version=9, bag_size=b['bytes'], storage_identifier='mcap', relative_file_paths=[b['file']], duration=Duration(nanoseconds=max(times) - min(times)),
+                       starting_time=Time(nanoseconds=min(times), clock_type=ClockType.SYSTEM_TIME), message_count=len(b['rows']),
+                       topics_with_message_count=[TopicInformation(topic_metadata=TopicMetadata(id=i, name=n, type=t, serialization_format='cdr'), message_count=c) for i, (n, t, c) in enumerate(b['topics'])])
+
+
+class Info:
+    def read_metadata(self, uri, storage_id=''):
+        b = _place(uri)
+        if b is None:
+            raise RuntimeError(f'No storage could be initialized for the input URI: {uri}')
+        return _facts(b)
+
+
+def get_registered_readers():
+    return {'mcap', 'sqlite3'}
+
+
+def get_registered_writers():
+    return {'mcap', 'sqlite3'}
+
+
+def get_default_storage_id():
+    return 'mcap'
+
+
+def __getattr__(name):
+    if name in ('Player', 'Recorder', 'RecordOptions', 'PlayOptions', 'Reindexer', 'bag_rewrite', 'MetadataIo'):
+        raise AttributeError(f'the real ROS 2 has rosbag2_py.{name}, but this lab does not')
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+#=== yaml/__init__.py
+"""YAML, as the package PyYAML reads and writes it (YAML 1.1). Written for this lab after the behaviour
+of PyYAML by Kirill Simonov and the YAML team, so that programs and launch files find what they need."""
+import collections
+import collections.abc
+import datetime
+import re
+
+__version__ = '6.0.3'
+__with_libyaml__ = False
+_END = '\0\r\n\x85\u2028\u2029'
+_GAP = _END + ' \t'
+
+
+class Mark:
+    def __init__(self, name, index, line, column, buffer):
+        self.name, self.index, self.line, self.column, self.buffer = name, index, line, column, buffer
+
+    def get_snippet(self, indent=4, max_length=75):
+        if self.buffer is None:
+            return None
+        head = tail = ''
+        a = b = self.index
+        while a > 0 and self.buffer[a - 1] not in _END:
+            a -= 1
+            if self.index - a > max_length / 2 - 1:
+                head = ' ... '
+                a += 5
+                break
+        while b < len(self.buffer) and self.buffer[b] not in _END:
+            b += 1
+            if b - self.index > max_length / 2 - 1:
+                tail = ' ... '
+                b -= 5
+                break
+        return ' ' * indent + head + self.buffer[a:b] + tail + '\n' + ' ' * (indent + self.index - a + len(head)) + '^'
+
+    def __str__(self):
+        text = f'  in "{self.name}", line {self.line + 1}, column {self.column + 1}'
+        s = self.get_snippet()
+        return text if s is None else f'{text}:\n{s}'
+
+
+class YAMLError(Exception):
+    pass
+
+
+class MarkedYAMLError(YAMLError):
+    def __init__(self, context=None, context_mark=None, problem=None, problem_mark=None, note=None):
+        self.context, self.context_mark, self.problem, self.problem_mark, self.note = context, context_mark, problem, problem_mark, note
+
+    def __str__(self):
+        a, b = self.context_mark, self.problem_mark
+        same = a is not None and b is not None and self.problem is not None and (a.name, a.line, a.column) == (b.name, b.line, b.column)
+        return '\n'.join(str(x) for x in (self.context, None if same else a, self.problem, b, self.note) if x is not None)
+
+
+def _kind(name, module):
+    c = type(name, (MarkedYAMLError,), {'__module__': module})
+    return c
+
+
+ScannerError = _kind('ScannerError', 'yaml.scanner')
+ParserError = _kind('ParserError', 'yaml.parser')
+ComposerError = _kind('ComposerError', 'yaml.composer')
+ConstructorError = _kind('ConstructorError', 'yaml.constructor')
+RepresenterError = type('RepresenterError', (YAMLError,), {'__module__': 'yaml.representer'})
+ReaderError = type('ReaderError', (YAMLError,), {'__module__': 'yaml.reader'})
+
+Token = collections.namedtuple('Token', 'id value start end plain')
+Node = collections.namedtuple('Node', 'kind tag value start plain')
+_Key = collections.namedtuple('_Key', 'number required index line column mark')
+
+
+class _Scanner:
+    """Cuts the text into tokens. In YAML the indentation counts, so blocks get a beginning and an end."""
+
+    def __init__(self, text, name, shown):
+        self.text = text.lstrip('\ufeff').replace('\r\n', '\n') + '\0'
+        self.name, self.shown = name, shown
+        self.i = self.line = self.col = 0
+        self.indent, self.indents = -1, []
+        self.flow = 0
+        self.may_key = True
+        self.keys = {}
+        self.queue, self.taken = [], 0
+        self.done = False
+
+    # ---- the text ----
+    def at(self, k=0):
+        k += self.i
+        return self.text[k] if k < len(self.text) else '\0'
+
+    def go(self, n=1):
+        for _ in range(n):
+            c = self.text[self.i]
+            self.i += 1
+            if c in '\n\r\x85\u2028\u2029':
+                self.line += 1
+                self.col = 0
+            else:
+                self.col += 1
+
+    def mark(self):
+        return Mark(self.name, self.i, self.line, self.col, self.text if self.shown else None)
+
+    # ---- the tokens ----
+    def peek(self):
+        while self._hungry():
+            self._fetch()
+        return self.queue[0] if self.queue else None
+
+    def next(self):
+        t = self.peek()
+        self.queue.pop(0)
+        self.taken += 1
+        return t
+
+    def _hungry(self):
+        if self.done:
+            return False
+        if not self.queue:
+            return True
+        self._stale()
+        return bool(self.keys) and min(k.number for k in self.keys.values()) == self.taken
+
+    def _put(self, id_, value=None, start=None, end=None, plain=False, place=None):
+        t = Token(id_, value, start, end or start, plain)
+        self.queue.insert(len(self.queue) if place is None else place, t)
+
+    def _stale(self):
+        for level, k in list(self.keys.items()):
+            if k.line != self.line or self.i - k.index > 1024:
+                if k.required:
+                    raise ScannerError('while scanning a simple key', k.mark, "could not find expected ':'", self.mark())
+                del self.keys[level]
+
+    def _drop_key(self):
+        k = self.keys.pop(self.flow, None)
+        if k and k.required:
+            raise ScannerError('while scanning a simple key', k.mark, "could not find expected ':'", self.mark())
+
+    def _save_key(self):
+        if self.may_key:
+            self._drop_key()
+            self.keys[self.flow] = _Key(self.taken + len(self.queue), not self.flow and self.indent == self.col, self.i, self.line, self.col, self.mark())
+
+    def _unwind(self, col):
+        while not self.flow and self.indent > col:
+            self.indent = self.indents.pop()
+            self._put('<block end>', start=self.mark())
+
+    def _deeper(self, col):
+        if self.indent >= col:
+            return False
+        self.indents.append(self.indent)
+        self.indent = col
+        return True
+
+    def _skip(self):
+        while True:
+            while self.at() == ' ':
+                self.go()
+            if self.at() == '#':
+                while self.at() not in _END:
+                    self.go()
+            if self.at() == '\0' or self.at() not in _END:
+                return
+            self.go()
+            if not self.flow:
+                self.may_key = True
+
+    def _fetch(self):
+        self._skip()
+        self._stale()
+        self._unwind(self.col)
+        c, after, here = self.at(), self.at(1), self.mark()
+        three = self.text[self.i:self.i + 3]
+        if c == '\0':
+            self._unwind(-1)
+            self._drop_key()
+            self.may_key = False
+            self.keys = {}
+            self._put('<stream end>', start=here)
+            self.done = True
+        elif self.col == 0 and c == '%':
+            self._unwind(-1)
+            self._drop_key()
+            self.may_key = False
+            self.go()
+            if not (self.at().isalnum() or self.at() in '-_'):
+                raise ScannerError('while scanning a directive', here, f'expected alphabetic or numeric character, but found {self.at()!r}', self.mark())
+            while self.at() not in _END:
+                self.go()
+            if self.at() != '\0':
+                self.go()
+        elif self.col == 0 and three in ('---', '...') and self.at(3) in _GAP:
+            self._unwind(-1)
+            self._drop_key()
+            self.may_key = False
+            self.go(3)
+            self._put('<document start>' if c == '-' else '<document end>', start=here, end=self.mark())
+        elif c in '[{':
+            self._save_key()
+            self.flow += 1
+            self.may_key = True
+            self._one(c, here)
+        elif c in ']}':
+            self._drop_key()
+            self.flow = max(0, self.flow - 1)
+            self.may_key = False
+            self._one(c, here)
+        elif c == ',':
+            self.may_key = True
+            self._drop_key()
+            self._one(c, here)
+        elif c == '-' and after in _GAP:
+            if not self.flow:
+                if not self.may_key:
+                    raise ScannerError(None, None, 'sequence entries are not allowed here', here)
+                if self._deeper(self.col):
+                    self._put('<block sequence start>', start=here)
+            self.may_key = True
+            self._drop_key()
+            self._one(c, here)
+        elif c == '?' and (self.flow or after in _GAP):
+            if not self.flow:
+                if not self.may_key:
+                    raise ScannerError(None, None, 'mapping keys are not allowed here', here)
+                if self._deeper(self.col):
+                    self._put('<block mapping start>', start=here)
+            self.may_key = not self.flow
+            self._drop_key()
+            self._one(c, here)
+        elif c == ':' and (self.flow or after in _GAP):
+            k = self.keys.pop(self.flow, None)
+            if k:
+                place = k.number - self.taken
+                self._put('?', start=k.mark, place=place)
+                if not self.flow and self._deeper(k.column):
+                    self._put('<block mapping start>', start=k.mark, place=place)
+                self.may_key = False
+            else:
+                if not self.flow:
+                    if not self.may_key:
+                        raise ScannerError(None, None, 'mapping values are not allowed here', here)
+                    if self._deeper(self.col):
+                        self._put('<block mapping start>', start=here)
+                self.may_key = not self.flow
+                self._drop_key()
+            self._one(c, here)
+        elif c in '*&':
+            self._save_key()
+            self.may_key = False
+            self.go()
+            n = 0
+            while self.at(n).isalnum() or self.at(n) in '-_':
+                n += 1
+            what = 'alias' if c == '*' else 'anchor'
+            if not n or self.at(n) not in _GAP + '?:,]}%@`':
+                self.go(n)
+                raise ScannerError(f'while scanning an {what}', here, f'expected alphabetic or numeric character, but found {self.at()!r}', self.mark())
+            name = self.text[self.i:self.i + n]
+            self.go(n)
+            self._put(f'<{what}>', name, here, self.mark())
+        elif c == '!':
+            self._save_key()
+            self.may_key = False
+            n = 1
+            while self.at(n) not in _GAP and not (self.flow and self.at(n) in ',[]{}'):
+                n += 1
+            name = self.text[self.i:self.i + n]
+            self.go(n)
+            if name.startswith('!<'):
+                name = name[2:-1]
+            elif name.startswith('!!'):
+                name = 'tag:yaml.org,2002:' + name[2:]
+            self._put('<tag>', name, here, self.mark())
+        elif c in '|>' and not self.flow:
+            self.may_key = True
+            self._drop_key()
+            self._block(c, here)
+        elif c in '\'"':
+            self._save_key()
+            self.may_key = False
+            self._quoted(c, here)
+        elif c not in _GAP + '-?:,[]{}#&*!|>\'"%@`' or after not in _GAP and (c == '-' or not self.flow and c in '?:'):
+            self._save_key()
+            self.may_key = False
+            self._plain(here)
+        else:
+            raise ScannerError('while scanning for the next token', None, f'found character {c!r} that cannot start any token', here)
+
+    def _one(self, c, here):
+        self.go()
+        self._put(c, start=here, end=self.mark())
+
+    def _plain(self, here):
+        out, gap = [], []
+        indent, end = self.indent + 1, here
+        while self.at() != '#':
+            n = 0
+            while True:
+                c = self.at(n)
+                if c in _GAP or c == ':' and self.at(n + 1) in _GAP + (',[]{}' if self.flow else '') or self.flow and c in ',?[]{}':
+                    break
+                n += 1
+            if not n:
+                break
+            self.may_key = False
+            out += gap + [self.text[self.i:self.i + n]]
+            self.go(n)
+            end = self.mark()
+            gap = self._gap()
+            if not gap or self.at() == '#' or not self.flow and self.col < indent:
+                break
+        self._put('<scalar>', ''.join(out), here, end, True)
+
+    def _gap(self):
+        """The space between two words of a plain text, which may go on in the next line."""
+        n = 0
+        while self.at(n) == ' ':
+            n += 1
+        self.go(n)
+        if self.at() == '\0' or self.at() not in _END:
+            return [' ' * n] if n else []
+        self.go()
+        self.may_key = True
+        blank = 0
+        while True:
+            if self.col == 0 and self.text[self.i:self.i + 3] in ('---', '...') and self.at(3) in _GAP:
+                return []
+            if self.at() == ' ':
+                self.go()
+            elif self.at() != '\0' and self.at() in _END:
+                blank += 1
+                self.go()
+            else:
+                return ['\n' * blank or ' ']
+
+    _ESCAPES = {'0': '\0', 'a': '\a', 'b': '\b', 't': '\t', '\t': '\t', 'n': '\n', 'v': '\v', 'f': '\f', 'r': '\r', 'e': '\x1b', ' ': ' ', '"': '"', '\\': '\\', '/': '/',
+                'N': '\x85', '_': '\xa0', 'L': '\u2028', 'P': '\u2029'}
+
+    def _quoted(self, q, here):
+        out = []
+        self.go()
+        while True:
+            c = self.at()
+            if c == q == "'" and self.at(1) == "'":
+                out.append("'")
+                self.go(2)
+            elif c == q:
+                break
+            elif q == '"' and c == '\\':
+                self.go()
+                e = self.at()
+                size = {'x': 2, 'u': 4, 'U': 8}.get(e)
+                if e in self._ESCAPES:
+                    out.append(self._ESCAPES[e])
+                    self.go()
+                elif size:
+                    self.go()
+                    for k in range(size):
+                        if self.at(k) not in '0123456789ABCDEFabcdef' or self.at(k) == '\0':
+                            raise ScannerError('while scanning a double-quoted scalar', here, f'expected escape sequence of {size} hexadecimal numbers, but found {self.at(k)!r}', self.mark())
+                    out.append(chr(int(self.text[self.i:self.i + size], 16)))
+                    self.go(size)
+                elif e != '\0' and e in _END:
+                    self.go()
+                    out.append('\n' * self._blank(here))
+                else:
+                    raise ScannerError('while scanning a double-quoted scalar', here, f'found unknown escape character {e!r}', self.mark())
+            elif c in ' \t' or c in _END:
+                n = 0
+                while self.at(n) in ' \t':
+                    n += 1
+                space = self.text[self.i:self.i + n]
+                self.go(n)
+                if self.at() == '\0':
+                    raise ScannerError('while scanning a quoted scalar', here, 'found unexpected end of stream', self.mark())
+                if self.at() in _END:
+                    self.go()
+                    out.append('\n' * self._blank(here) or ' ')
+                else:
+                    out.append(space)
+            else:
+                out.append(c)
+                self.go()
+        self.go()
+        self._put('<scalar>', ''.join(out), here, self.mark())
+
+    def _blank(self, here):
+        """Steps over empty lines inside of quotes, and counts them."""
+        n = 0
+        while True:
+            if self.col == 0 and self.text[self.i:self.i + 3] in ('---', '...') and self.at(3) in _GAP:
+                raise ScannerError('while scanning a quoted scalar', here, 'found unexpected document separator', self.mark())
+            while self.at() in ' \t':
+                self.go()
+            if self.at() == '\0' or self.at() not in _END:
+                return n
+            n += 1
+            self.go()
+
+    def _block(self, style, here):
+        self.go()
+        keep, more = None, None
+        for _ in range(2):
+            c = self.at()
+            if c in '+-':
+                keep = c == '+'
+                self.go()
+            elif c in '123456789':
+                more = int(c)
+                self.go()
+            elif c == '0':
+                raise ScannerError('while scanning a block scalar', here, 'expected indentation indicator in the range 1-9, but found 0', self.mark())
+        if self.at() not in _END + ' ':
+            raise ScannerError('while scanning a block scalar', here, f'expected chomping or indentation indicators, but found {self.at()!r}', self.mark())
+        while self.at() == ' ':
+            self.go()
+        if self.at() == '#':
+            while self.at() not in _END:
+                self.go()
+        if self.at() not in _END:
+            raise ScannerError('while scanning a block scalar', here, f'expected a comment or a line break, but found {self.at()!r}', self.mark())
+        if self.at() != '\0':
+            self.go()
+        low = max(1, self.indent + 1)
+        rows = []    # the empty lines before the next line
+        if more:
+            indent = low + more - 1
+        else:
+            widest = 0
+            while self.at() != '\0' and self.at() in ' ' + _END:
+                if self.at() == ' ':
+                    self.go()
+                    widest = max(widest, self.col)
+                else:
+                    rows.append('\n')
+                    self.go()
+            indent = max(low, widest)
+
+        def step():
+            while self.col < indent and self.at() == ' ':
+                self.go()
+        step()
+        out, last = [], ''
+        while True:
+            while self.at() != '\0' and self.at() in _END:
+                rows.append('\n')
+                self.go()
+                step()
+            if self.col != indent or self.at() == '\0':
+                break
+            leads = self.at() not in ' \t'
+            if out:
+                # Folded: one line break between two ordinary lines is a space.
+                if style == '>' and last == 'text' and leads:
+                    out.append('' if rows else ' ')
+                else:
+                    out.append('\n')
+            out += rows
+            rows = []
+            n = 0
+            while self.at(n) not in _END:
+                n += 1
+            out.append(self.text[self.i:self.i + n])
+            self.go(n)
+            last = 'text' if leads else 'more'
+            if self.at() == '\0':
+                break
+            self.go()
+            step()
+            if self.col < indent and self.at() not in _END:
+                break
+        body = ''.join(out)
+        if out and keep is not False:
+            body += '\n'
+        if keep:
+            body += ''.join(rows)
+        self._put('<scalar>', body, here, self.mark())
+
+
+class _Parser:
+    """Puts the tokens together: nodes for scalars, sequences and mappings."""
+
+    def __init__(self, scan):
+        self.s = scan
+        self.anchors = {}
+
+    def documents(self):
+        s = self.s
+        first = True
+        while True:
+            while s.peek().id == '<document end>':
+                s.next()
+            if s.peek().id == '<stream end>':
+                return
+            start = s.peek().start
+            if s.peek().id == '<document start>':
+                start = s.next().start
+            elif not first:
+                raise ParserError(None, None, f"expected '<document start>', but found {s.peek().id!r}", s.peek().start)
+            first = False
+            self.anchors = {}
+            if s.peek().id in ('<document start>', '<document end>', '<stream end>'):
+                yield start, self.nothing(s.peek().start)
+            else:
+                yield start, self.node(True)
+
+    @staticmethod
+    def nothing(mark, tag=None):
+        return Node('scalar', tag, '', mark, True)
+
+    def node(self, block, loose=False):
+        s = self.s
+        t = s.peek()
+        if t.id == '<alias>':
+            s.next()
+            if t.value not in self.anchors:
+                raise ComposerError(None, None, f'found undefined alias {t.value!r}', t.start)
+            return self.anchors[t.value]
+        start, anchor, tag = t.start, None, None
+        while s.peek().id in ('<anchor>', '<tag>'):
+            t = s.next()
+            if t.id == '<anchor>':
+                anchor = t.value
+            else:
+                tag = t.value
+        t = s.peek()
+        if loose and t.id == '-':
+            n = Node('sequence', tag, [], start, False)
+        elif t.id == '<scalar>':
+            n = Node('scalar', tag, t.value, start, t.plain)
+        elif t.id == '[' or block and t.id == '<block sequence start>':
+            n = Node('sequence', tag, [], start, False)
+        elif t.id == '{' or block and t.id == '<block mapping start>':
+            n = Node('mapping', tag, [], start, False)
+        elif anchor is not None or tag is not None:
+            n = self.nothing(start, tag)
+        else:
+            raise ParserError(f"while parsing a {'block' if block else 'flow'} node", start, f'expected the node content, but found {t.id!r}', t.start)
+        if anchor is not None:
+            self.anchors[anchor] = n
+        if n.kind == 'scalar':
+            if t.id == '<scalar>':
+                s.next()
+        elif t.id == '-':
+            self._loose(n.value)
+        else:
+            {'[': self._flow_list, '{': self._flow_map, '<block sequence start>': self._block_list, '<block mapping start>': self._block_map}[t.id](n.value)
+        return n
+
+    def _loose(self, out):
+        """A list that is not indented below its key."""
+        s = self.s
+        while s.peek().id == '-':
+            t = s.next()
+            out.append(self.nothing(t.end) if s.peek().id in ('-', '?', ':', '<block end>') else self.node(True))
+
+    def _block_list(self, out):
+        s = self.s
+        start = s.next().start
+        while s.peek().id == '-':
+            t = s.next()
+            out.append(self.nothing(t.end) if s.peek().id in ('-', '<block end>') else self.node(True))
+        t = s.peek()
+        if t.id != '<block end>':
+            raise ParserError('while parsing a block collection', start, f'expected <block end>, but found {t.id!r}', t.start)
+        s.next()
+
+    def _block_map(self, out):
+        s = self.s
+        start = s.next().start
+        stop = ('?', ':', '<block end>')
+        while s.peek().id == '?':
+            key = self.nothing(s.next().end)
+            if s.peek().id not in stop:
+                key = self.node(True, True)
+            value = self.nothing(s.peek().start)
+            if s.peek().id == ':':
+                t = s.next()
+                value = self.nothing(t.end) if s.peek().id in stop else self.node(True, True)
+            out.append((key, value))
+        t = s.peek()
+        if t.id != '<block end>':
+            raise ParserError('while parsing a block mapping', start, f'expected <block end>, but found {t.id!r}', t.start)
+        s.next()
+
+    def _flow_list(self, out):
+        s = self.s
+        start = s.next().start
+        while s.peek().id != ']':
+            if out:
+                t = s.peek()
+                if t.id != ',':
+                    raise ParserError('while parsing a flow sequence', start, f"expected ',' or ']', but got {t.id!r}", t.start)
+                s.next()
+                if s.peek().id == ']':
+                    break
+            t = s.peek()
+            if t.id == '?':
+                out.append(Node('mapping', None, [self._pair(']')], t.start, False))
+            else:
+                out.append(self.node(False))
+        s.next()
+
+    def _flow_map(self, out):
+        s = self.s
+        start = s.next().start
+        while s.peek().id != '}':
+            if out:
+                t = s.peek()
+                if t.id != ',':
+                    raise ParserError('while parsing a flow mapping', start, f"expected ',' or '}}', but got {t.id!r}", t.start)
+                s.next()
+                if s.peek().id == '}':
+                    break
+            if s.peek().id == '?':
+                out.append(self._pair('}'))
+            else:
+                n = self.node(False)
+                out.append((n, self.nothing(s.peek().start)))
+        s.next()
+
+    def _pair(self, end):
+        s = self.s
+        s.next()
+        key = self.nothing(s.peek().start) if s.peek().id in (':', ',', end) else self.node(False)
+        value = self.nothing(s.peek().start)
+        if s.peek().id == ':':
+            s.next()
+            value = self.nothing(s.peek().start) if s.peek().id in (',', end) else self.node(False)
+        return key, value
+
+
+# ---- what a plain word means ----
+_RULES = [(k, re.compile(r)) for k, r in (
+    ('bool', r'(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)\Z'),
+    ('int', r'(?:[-+]?0b[0-1_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][0-9_]*)|[-+]?0x[0-9a-fA-F_]+|[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+)\Z'),
+    ('float', r'(?:[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?|\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))\Z'),
+    ('merge', r'<<\Z'),
+    ('null', r'(?:~|null|Null|NULL|)\Z'),
+    ('timestamp', r'(?:\d{4}-\d\d-\d\d|\d{4}-\d\d?-\d\d?(?:[Tt]|[ \t]+)\d\d?:\d\d:\d\d(?:\.\d*)?(?:[ \t]*(?:Z|[-+]\d\d?(?::\d\d)?))?)\Z'),
+    ('value', r'=\Z'))]
+_T = 'tag:yaml.org,2002:'
+
+
+def _means(text):
+    return next((k for k, r in _RULES if r.match(text)), 'str')
+
+
+def _sixty(text, kind):
+    sign = -1 if text[:1] == '-' else 1
+    v = 0
+    for p in text.lstrip('+-').split(':'):
+        v = v * 60 + kind(p)
+    return sign * v
+
+
+def _make(kind, text):
+    if kind == 'null':
+        return None
+    if kind == 'bool':
+        return text.lower() in ('yes', 'true', 'on')
+    if kind == 'int':
+        t = text.replace('_', '')
+        body = t.lstrip('+-')
+        sign = -1 if t[:1] == '-' else 1
+        if ':' in t:
+            return _sixty(t, int)
+        if body == '0':
+            return 0
+        if body.startswith('0b'):
+            return sign * int(body[2:], 2)
+        if body.startswith('0x'):
+            return sign * int(body[2:], 16)
+        return sign * (int(body, 8) if body[0] == '0' else int(body))
+    if kind == 'float':
+        t = text.replace('_', '').lower()
+        if t.lstrip('+-') == '.inf':
+            return float('-inf') if t[0] == '-' else float('inf')
+        return float('nan') if t == '.nan' else _sixty(t, float) if ':' in t else float(t)
+    if kind == 'timestamp':
+        m = re.match(r'(\d{4})-(\d\d?)-(\d\d?)(?:(?:[Tt]|[ \t]+)(\d\d?):(\d\d):(\d\d)(?:\.(\d*))?(?:[ \t]*(Z|([-+])(\d\d?)(?::(\d\d))?))?)?', text)
+        y, mo, d, h, mi, s, part, zone, sign, zh, zm = m.groups()
+        if h is None:
+            return datetime.date(int(y), int(mo), int(d))
+        tz = None
+        if zone:
+            away = datetime.timedelta(hours=int(zh or 0), minutes=int(zm or 0))
+            tz = datetime.timezone.utc if zone == 'Z' else datetime.timezone(-away if sign == '-' else away)
+        return datetime.datetime(int(y), int(mo), int(d), int(h), int(mi), int(s), int(((part or '')[:6]).ljust(6, '0')), tzinfo=tz)
+    return text
+
+
+class _Builder:
+    """Makes Python values out of nodes."""
+
+    def __init__(self, loader):
+        self.loader = loader
+        self.made = {}
+
+    def build(self, n):
+        if id(n) in self.made:
+            return self.made[id(n)]
+        for c in type(self.loader).__mro__:
+            own = c.__dict__.get('_own', {}).get(n.tag)
+            if own:
+                return own(self.loader, n)
+        tag = (n.tag or '').removeprefix(_T)
+        if n.kind == 'scalar':
+            if n.tag == '!' or not n.tag and not n.plain:
+                return n.value
+            kind = tag or _means(n.value)
+            if kind in ('str', 'merge', 'value'):
+                return n.value
+            if kind in ('null', 'bool', 'int', 'float', 'timestamp'):
+                return _make(kind, n.value)
+        elif n.kind == 'sequence' and tag in ('', 'seq', 'python/tuple', 'python/list'):
+            out = self.made[id(n)] = []
+            out.extend(self.build(x) for x in n.value)
+            return tuple(out) if tag == 'python/tuple' else out
+        elif n.kind == 'mapping' and tag in ('', 'map', 'set', 'python/dict'):
+            out = self.made[id(n)] = {}
+            self._fill(out, n)
+            return set(out) if tag == 'set' else out
+        raise ConstructorError(None, None, f'could not determine a constructor for the tag {n.tag!r}', n.start)
+
+    def pairs(self, n):
+        """All pairs of a mapping. What comes with << stands before its own, so its own win."""
+        merged, own = [], []
+        for k, v in n.value:
+            if k.kind == 'scalar' and k.plain and not k.tag and k.value == '<<':
+                if v.kind == 'mapping':
+                    merged += self.pairs(v)
+                elif v.kind == 'sequence':
+                    for x in reversed(v.value):
+                        if x.kind != 'mapping':
+                            raise ConstructorError('while constructing a mapping', n.start, f'expected a mapping for merging, but found {x.kind}', x.start)
+                        merged += self.pairs(x)
+                else:
+                    raise ConstructorError('while constructing a mapping', n.start, f'expected a mapping or list of mappings for merging, but found {v.kind}', v.start)
+            else:
+                own.append((k, v))
+        return merged + own
+
+    def _fill(self, out, n):
+        for k, v in self.pairs(n):
+            key = tuple(self.build(k)) if k.kind == 'sequence' and False else self.build(k)
+            if not isinstance(key, collections.abc.Hashable):
+                raise ConstructorError('while constructing a mapping', n.start, 'found unhashable key', k.start)
+            out[key] = self.build(v)
+
+
+class BaseLoader:
+    def __init__(self, stream):
+        if isinstance(stream, bytes):
+            text, name, shown = stream.decode('utf-8'), '<byte string>', True
+        elif isinstance(stream, str):
+            text, name, shown = stream, '<unicode string>', True
+        else:
+            text, name, shown = stream.read(), getattr(stream, 'name', '<file>'), False
+            text = text.decode('utf-8') if isinstance(text, bytes) else text
+        self._docs = _Parser(_Scanner(text, name, shown)).documents()
+        self._builder = _Builder(self)
+
+    @classmethod
+    def add_constructor(cls, tag, constructor):
+        if '_own' not in cls.__dict__:
+            cls._own = {}
+        cls._own[tag] = constructor
+
+    def construct_object(self, node, deep=False):
+        return self._builder.build(node)
+
+    def construct_scalar(self, node):
+        if node.kind != 'scalar':
+            raise ConstructorError(None, None, f'expected a scalar node, but found {node.kind}', node.start)
+        return node.value
+
+    def construct_sequence(self, node, deep=False):
+        return [self._builder.build(x) for x in node.value]
+
+    def construct_mapping(self, node, deep=False):
+        out = {}
+        self._builder._fill(out, node)
+        return out
+
+    def get_data(self):
+        return self._builder.build(next(self._docs)[1])
+
+    def get_single_data(self):
+        found = next(self._docs, None)
+        if found is None:
+            return None
+        more = next(self._docs, None)
+        if more is not None:
+            raise ComposerError('expected a single document in the stream', found[0], 'but found another document', more[0])
+        return self._builder.build(found[1])
+
+    def dispose(self):
+        pass
+
+
+class SafeLoader(BaseLoader):
+    pass
+
+
+class FullLoader(SafeLoader):
+    pass
+
+
+class UnsafeLoader(FullLoader):
+    pass
+
+
+class Loader(UnsafeLoader):
+    pass
+
+
+CSafeLoader, CFullLoader, CLoader = SafeLoader, FullLoader, Loader
+
+
+def load(stream, Loader):
+    return Loader(stream).get_single_data()
+
+
+def load_all(stream, Loader):
+    loader = Loader(stream)
+    for _, n in loader._docs:
+        loader._builder.made = {}
+        yield loader._builder.build(n)
+
+
+def safe_load(stream):
+    return load(stream, SafeLoader)
+
+
+def safe_load_all(stream):
+    return load_all(stream, SafeLoader)
+
+
+def full_load(stream):
+    return load(stream, FullLoader)
+
+
+def full_load_all(stream):
+    return load_all(stream, FullLoader)
+
+
+def add_constructor(tag, constructor, Loader=None):
+    for c in ([Loader] if Loader else [globals()['Loader'], FullLoader, UnsafeLoader]):
+        c.add_constructor(tag, constructor)
+
+
+# ---- writing ----
+class ScalarNode:
+    def __init__(self, tag, value, style=None):
+        self.tag, self.value, self.style = tag, value, style
+
+
+class SequenceNode:
+    def __init__(self, tag, value, flow_style=None):
+        self.tag, self.value, self.flow_style = tag, value, flow_style
+
+
+class MappingNode(SequenceNode):
+    pass
+
+
+class BaseDumper:
+    _safe = True
+
+    def __init__(self, default_style=None, default_flow_style=False, sort_keys=True, **kw):
+        self.default_style, self.default_flow_style, self.sort_keys = default_style, default_flow_style, sort_keys
+        self.seen = {}
+        self.keep = []
+
+    @classmethod
+    def add_representer(cls, kind, representer):
+        if '_own' not in cls.__dict__:
+            cls._own = {}
+        cls._own[kind] = representer
+
+    @classmethod
+    def add_multi_representer(cls, kind, representer):
+        if '_many' not in cls.__dict__:
+            cls._many = []
+        cls._many.append((kind, representer))
+
+    def ignore_aliases(self, data):
+        return data is None or data == () and isinstance(data, tuple) or isinstance(data, (str, bytes, bool, int, float))
+
+    def represent_scalar(self, tag, value, style=None):
+        return ScalarNode(tag, value, style if style is not None else self.default_style)
+
+    def represent_str(self, data):
+        return self.represent_scalar(_T + 'str', data)
+
+    def represent_sequence(self, tag, sequence, flow_style=None):
+        n = SequenceNode(tag, [], flow_style)
+        self.seen[id(sequence)] = n
+        n.value = [self.represent_data(x) for x in sequence]
+        self._style(n, n.value, flow_style)
+        return n
+
+    def represent_mapping(self, tag, mapping, flow_style=None):
+        n = MappingNode(tag, [], flow_style)
+        self.seen[id(mapping)] = n
+        items = list(mapping.items()) if hasattr(mapping, 'items') else list(mapping)
+        if self.sort_keys:
+            try:
+                items.sort()
+            except TypeError:
+                pass
+        n.value = [(self.represent_data(k), self.represent_data(v)) for k, v in items]
+        self._style(n, [x for p in n.value for x in p], flow_style)
+        return n
+
+    def _style(self, n, parts, flow_style):
+        if flow_style is None:
+            best = all(isinstance(x, ScalarNode) and not x.style for x in parts)
+            n.flow_style = self.default_flow_style if self.default_flow_style is not None else best
+
+    def represent_data(self, data):
+        if not self.ignore_aliases(data):
+            if id(data) in self.seen:
+                return self.seen[id(data)]
+            self.keep.append(data)
+        for c in type(self).__mro__:
+            f = c.__dict__.get('_own', {}).get(type(data))
+            if f:
+                n = f(self, data)
+                self.seen.setdefault(id(data), n)
+                return n
+        for c in type(self).__mro__:
+            for kind, f in c.__dict__.get('_many', []):
+                if isinstance(data, kind):
+                    return f(self, data)
+        return self._usual(data)
+
+    def _usual(self, d):
+        t = type(d)
+        if d is None:
+            return self.represent_scalar(_T + 'null', 'null')
+        if t is str:
+            return self.represent_str(d)
+        if t is bool:
+            return self.represent_scalar(_T + 'bool', 'true' if d else 'false')
+        if t is int:
+            return self.represent_scalar(_T + 'int', str(d))
+        if t is float:
+            s = '.nan' if d != d else '.inf' if d == float('inf') else '-.inf' if d == float('-inf') else repr(d).lower()
+            return self.represent_scalar(_T + 'float', s.replace('e', '.0e', 1) if '.' not in s and 'e' in s else s)
+        if t is list or t is tuple and self._safe:
+            return self.represent_sequence(_T + 'seq', d)
+        if t is tuple:
+            return self.represent_sequence(_T + 'python/tuple', d)
+        if t is dict:
+            return self.represent_mapping(_T + 'map', d)
+        if t is set:
+            return self.represent_mapping(_T + 'set', dict.fromkeys(d))
+        if t is bytes:
+            import base64
+            return self.represent_scalar(_T + 'binary', base64.encodebytes(d).decode('ascii'), '|')
+        if t in (datetime.date, datetime.datetime):
+            return self.represent_scalar(_T + 'timestamp', d.isoformat(' ') if t is datetime.datetime else d.isoformat())
+        if self._safe:
+            raise RepresenterError('cannot represent an object', d)
+        if t is collections.OrderedDict:
+            return self.represent_sequence(_T + 'python/object/apply:collections.OrderedDict', [[list(x) for x in d.items()]])
+        name = f'{t.__module__}.{t.__qualname__}'
+        if hasattr(d, '__dict__'):
+            return self.represent_mapping(f'{_T}python/object:{name}', d.__dict__)
+        raise RepresenterError('cannot represent an object', d)
+
+
+class SafeDumper(BaseDumper):
+    pass
+
+
+class Dumper(SafeDumper):
+    _safe = False
+
+
+CSafeDumper, CDumper = SafeDumper, Dumper
+
+
+class _Look:
+    """In which ways can a text be written?"""
+
+    def __init__(self, text, unicode):
+        self.empty = not text
+        self.lines = '\n' in text
+        special = any(not (c == '\n' or ' ' <= c <= '~' or unicode and c != '\ufeff' and (c == '\x85' or '\xa0' <= c <= '\ud7ff' or '\ue000' <= c <= '\ufffd' or '\U00010000' <= c < '\U0010ffff')) for c in text)
+        block = flow = text.startswith(('---', '...'))
+        for i, c in enumerate(text):
+            before = i == 0 or text[i - 1] in _GAP
+            after = i + 1 >= len(text) or text[i + 1] in _GAP
+            if i == 0 and c in '#,[]{}&*!|>\'"%@`' or i == 0 and c == '-' and after or i > 0 and c == '#' and before:
+                block = flow = True
+            if c in ('?:' if i == 0 else ',?[]{}:'):
+                flow = True
+                block = block or c in ('?:' if i == 0 else ':') and after
+        edge = not self.empty and (text[0] in ' \n' or text[-1] in ' \n')
+        plain = not (edge or special or self.lines or ' \n' in text or '\n ' in text)
+        self.block_plain = plain and not block
+        self.flow_plain = plain and not flow and not self.empty
+        self.single = not (special or ' \n' in text or '\n ' in text)
+        self.block = not (self.empty or special or ' \n' in text or text[-1] == ' ')
+
+
+class _Writer:
+    """Writes nodes as text, with the same choices of quotes and line breaks as the original."""
+
+    def __init__(self, indent=None, width=None, allow_unicode=False, **kw):
+        self.best = indent if indent and 1 < indent < 10 else 2
+        self.width = width if width and width > self.best * 2 else 80
+        self.unicode = allow_unicode
+        self.out = []
+        self.col = 0
+        self.white = self.fresh = True    # after a space, and still in the indentation of a line
+        self.indent = None
+        self.flow = 0
+        self.open = False
+        self.names, self.said = {}, set()
+
+    # ---- marks, spaces and lines ----
+    def raw(self, text):
+        self.out.append(text)
+        self.col += len(text)
+
+    def say(self, mark, need, white=False, fresh=False):
+        self.raw(mark if self.white or not need else ' ' + mark)
+        self.white = white
+        self.fresh = self.fresh and fresh
+        self.open = False
+
+    def line(self):
+        self.white = self.fresh = True
+        self.col = 0
+        self.out.append('\n')
+
+    def down(self):
+        indent = self.indent or 0
+        if not self.fresh or self.col > indent or self.col == indent and not self.white:
+            self.line()
+        if self.col < indent:
+            self.white = True
+            self.raw(' ' * (indent - self.col))
+
+    def deeper(self, flow=False, loose=False):
+        """Goes one step to the right. Returns the way back."""
+        old = self.indent
+        if old is None:
+            self.indent = self.best if flow else 0
+        elif not loose:
+            self.indent += self.best
+        return old
+
+    # ---- nodes ----
+    def count(self, n, met):
+        if id(n) in met:
+            if self.names.get(id(n)) is None:
+                self.names[id(n)] = f'id{len(self.names) + 1:03d}'
+            return
+        met.add(id(n))
+        if not isinstance(n, ScalarNode):
+            for x in n.value:
+                for y in x if isinstance(x, tuple) else (x,):
+                    self.count(y, met)
+
+    def document(self, n, start, end):
+        self.count(n, set())
+        if start:
+            self.down()
+            self.say('---', True)
+        self.node(n, root=True)
+        self.down()
+        if end:
+            self.say('...', True)
+            self.down()
+
+    def node(self, n, root=False, mapping=False, key=False):
+        if id(n) in self.names:
+            if id(n) in self.said:
+                self.say(f'*{self.names[id(n)]}', True)
+                return
+            self.said.add(id(n))
+            self.say(f'&{self.names[id(n)]}', True)
+        if isinstance(n, ScalarNode):
+            old = self.deeper(flow=True)
+            self.scalar(n, root, key)
+            self.indent = old
+            return
+        many = isinstance(n, MappingNode)
+        if n.tag != _T + ('map' if many else 'seq'):
+            self.say(self.tag(n.tag), True)
+        if self.flow or n.flow_style or not n.value:
+            self.say('{' if many else '[', True, white=True)
+            self.flow += 1
+            old = self.deeper(flow=True)
+            for i, x in enumerate(n.value):
+                if i:
+                    self.say(',', False)
+                if self.col > self.width:
+                    self.down()
+                if not many:
+                    self.node(x)
+                elif self.short(x[0]):
+                    self.node(x[0], mapping=True, key=True)
+                    self.say(':', False)
+                    self.node(x[1], mapping=True)
+                else:
+                    self.say('?', True)
+                    self.node(x[0], mapping=True)
+                    if self.col > self.width:
+                        self.down()
+                    self.say(':', True)
+                    self.node(x[1], mapping=True)
+            self.indent = old
+            self.flow -= 1
+            self.say('}' if many else ']', False)
+            return
+        old = self.deeper(loose=not many and mapping and not self.fresh)
+        for x in n.value:
+            self.down()
+            if not many:
+                self.say('-', True, fresh=True)
+                self.node(x)
+            elif self.short(x[0]):
+                self.node(x[0], mapping=True, key=True)
+                self.say(':', False)
+                self.node(x[1], mapping=True)
+            else:
+                self.say('?', True, fresh=True)
+                self.node(x[0], mapping=True)
+                self.down()
+                self.say(':', True, fresh=True)
+                self.node(x[1], mapping=True)
+        self.indent = old
+
+    @staticmethod
+    def tag(tag):
+        return '!!' + tag[len(_T):] if tag.startswith(_T) else tag if tag.startswith('!') else f'!<{tag}>'
+
+    def short(self, n):
+        """Can this stand before a colon, or does it need a question mark?"""
+        size = len(self.names[id(n)]) if id(n) in self.names else 0
+        if id(n) in self.said:
+            return size < 128
+        size += len(self.tag(n.tag))
+        if isinstance(n, ScalarNode):
+            return size + len(n.value) < 128 and bool(n.value) and '\n' not in n.value
+        return size < 128 and not n.value
+
+    def scalar(self, n, root, key):
+        text = n.value
+        look = _Look(text, self.unicode)
+        kind = n.tag.removeprefix(_T)
+        plain = _means(text) == kind
+        style = n.style
+        if style == '"':
+            pass
+        elif not style and plain and not (key and (look.empty or look.lines)) and (look.flow_plain if self.flow else look.block_plain):
+            style = ''
+        elif style and style in '|>' and not self.flow and not key and look.block:
+            pass
+        elif (not style or style == "'") and look.single and not (key and look.lines):
+            style = "'"
+        else:
+            style = '"'
+        if not (plain if style == '' else kind == 'str'):
+            self.say(self.tag(n.tag), True)
+        split = not key
+        if style == '':
+            if text and not self.white:
+                self.raw(' ')
+            self.white = self.fresh = False
+            self.words(text, split, False)
+            self.open = root
+        elif style == "'":
+            self.say("'", True)
+            self.words(text, split, True)
+            self.say("'", False)
+        elif style == '"':
+            self.double(text, split)
+        else:
+            self.lines(text, style)
+
+    def words(self, text, split, quoted):
+        """Plain, or in single quotes: long lines go on in the next one, at a single space."""
+        at = 0
+        for part in re.findall(r' +|\n+|[^ \n]+', text):
+            inside = at > 0 and at + len(part) < len(text)
+            at += len(part)
+            if part[0] == '\n':
+                # One line break needs an empty line, because a single one would mean a space.
+                for _ in part + '\n':
+                    self.line()
+                self.down()
+            elif part == ' ' and self.col > self.width and split and (inside or not quoted):
+                self.down()
+                self.white = self.fresh = False
+            else:
+                self.raw(part.replace("'", "''") if quoted else part)
+
+    def double(self, text, split):
+        back = {v: k for k, v in _Scanner._ESCAPES.items() if k not in ' /\t'}
+        self.say('"', True)
+        start = 0
+        for end in range(len(text) + 1):
+            c = text[end] if end < len(text) else None
+            if c is None or c in '"\\\x85\u2028\u2029\ufeff' or not (' ' <= c <= '~' or self.unicode and ('\xa0' <= c <= '\ud7ff' or '\ue000' <= c <= '\ufffd')):
+                if start < end:
+                    self.raw(text[start:end])
+                    start = end
+                if c is not None:
+                    self.raw('\\' + back[c] if c in back else f'\\x{ord(c):02X}' if c <= '\xff' else f'\\u{ord(c):04X}' if c <= '\uffff' else f'\\U{ord(c):08X}')
+                    start = end + 1
+            if 0 < end < len(text) - 1 and (c == ' ' or start >= end) and self.col + end - start > self.width and split:
+                self.raw(text[start:end] + '\\')
+                start = max(start, end)
+                self.down()
+                self.white = self.fresh = False
+                if text[start] == ' ':
+                    self.raw('\\')
+        self.say('"', False)
+
+    def lines(self, text, style):
+        """Literal and folded blocks."""
+        hint = str(self.best) if text[0] in ' \n' else ''
+        hint += '-' if text[-1] != '\n' else '+' if len(text) == 1 or text[-2] == '\n' else ''
+        self.say(style + hint, True)
+        self.line()
+        at = 0
+        led = True    # this line begins with a space
+        for part in re.findall(r'\n+|[^\n]+', text):
+            at += len(part)
+            after = text[at:at + 1]
+            if part[0] == '\n':
+                if style == '>' and not led and after not in ('', ' '):
+                    self.line()    # one line break needs an empty line, because a single one would mean a space
+                for _ in part:
+                    self.line()
+                led = after == ' '
+                continue
+            if at == len(part):
+                led = part[0] == ' '
+            self.down()
+            for w in re.findall(r' +|[^ ]+', part) if style == '>' else [part]:
+                if w == ' ' and self.col > self.width:
+                    self.down()
+                else:
+                    self.raw(w)
+                self.white = self.fresh = False
+        self.open = hint.endswith('+')
+
+
+def dump_all(documents, stream=None, Dumper=Dumper, default_style=None, default_flow_style=False, canonical=None, indent=None, width=None, allow_unicode=None, line_break=None, encoding=None,
+             explicit_start=None, explicit_end=None, version=None, tags=None, sort_keys=True):
+    w = _Writer(indent=indent, width=width, allow_unicode=allow_unicode)
+    for k, d in enumerate(documents):
+        maker = Dumper(default_style=default_style, default_flow_style=default_flow_style, sort_keys=sort_keys)
+        w.names, w.said = {}, set()
+        w.document(maker.represent_data(d), explicit_start or k > 0, explicit_end)
+    if w.open:
+        w.say('...', True)
+        w.down()
+    text = ''.join(w.out)
+    if stream is None:
+        return text.encode(encoding) if encoding else text
+    stream.write(text.encode(encoding) if encoding else text)
+    return None
+
+
+def dump(data, stream=None, Dumper=Dumper, **kwds):
+    return dump_all([data], stream, Dumper=Dumper, **kwds)
+
+
+def safe_dump_all(documents, stream=None, **kwds):
+    return dump_all(documents, stream, Dumper=SafeDumper, **kwds)
+
+
+def safe_dump(data, stream=None, **kwds):
+    return dump_all([data], stream, Dumper=SafeDumper, **kwds)
+
+
+def add_representer(data_type, representer, Dumper=Dumper):
+    Dumper.add_representer(data_type, representer)
+
+
+def add_multi_representer(data_type, multi_representer, Dumper=Dumper):
+    Dumper.add_multi_representer(data_type, multi_representer)
+
+
+#=== yaml/representer.py
+from . import RepresenterError, SafeDumper as SafeRepresenter, Dumper as Representer
+#=== yaml/loader.py
+from . import FullLoader, Loader, SafeLoader, UnsafeLoader
+#=== yaml/scanner.py
+from . import ScannerError
+#=== yaml/parser.py
+from . import ParserError
+#=== yaml/constructor.py
+from . import ConstructorError
 #=== pytest.py
 """The parts of pytest that small test files use."""
 import inspect

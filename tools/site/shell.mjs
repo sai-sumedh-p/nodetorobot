@@ -158,13 +158,14 @@ export function shell(page, assets) {
   d.querySelector('script[type="module"]').setAttribute('src', assets.js);
   for (const f of assets.preload)
     d.head.insertAdjacentHTML('beforeend', `<link rel="modulepreload" href="${f}">\n`);
-  // After the text, the styles and the letters.
-  for (const f of assets.later(page))
-    d.head.insertAdjacentHTML('beforeend', `<link rel="modulepreload" href="${f}" fetchpriority="low">\n`);
-  if (page.path === '/' || page.bench)
+  // The rest comes after the first picture: 40 files at once would push the styles aside on a slow line.
+  // main.js reads this list.
+  const later = assets.later(page);
+  if (page.path === '/' || page.bench) later.push('/vendor/xterm/xterm.css');
+  if (later.length)
     d.head.insertAdjacentHTML(
       'beforeend',
-      '<link rel="preload" as="style" href="/vendor/xterm/xterm.css" fetchpriority="low">\n',
+      `<script type="application/json" id="later">${script(later)}</script>\n`,
     );
   // Two buttons side by side: without a space, a search engine reads "Start learningOpen the simulator".
   return `<!DOCTYPE html>\n${d.documentElement.outerHTML.replace(/<\/(a|button)><(a|button)\b/g, '</$1> <$2')}\n`;

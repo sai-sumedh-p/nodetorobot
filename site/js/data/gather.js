@@ -288,18 +288,48 @@ export async function fromHub(link, { get = kept, list = null } = {}) {
 // The models in a source, the likely ones first. Files that only hold parts of
 // a model, such as macros and colours, come last.
 const PART =
-  /(macro|common|material|color|colour|inertia|gazebo|ros2?_control|transmission|sensor|utils?|const|propert|include|parts?|mimic|joint_limits)[\w-]*\.xacro$/i;
+  /(macro|common|material|color|colour|inertia|gazebo|ros2?_control|transmission|sensor|utils?|const|propert|include|parts?|mimic|joint_limits|accessor|decoration|attachment|mount)[\w-]*\.xacro$/i;
+/** husky_description becomes husky, and turtlebot4.urdf.xacro becomes turtlebot4. */
+const stem = (n) =>
+  n
+    .toLowerCase()
+    .replace(/(\.urdf)?(\.xacro|\.urdf)$/, '')
+    .replace(
+      /[-_]?(ros2?|description|desc|support|robot|model|urdf|simulation|sim|common|pkg)(?=[-_]|$)/g,
+      '',
+    )
+    .replace(/^[-_]+|[-_]+$/g, '');
 export function models(src, { kinds = /\.(urdf|xacro)$/i, under = '' } = {}) {
   const at = under && !/\.\w+$/.test(under) ? `${TIDY(under)}/` : '';
-  const rank = (p) =>
-    (/\.urdf\.xacro$/i.test(p) && !PART.test(p)
-      ? 0
-      : /\.urdf$/i.test(p)
-        ? 1
-        : /\.xacro$/i.test(p) && !PART.test(p)
-          ? 2
-          : 3) + (/(^|\/)(inc|include|includes|common|test|tests|mjcf)\//i.test(p) ? 2 : 0);
+  const rank = (p) => {
+    const kind = PART.test(p)
+      ? 3
+      : /\.urdf\.xacro$/i.test(p)
+        ? 0
+        : /\.urdf$/i.test(p)
+          ? 1
+          : /\.xacro$/i.test(p)
+            ? 2
+            : 3;
+    return kind + (/(^|\/)(inc|include|includes|common|test|tests|mjcf|config)\//i.test(p) ? 2 : 0);
+  };
+  // The robot of a project often has the name of the project, or of its package.
+  const fits = (p) => {
+    const me = stem(nameOf(p));
+    // Only the folders above urdf/ count: what is below may be the name of one part.
+    const dirs = p.split('/').slice(0, -1);
+    const k = dirs.findLastIndex((x) => /^(urdf|xacro|robots?|models?|description)$/i.test(x));
+    const names = dirs
+      .slice(0, k > 0 ? k : undefined)
+      .map(stem)
+      .filter((x) => x.length > 2);
+    if (names.includes(me)) return 0;
+    if (/dual|double|multi|two_|with_|world|scene|obstacle/i.test(nameOf(p))) return 3;
+    return names.some((n) => me.startsWith(n) || (me.length > 2 && n.startsWith(me))) ? 1 : 2;
+  };
   return src.paths
     .filter((p) => kinds.test(p) && p.startsWith(at))
-    .sort((a, b) => rank(a) - rank(b) || a.split('/').length - b.split('/').length || (a < b ? -1 : 1));
+    .map((p) => [p, rank(p), fits(p), p.split('/').length])
+    .sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || (a[0] < b[0] ? -1 : 1))
+    .map((x) => x[0]);
 }

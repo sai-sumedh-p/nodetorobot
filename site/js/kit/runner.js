@@ -3,7 +3,7 @@
 import * as T from '../../vendor/three.js';
 import { trackOf } from '../content/tracks.js';
 import { PARTS, partGeometry } from './parts.js';
-import { light, plastic, ratio, shoot, studio } from './studio.js';
+import { light, plastic, ratio, shoot, studio, warmUp } from './studio.js';
 
 const U = 100; // pixels per unit
 const BAR = 0.062;
@@ -33,6 +33,8 @@ const rod = (a, b, r, r2 = r) => {
   return g;
 };
 
+/** The first picture waits for the graphics card, all others come at once. */
+let warm = null;
 export class Runner {
   // el: positioned element that holds the canvas. Cells are its descendants
   // with data-part; bars come from descendants with data-bar="top|bottom|left|right".
@@ -80,7 +82,7 @@ export class Runner {
     this.raf = requestAnimationFrame(() => {
       this.raf = 0;
       this.build();
-      this.draw();
+      if (this.scene) (warm ??= warmUp(this.scene, this.camera)).then(() => this.draw());
     });
   }
   setFitted(s) {

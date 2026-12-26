@@ -219,6 +219,7 @@ export class RobotView {
     if (need && !this.stage && !this.making) {
       this.making = true;
       const { Stage } = await import('../kit/stage.js');
+      if (sys.robot) await (await import('../kit/studio.js')).makeParts();
       if (this.gone) return;
       const c = h('canvas', {
         class: 'stage-canvas',
@@ -317,19 +318,40 @@ export class RobotView {
           { type: 'button', 'aria-label': 'Zoom out', onclick: () => this.stage.zoom(1.25) },
           icon('minus', 16),
         ),
-        h('button', { type: 'button', onclick: () => this.stage.overview(1.5) }, 'Top'),
+        h('button', { type: 'button', onclick: () => this.stage.top({ bar: this.barHeight() }) }, 'Top'),
         h(
           'button',
           {
             type: 'button',
             'data-view': 'follow',
-            onclick: () => this.stage.look({ follow: true, pitch: 0.62, dist: 2.6 }),
+            onclick: () => this.stage.usual(),
           },
-          'Follow',
+          this.sys.robot ? 'Follow' : 'Fit',
         ),
       ),
     );
     this.stageBox.append(this.layerBar);
+  }
+  /** Panels at the right side must not hide the robot, so the stage hears how wide they are. */
+  keepFree() {
+    if (this.looked && performance.now() - this.looked < 300) return;
+    this.looked = performance.now();
+    const box = this.stageBox.getBoundingClientRect();
+    const wide = [this.sliders, this.planner?.el]
+      .filter((x) => x?.isConnected)
+      .map((x) => box.right - x.getBoundingClientRect().left);
+    this.stage.cover?.(Math.max(0, ...wide));
+  }
+  /** How much of the picture the buttons at the lower edge cover, in pixels. */
+  barHeight() {
+    const { layerBar: bar } = this;
+    return bar ? bar.parentElement.clientHeight - bar.offsetTop : 0;
+  }
+  /** The last button brings back the usual view. What that is, the tool knows best. */
+  fitButton(fit) {
+    this.layerBar
+      ?.querySelector('[data-view="follow"]')
+      ?.replaceWith(h('button', { type: 'button', 'data-view': 'fit', onclick: fit }, 'Fit'));
   }
   /**
    * While rviz2 runs, this view plays its part: it says so, and draws the
@@ -391,6 +413,8 @@ export class RobotView {
       b.hidden = !has[b.dataset.layer];
     });
     this.layerBar.firstElementChild.hidden = !Object.values(has).some(Boolean);
+    const home = this.layerBar.querySelector('[data-view="follow"]');
+    if (home) home.textContent = this.sys.robot ? 'Follow' : 'Fit';
     const t = this.layerBar.querySelector('[data-tools]');
     if (t) t.hidden = !nav;
   }
@@ -469,6 +493,7 @@ export class RobotView {
     }
     for (const p of this.panes.values()) p.draw();
     if (this.stage && !this.stageBox.hidden) {
+      this.keepFree();
       this.stage.render(dt);
       if (this.asRviz) {
         const text = `Fixed Frame: ${this.stage.root() || 'none yet'}`;

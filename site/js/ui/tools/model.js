@@ -11,7 +11,7 @@ import { handoff } from '../../core/notes.js';
 import { ROBOTS } from '../../content/robots.js';
 import { checkModel } from '../../sim/modelcheck.js';
 import { jointTf, movable } from '../../sim/urdf.js';
-import { lowest, poses } from '../../sim/ground.js';
+import { extent, lowest, poses } from '../../sim/ground.js';
 import { Source, dirOf, findFile, fromFiles, fromHub, fromTexts, models, nameOf } from '../../data/gather.js';
 import { sizeOf } from '../../data/meshes.js';
 import { openText, readShape, shapesOf } from '../../sim/openmodel.js';
@@ -32,6 +32,9 @@ const EXAMPLES = {
   reach: ['Reach', 'an arm in Xacro'],
   faulty: ['Broken cart', 'with seven mistakes'],
 };
+/** From where the camera looks at first, as angles. The wheel of the cart is on its other side. */
+const EYE = { yaw: -0.7, pitch: 0.4 };
+const EYES = { faulty: { yaw: 2.4, pitch: 0.4 } };
 const KINDS = '.urdf,.xacro,.xml,.stl,.dae,.obj,.mtl,.glb,.yaml,.yml,.srdf';
 const LEVEL = { error: 'Mistake', warn: 'Risk', info: 'Remark' };
 const FAULTY = `<?xml version="1.0"?>
@@ -75,6 +78,8 @@ export default async function model(root, given, actions) {
   let lost = null;
   let absent = [];
   let turn = 0;
+  let wish = 0; // counts what was asked for: GitHub may answer late, and then something else is wanted
+  let eye = EYE;
   let cur = null;
   let urdf = '';
   let swing = 0;
@@ -89,7 +94,7 @@ export default async function model(root, given, actions) {
   const args = h('input', {
     type: 'text',
     id: 'x-args',
-    placeholder: 'height:=0.4 gripper:=true',
+    placeholder: '',
     oninput: () => soon(),
   });
   const which = h('select', {
@@ -102,6 +107,9 @@ export default async function model(root, given, actions) {
     },
   });
   const whichBox = h('label', { class: 'field', hidden: true }, h('span', {}, 'Model'), which);
+  const argsBox = h('label', { class: 'field', hidden: true }, h('span', {}, 'Xacro arguments'), args);
+  const wrong = h('p', { class: 'code-wrong', role: 'alert', hidden: true });
+  const blank = h('div', { class: 'lab-wait', role: 'status', hidden: true });
   const own = h(
     'button',
     { type: 'button', class: 'gal-item own', onclick: () => openOwn() },
@@ -134,20 +142,33 @@ export default async function model(root, given, actions) {
     [
       'code',
       'Code',
-      [
-        h(
-          'div',
-          { class: 'side-bar' },
-          whichBox,
-          h('label', { class: 'field' }, h('span', {}, 'Xacro arguments'), args),
-        ),
-        code,
-      ],
+      [h('div', { class: 'code-top' }, h('div', { class: 'side-bar' }, whichBox, argsBox), wrong), code],
     ],
   ]);
-  root.append(strip, load, lack, h('div', { class: 'app-body' }, h('div', { class: 'app-view' }, see), side));
+  root.append(
+    strip,
+    load,
+    lack,
+    h('div', { class: 'app-body' }, h('div', { class: 'app-view' }, see, blank), side),
+  );
   const mini = (name, label, onclick) =>
     h('button', { type: 'button', class: 'mini', onclick }, icon(name, 16), h('span', {}, label));
+  /** There is nothing to see. This says why, where the robot would be. */
+  function empty(text, why = '') {
+    fill(
+      blank,
+      h('p', { html: inline(text) }),
+      why && h('p', { class: 'fine', html: inline(why) }),
+      h(
+        'div',
+        { class: 'side-bar' },
+        mini('plus', 'Open other files', () => openOwn()),
+        main && mini('code', 'Look at the text', () => side.show('code')),
+        mini('robot', 'Show me the SO-101', () => example('so101')),
+      ),
+    );
+    blank.hidden = false;
+  }
   actions.append(
     mini('link', 'Share', () => share()),
     mini('eye', 'Picture', () => takePicture()),
@@ -169,7 +190,7 @@ export default async function model(root, given, actions) {
   });
   const view = new RobotView(see, sys, {
     layers: { tf: false },
-    camera: { yaw: -0.7, pitch: 0.4, dist: 1.6 },
+    camera: { ...EYE, dist: 1.6 },
   });
   view.onStage = (s) => {
     s.rebuild();
@@ -200,9 +221,11 @@ export default async function model(root, given, actions) {
       'Collision shapes',
     );
     view.layerBar.append(h('div', { class: 'seg' }, collisions));
-    view.layerBar
-      .querySelector('[data-view="follow"]')
-      .replaceWith(h('button', { type: 'button', onclick: fit }, 'Fit'));
+    view.fitButton(() => {
+      Object.assign(s.want, eye);
+      fit();
+    });
+    Object.assign(s.want, eye);
     fit();
   };
   drop(root, take);
@@ -240,6 +263,7 @@ export default async function model(root, given, actions) {
   async function take(list) {
     const s = fromFiles(list);
     if (!s.files.size) return;
+    wish++;
     if (!wants(s)) {
       strip.set(null);
       shared = '';
@@ -270,6 +294,7 @@ export default async function model(root, given, actions) {
     );
   }
   async function hub(text, { a = '', more = [], lists = null, id = '' } = {}) {
+    const mine = ++wish;
     if (!id) {
       strip.set(null);
       remember(text.trim());
@@ -280,19 +305,24 @@ export default async function model(root, given, actions) {
       });
       return;
     }
-    tell('Asking GitHub…');
+    tell(id ? 'Loading the robot…' : 'Asking GitHub…');
     try {
       const s = await fromHub(text, { list: lists?.[0] });
       for (const [i, x] of more.entries()) s.add(await fromHub(x, { list: lists?.[i + 1] }));
+      if (mine !== wish) return;
       if (id) fromPack(s, 'model', id);
       await join(s, s.path, a);
+      if (mine !== wish) return;
       if (lists && (lost || absent.length || trouble.size)) {
         lost = null;
         absent = [];
         await hub(text, { a, more });
       }
     } catch (e) {
-      tell(e.message);
+      if (mine !== wish) return;
+      tell('');
+      if (cur) tell(e.message);
+      else empty(e.message);
     }
   }
   async function use(s, path = '', a = '') {
@@ -308,14 +338,31 @@ export default async function model(root, given, actions) {
     swing = 0;
     cur = null;
     args.value = a;
+    // Nothing of the robot before may stay, or its sliders would stand beside the new one.
+    sliders.clear();
+    fill(joints);
+    tree.replaceChildren();
+    partInfo.replaceChildren();
+    state.textContent = '';
+    notes.replaceChildren();
+    side.mark('check', '');
+    wrong.hidden = true;
+    lack.hidden = true;
+    if (view.stage) Object.assign(view.stage.want, eye);
     for (const f of fs.files(HOME)) fs.rm(f);
     const all = models(s, { under: path });
-    main = s.has(path) ? path : all[0] || '';
+    const guess = !s.has(path);
+    main = guess ? all[0] || '' : path;
+    tell('');
     if (!main) {
-      tell('There is no .urdf and no .xacro file in this place.');
+      which.replaceChildren();
+      whichBox.hidden = argsBox.hidden = true;
+      empty(
+        'There is no .urdf and no .xacro file in this place.',
+        'A robot model for ROS ends in one of these two. If the project is new, its folder for the model may still be empty.',
+      );
       return;
     }
-    tell('');
     const cut =
       all.length && all.every((p) => p.startsWith(`${all[0].split('/')[0]}/`))
         ? all[0].split('/')[0].length + 1
@@ -326,8 +373,24 @@ export default async function model(root, given, actions) {
     which.value = main;
     whichBox.hidden = all.length < 2;
     await build(true);
+    if (!guess || cur || all.length < 2) return;
+    // The first file was only a part of a robot, or it needs another project. Perhaps the next one works.
+    const now = src;
+    for (const p of all.slice(1, 7)) {
+      main = p;
+      await build(true);
+      if (src !== now || main !== p) return;
+      if (cur) break;
+    }
+    if (!cur) {
+      [main] = all;
+      await build(true);
+    }
+    which.value = main;
   }
   async function example(k) {
+    const mine = ++wish;
+    eye = EYES[k] || EYE;
     const r = ROBOTS.find((x) => x.id === k);
     strip.set(k);
     remember(k);
@@ -335,6 +398,7 @@ export default async function model(root, given, actions) {
       lost = null;
       absent = [];
       const { listOf } = await import('../../content/robotfiles.js');
+      if (mine !== wish) return;
       await hub(r.link, { a: r.args || '', more: r.more, lists: listOf('model', r.id), id: r.id });
       return;
     }
@@ -354,11 +418,11 @@ export default async function model(root, given, actions) {
       return;
     }
     const { concept } = await import('../../content/concepts.js');
+    const page = await concept(k === 'table' ? 'xacro' : 'urdf');
+    if (mine !== wish) return;
     await use(
       fromTexts({
-        [k === 'table' ? 'table.urdf.xacro' : 'lamp.urdf']: (
-          await concept(k === 'table' ? 'xacro' : 'urdf')
-        ).blocks.find((b) => b.code).code[0].text,
+        [k === 'table' ? 'table.urdf.xacro' : 'lamp.urdf']: page.blocks.find((b) => b.code).code[0].text,
       }),
     );
   }
@@ -431,6 +495,15 @@ export default async function model(root, given, actions) {
     lost = null;
     urdf = r.text;
     put();
+    // Arguments make sense only for Xacro, and only if the file asks for some.
+    const asks = [...keep.values()].flatMap((x) => [
+      ...x.matchAll(/<xacro:arg\s+name="([\w-]+)"\s+default="([^"]*)"/g),
+    ]);
+    argsBox.hidden = !asks.length;
+    args.placeholder = asks
+      .slice(0, 3)
+      .map(([, n, v]) => `${n}:=${/\s/.test(v) || !v ? `"${v}"` : v}`)
+      .join(' ');
     if (first) await files.show(at(main));
     if (my !== turn) return;
     const paint = () => {
@@ -685,10 +758,21 @@ export default async function model(root, given, actions) {
       notes.append(all);
     }
     lacking(m);
+    const first = list.find((x) => x.level === 'error');
+    wrong.hidden = !!m || !first;
     if (!m) {
       state.textContent = 'This cannot be loaded yet.';
+      side.mark('check', n.error || 1, 'error');
+      fill(wrong, h('span', { html: inline(first?.what || 'This cannot be loaded yet.') }));
+      if (cur)
+        wrong.append(
+          /[.!?]$/.test(wrong.textContent) ? ' ' : '. ',
+          'The picture shows the last text that worked.',
+        );
+      else empty(first?.what || 'This cannot be loaded yet.', first?.why);
       return;
     }
+    blank.hidden = true;
     const mv = movable(m);
     state.textContent = `${m.links.size} links, ${m.joints.length} joints, ${mv.length} of them can move${mass ? `, ${mass.toFixed(2)} kg` : ''}. ${n.error + n.warn ? `${n.error} ${n.error === 1 ? 'mistake' : 'mistakes'}, ${n.warn} ${n.warn === 1 ? 'risk' : 'risks'}.` : 'No mistakes found.'}`;
     const fresh = !cur || cur.name !== m.name;
@@ -715,6 +799,7 @@ export default async function model(root, given, actions) {
                 onclick: () => {
                   swing = 0;
                   for (const x of sliders.values()) x.move(0);
+                  fit();
                 },
               },
               icon('reset', 16),
@@ -723,7 +808,8 @@ export default async function model(root, given, actions) {
           )
         : h('p', { class: 'fine' }, 'Nothing can move in this model.'),
       mv.map((j) => slider(j)),
-      mv.length > 0 && h('p', { class: 'fine' }, 'You can also pull at the robot with the mouse.'),
+      mv.length > 0 &&
+        h('p', { class: 'fine' }, 'You can also pull at the parts of the robot in the picture.'),
     );
     const kidsOf = (l) => m.joints.filter((j) => j.parent === l);
     const li = (l, j) =>
@@ -808,6 +894,24 @@ export default async function model(root, given, actions) {
       for (let k = 0; k <= 60 && low > -0.01; k++) low = depth(waveAt(1.5 + k * 0.26));
       if (low > -0.01) break;
     }
+    // The whole movement has to fit into the picture.
+    const s = view.stage;
+    if (s) {
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      for (let k = 0; k <= 60; k++) {
+        const box = extent(
+          cur,
+          poses(cur, (j) => valueOf(j, waveAt(k * 0.26))),
+          s.pointsOf,
+        );
+        for (let c = 0; box && c < 3; c++) {
+          lo[c] = Math.min(lo[c], box[0][c]);
+          hi[c] = Math.max(hi[c], box[1][c]);
+        }
+      }
+      if (lo[0] < hi[0]) s.frameBox(s.boxOf([lo, hi]), { pad: 0.06, bar: view.barHeight() });
+    }
     swing = performance.now();
   }
   /** How deep the robot reaches when its joints stand like this: 0, or a height below the floor. */
@@ -829,22 +933,31 @@ export default async function model(root, given, actions) {
     aimAt = performance.now() + 60;
   }
   let last = 0;
+  let sentMark = '';
+  let sentAt = 0;
+  let sentFor = null;
   const d = drive(sys, {
     onFrame: (dt) => {
       // On a slow computer the robot before may still be in the picture. Then the camera waits.
       const s = view.stage;
       if (aimAt && performance.now() > aimAt && s?.urdf === urdf && !s.urdfDirty) {
         aimAt = 0;
-        const { layerBar: bar } = view;
-        s.frameModel({ bar: bar ? bar.parentElement.clientHeight - bar.offsetTop : 0 });
+        s.frameModel({ bar: view.barHeight() });
       }
       if (cur && performance.now() - last > 15) {
         last = performance.now();
         if (swing) for (const [name, x] of waveAt((last - swing) / 1000)) sliders.get(name).move(x);
-        if (cur.joints.length)
+        const mark = [...pos.values()].join();
+        // Only when something has moved, and once a second for whoever begins to listen.
+        const news = mark !== sentMark || last - sentAt > 1000 || cur !== sentFor;
+        if (cur.joints.length && news) {
+          sentMark = mark;
+          sentAt = last;
+          sentFor = cur;
           tf.publish({
             transforms: cur.joints.map((j) => tfStamped(sys, j.parent, j.child, jointTf(j, valueOf(j, pos)))),
           });
+        }
       }
       view.frame(dt);
     },

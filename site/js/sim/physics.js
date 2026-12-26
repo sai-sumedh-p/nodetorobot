@@ -20,6 +20,11 @@ export const loadMujoco = () =>
 
 export { MODELS };
 
+/** Has a model loose things, but neither a plane nor a landscape to fall on? */
+const falls = (m) =>
+  Array.from(m.jnt_type.slice(0, m.njnt)).includes(0) &&
+  !Array.from(m.geom_type.slice(0, m.ngeom)).some((t) => t < 2);
+
 // Builds a model from a file and everything it names: files is a Map from path
 // to bytes. The engine reads them from a small file system of its own.
 let room = 0;
@@ -41,7 +46,22 @@ export function modelFrom(mj, files, main) {
       FS.writeFile(f, b);
       made.push(f);
     }
-    return mj.MjModel.from_xml_path(`${top}/${main}`);
+    const m = mj.MjModel.from_xml_path(`${top}/${main}`);
+    // The file of a robot alone has no floor, and the robot would fall for ever. So it gets one.
+    if (!falls(m)) return m;
+    const under = `${top}/${main.slice(0, main.lastIndexOf('/') + 1)}with_a_floor.xml`;
+    FS.writeFile(
+      under,
+      `<mujoco><include file="${main.split('/').pop()}"/><worldbody><geom name="floor_of_the_lab" type="plane" size="0 0 .05"/></worldbody></mujoco>`,
+    );
+    made.push(under);
+    try {
+      const with_ = mj.MjModel.from_xml_path(under);
+      m.delete();
+      return with_;
+    } catch {
+      return m;
+    }
   } catch (e) {
     throw friendly(`MuJoCo cannot read this model: ${mjError(mj, e)}`);
   } finally {
@@ -83,6 +103,7 @@ export class Physics {
         this.joints.push({
           id: i,
           name: name(3, i) || `joint_${i}`,
+          slides: type === 2,
           q: this.m.jnt_qposadr[i],
           v: this.m.jnt_dofadr[i],
           lo: this.m.jnt_range[2 * i],
@@ -107,6 +128,10 @@ export class Physics {
   get dt() {
     return this.m.opt.timestep;
   }
+  /** Is the first body of the model free, like a robot that walks or flies? */
+  get loose() {
+    return this.m.njnt > 0 && this.m.jnt_type[0] === 0;
+  }
   // A model can bring a pose to begin with, for example a robot dog that stands.
   reset() {
     if (!this.start && this.m.nkey > 0) this.mj.mj_resetDataKeyframe(this.m, this.d, 0);
@@ -116,6 +141,7 @@ export class Physics {
     this.time = 0;
     this.left = 0;
     this.pushes = [];
+    this.clock = this.d.time;
   }
   // Moves on by so many seconds. Forces: a mouse that pulls like a rubber
   // band, and pushes that last for a moment.
@@ -127,6 +153,10 @@ export class Physics {
       return false;
     }
     this.held = false;
+    if (this.rests(sec)) {
+      this.time += sec;
+      return false;
+    }
     this.left += sec;
     const { mj, m, d, dt } = this;
     let n = 0;
@@ -152,11 +182,52 @@ export class Physics {
       for (const p of this.pushes)
         if (this.time >= p.at && this.time < p.at + p.sec)
           for (let i = 0; i < 3; i++) d.xfrc_applied[6 * p.body + i] += p.force[i];
+      // As in the motors of real robots: a fast loop that holds the joints, in every step.
+      if (!this.led) this.reflex?.();
       mj.mj_step(m, d);
       this.time += dt;
     }
     if (n >= 400) this.left = 0;
-    return !Number.isFinite(d.qpos[0]);
+    // When the numbers explode, the engine begins again by itself, and only its clock tells.
+    const burst = !Number.isFinite(d.qpos[0]) || d.time < this.clock;
+    this.clock = d.time;
+    return burst;
+  }
+  /**
+   * Stones that lie still need no calculation: 350 contacts of a tower cost as much as everything else
+   * on the page. They rest when nothing has left its place for a second and a half, by 2 mm or by one
+   * degree. Only for models without motors, and only until somebody touches something.
+   */
+  rests(sec) {
+    if (this.motors?.length !== 0) return false;
+    const { m, d } = this;
+    const { gravity, timestep } = m.opt;
+    const world = `${gravity[0]} ${gravity[1]} ${gravity[2]} ${timestep} ${m.geom_friction[0]}`;
+    const touched = this.drag || world !== this.world || this.pushes.some((p) => this.time < p.at + p.sec);
+    this.world = world;
+    if (!this.give) {
+      this.give = new Float32Array(m.nq).fill(0.02);
+      for (let j = 0; j < m.njnt; j++) {
+        const [type, q] = [m.jnt_type[j], m.jnt_qposadr[j]];
+        if (type === 0) this.give.fill(0.002, q, q + 3);
+        if (type === 2) this.give[q] = 0.002;
+      }
+    }
+    const still = this.quiet > 1.5;
+    // A stone that was thrown is fast before it has left its place.
+    const thrown = still && d.qvel.some((v) => Math.abs(v) > 0.2);
+    if (
+      touched ||
+      thrown ||
+      !this.place ||
+      this.place.some((x, i) => Math.abs(x - d.qpos[i]) > this.give[i])
+    ) {
+      this.place = Float64Array.from(d.qpos);
+      this.quiet = 0;
+      return false;
+    }
+    this.quiet += sec;
+    return still;
   }
   point(body, at) {
     const { d } = this;
@@ -188,14 +259,14 @@ export class Physics {
     const q = this.d.qpos;
     return { x: q[0], y: q[1], z: q[2], q: { w: q[3], x: q[4], y: q[5], z: q[6] } };
   }
-  // Where a camera should look, and from how far away: around all visible parts.
-  frameAll() {
+  /** The box around everything that can be seen, as [lowest corner, highest corner]. */
+  box() {
     const lo = [1e9, 1e9, 1e9];
     const hi = [-1e9, -1e9, -1e9];
     const { m, d } = this;
     const box = m.geom_aabb;
     for (let i = 0; i < m.ngeom; i++) {
-      if (m.geom_type[i] === 0 || m.geom_group[i] > 2) continue;
+      if (m.geom_type[i] === 0 || m.geom_group[i] > 2 || m.geom_rgba[4 * i + 3] === 0) continue;
       for (let k = 0; k < 3; k++) {
         let c = d.geom_xpos[3 * i + k];
         let r = 0;
@@ -209,7 +280,12 @@ export class Physics {
         hi[k] = Math.max(hi[k], c + r);
       }
     }
-    if (lo[0] > hi[0]) {
+    return lo[0] > hi[0] ? null : [lo, hi];
+  }
+  // Where a camera should look, and from how far away: around all visible parts.
+  frameAll() {
+    const [lo, hi] = this.box() || [];
+    if (!lo) {
       this.middle = { x: 0, y: 0, z: 0.1 };
       return 1.5;
     }
@@ -283,7 +359,7 @@ export async function simulate(p) {
   const clock = n.pub('/clock', 'rosgraph_msgs/msg/Clock', 10);
   const imu = own && !own.imu ? null : n.pub('/imu', 'sensor_msgs/msg/Imu', 'sensor');
   const js = n.pub('/joint_states', 'sensor_msgs/msg/JointState', 10);
-  const loose = ph.m.njnt > 0 && ph.m.jnt_type[0] === 0;
+  const { loose } = ph;
   const odom = loose ? n.pub('/ground_truth', 'nav_msgs/msg/Odometry', 10) : null;
   let heard = -1;
   let told = false;
@@ -329,6 +405,8 @@ export async function simulate(p) {
     if (bad) {
       n.log('error', 'The simulation has exploded. Starting again.');
       ph.reset();
+      ph.brain?.reset?.();
+      sys.emit('burst');
     }
     if (!M.hold && !own && heard >= 0 && ph.time - heard > 0.3) ph.d.ctrl.fill(0); // no command for 0.3 s: motors off
     const t = stamp();

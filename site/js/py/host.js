@@ -1,3 +1,7 @@
+/** Finds the import of a module in a program, also after a comma or a semicolon. */
+export const imports = (name) =>
+  new RegExp(`(?:^|;)[ \\t]*(?:from[ \\t]+${name}\\b|import[ \\t]+(?:[\\w. \\t]+,[ \\t]*)*${name}\\b)`, 'm');
+
 // Runs inside the worker (or directly in Node for tests): starts CPython,
 // installs the ROS modules and passes messages in and operations out.
 export async function createHost({
@@ -33,7 +37,7 @@ export async function createHost({
     // first time a program imports it. See README.md for how to add it.
     async prepare(m) {
       const src = `${m.code || ''}${m.source || ''}`;
-      if (has.has('numpy') || !wheel || !/^\s*(import|from)\s+numpy\b/m.test(src)) return;
+      if (has.has('numpy') || !wheel || !imports('numpy').test(src)) return;
       has.add('numpy');
       if (await wheel('numpy')) await py.loadPackage('numpy');
     },

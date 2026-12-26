@@ -14,7 +14,7 @@ export function pythonHost() {
     const dir = fileURLToPath(new URL('../site/vendor/pyodide/', import.meta.url));
     const { loadPyodide } = await import(new URL('../site/vendor/pyodide/pyodide.mjs', import.meta.url).href);
     const shim = await readFile(new URL('../site/js/py/shim.py', import.meta.url), 'utf8');
-    return createHost({ loadPyodide, indexURL: dir, shim, speed: 0 });
+    return createHost({ loadPyodide, indexURL: dir, shim, speed: 0, wheel: async () => true });
   })();
   return hostOnce;
 }

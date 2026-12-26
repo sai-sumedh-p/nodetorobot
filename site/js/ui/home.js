@@ -73,6 +73,26 @@ export function draw() {
   );
 }
 
+/** Waits until the browser has nothing more urgent to do. */
+const calm = () =>
+  new Promise((r) => {
+    if (globalThis.requestIdleCallback) requestIdleCallback(() => r(), { timeout: 1500 });
+    else setTimeout(r, 200);
+  });
+/** Waits until an element is in the picture, or almost. */
+const near = (el, rootMargin) =>
+  new Promise((r) => {
+    const io = new IntersectionObserver(
+      (list) => {
+        if (!list.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        r();
+      },
+      { rootMargin },
+    );
+    io.observe(el);
+  });
+
 let started = false;
 /** Shows the front page. part: the place to scroll to, such as "faq" or "track-c". */
 export function mountHome(part = 'home') {
@@ -84,10 +104,13 @@ export function mountHome(part = 'home') {
         import('../kit/runner.js'),
         import('../kit/studio.js'),
       ]);
+      await calm();
       if (!studio()) document.body.classList.add('no-3d');
       else new Runner($('#hero-frame'), { color: '#ffc21a', shade: 0.34, tints: true });
-      hero();
-      proof();
+      // A picture of the robot is there already. The living one takes a while on a phone, so it comes
+      // when somebody can see it, and when nothing else is going on.
+      near($('.hero-demo'), '60px').then(calm).then(hero);
+      near($('#proof'), '400px').then(calm).then(proof);
     });
     road();
   }
@@ -96,12 +119,14 @@ export function mountHome(part = 'home') {
 
 // ---- hero: a real simulated computer with the robot running ----
 async function hero() {
-  const [{ createMachine }, , { Stage }, { mountTerminal }] = await Promise.all([
+  const [{ createMachine }, , { Stage }, { mountTerminal }, { makeParts }] = await Promise.all([
     import('../engine/index.js'),
     import('../sim/index.js'),
     import('../kit/stage.js'),
     import('./terminal.js'),
+    import('../kit/studio.js'),
   ]);
+  await makeParts();
   const sys = createMachine();
   const bg = sys.newTty({ cols: 100 });
   await bg.boot();
@@ -353,8 +378,9 @@ function buildAlone() {
 
 /** Returns a function that shows the robot as it is after so many tracks. */
 async function growingRobot(canvas) {
-  const { T, KitModel, light, shoot, studio } = await import('../kit/studio.js');
+  const { T, KitModel, light, makeParts, shoot, studio } = await import('../kit/studio.js');
   if (!studio()) return null;
+  await makeParts();
   const scene = new T.Scene();
   light(scene, { size: 6.4, dir: [-4, 9, 7], power: 3 });
   const kit = new KitModel();

@@ -203,13 +203,17 @@ export async function progress(root, where) {
     ),
   );
   let stop = null;
-  const { KitModel, T, light, shoot, studio } = await import('../kit/studio.js');
+  let gone = false;
+  const { KitModel, T, light, makeParts, shoot, studio } = await import('../kit/studio.js');
   if (studio()) {
     const { mine } = await import('./levels.js');
-    stop = mine(cv, fit, { KitModel, T, light, shoot });
+    makeParts().then(() => {
+      if (!gone) stop = mine(cv, fit, { KitModel, T, light, shoot });
+    });
   }
   if (where === 'keep' || where === 'report') document.getElementById(where)?.scrollIntoView();
   return () => {
+    gone = true;
     stop?.();
     acc.stop();
   };

@@ -631,3 +631,647 @@ export const PROGRAMS = [
     ],
   },
 ];
+
+// ---- the third set: modules beside rclpy that the tutorials of ROS 2 use ----
+const PRINTS = (name, text, secs = 6) => run(name, text, secs);
+export const THIRD = [
+  {
+    id: 'the module yaml',
+    ask: [
+      PRINTS(
+        'yaml_load',
+        `import yaml
+
+TEXT = """
+robot:
+  name: kit
+  wheels: 2
+  speed: 0.5
+  sensors: [lidar, camera]
+  works: true
+  old: no
+  nothing: null
+  tilde: ~
+  empty:
+  day: 2026-12-26
+  hex: 0x1F
+  octal: 010
+  big: 1_000
+  text: "a: b # c"
+  single: 'it''s'
+  plain: hello world  # a comment
+  version: 1.2.3
+  list:
+    - {x: 1, y: 2.0}
+    - 1e3
+    - 1.0e+3
+    - .5
+    - -7
+    - .inf
+    - "7"
+  items:
+  - a
+  -   b: 1
+      c: 2
+  literal: |
+    one
+      two
+    three
+  folded: >
+    one
+    two
+
+    three
+base: &base
+  p: 1.0
+  i: 0.1
+left:
+  <<: *base
+  i: 0.2
+"""
+data = yaml.safe_load(TEXT)
+for k, v in data['robot'].items():
+    print(k, repr(v))
+print(data['base'], data['left'])
+print(yaml.safe_load(''), yaml.safe_load('42'), yaml.safe_load('- 1\\n- 2'), yaml.safe_load('{a: 1, b: [2, {c: 3}]}'))
+print(list(yaml.safe_load_all('a: 1\\n---\\nb: 2\\n')))
+print(yaml.load('a: 1', Loader=yaml.SafeLoader), yaml.load('a: 1', yaml.FullLoader))
+`,
+      ),
+      PRINTS(
+        'yaml_dump',
+        `import yaml
+
+data = {'robot': {'name': 'kit', 'wheels': 2, 'speed': 0.5, 'on': True, 'none': None}, 'list': [1, 2.5, 'x', [3, 4], {'a': 1, 'b': [5]}], 'empty': {}, 'nothing': [], 'words': ['yes', 'no', 'true', '1', '1.5', '', ' a', 'a: b', '# c', 'it\\'s', 'null', '-', '- x', 'a b', '@x', 'ü', 'two\\nlines', '2026-12-26', '0x1F', '~', '{a}', '[b]', '*c', 'd,e', 'f:'], 'numbers': [1e10, 1e-7, 100000.0, 1.0, -0.0, float('inf'), float('nan'), 123456789012], 'tuple': 'end'}
+print(yaml.dump(data))
+print('-----')
+print(yaml.safe_dump(data['robot'], sort_keys=False))
+print(yaml.dump([1, [2, 3], {'a': 1}]))
+print(yaml.dump({'a': [1, 2], 'b': {'c': 1}}, default_flow_style=True))
+print(yaml.dump({'a': [1, 2], 'b': {'c': 1}}, default_flow_style=None))
+print(yaml.dump('hello'), yaml.dump(5), yaml.dump(None), yaml.dump({'a': 'ü'}, allow_unicode=True))
+print(yaml.dump({'long': 'word ' * 30}))
+with open('out.yaml', 'w') as f:
+    yaml.dump({'max_speed': 0.5, 'names': ['a', 'b']}, f)
+print(open('out.yaml').read())
+print(yaml.dump({'a': (1, 2)}))
+`,
+      ),
+      ...[
+        ['yaml_flow', 'a: [1, 2'],
+        ['yaml_tab', 'robot:\\n\\tname: kit\\n'],
+        ['yaml_twice', 'a: b: c\\n'],
+        ['yaml_indent', 'robot:\\n  name: kit\\n wheels: 2\\n'],
+        ['yaml_quote', 'name: "kit\\nwheels: 2\\n'],
+        ['yaml_colon', 'robot\\n  name: kit\\n'],
+        ['yaml_star', 'a: *b\\n'],
+        ['yaml_dash', '- a\\nb: 1\\n'],
+        ['yaml_percent', 'a: %b\\n'],
+      ].map(([n, text]) =>
+        PRINTS(
+          n,
+          `import yaml\n\ntry:\n    print(yaml.safe_load('${text}'))\nexcept yaml.YAMLError as e:\n    print(type(e).__name__)\n    print(e)\n`,
+        ),
+      ),
+      PRINTS(
+        'yaml_more',
+        `import yaml
+
+
+class Speed:
+    def __init__(self, v):
+        self.v = v
+
+
+def lines(dumper, text):
+    return dumper.represent_scalar('tag:yaml.org,2002:str', text, style='|' if '\\n' in text else None)
+
+
+yaml.add_representer(str, lines)
+print(yaml.dump({'script': 'one\\n  two\\n\\nthree\\n', 'name': 'kit', 'end': 'a\\nb', 'more': 'a\\n\\n'}))
+yaml.add_representer(Speed, lambda d, x: d.represent_scalar('!speed', f'{x.v} m/s'))
+yaml.add_constructor('!speed', lambda loader, node: Speed(float(loader.construct_scalar(node).split()[0])), Loader=yaml.SafeLoader)
+text = yaml.dump({'top': Speed(1.5)})
+print(text)
+print(yaml.safe_load(text)['top'].v)
+same = [1, 2]
+print(yaml.dump({'a': same, 'b': same, 'c': {'d': same}}))
+print(yaml.dump([Speed]) if False else yaml.dump({1: 'a', 2.5: 'b', None: 'c', True: 'd'}))
+print(yaml.dump_all([{'a': 1}, [2]]), yaml.safe_dump_all([1, 2]))
+try:
+    yaml.safe_load('a: !speeds 3')
+except yaml.YAMLError as e:
+    print(type(e).__name__, e)
+for text in ('a: 1\\n---\\nb: 2', '[1, 2', '? [a, b]\\n: 1', '{[1]: 2}', '2026-12-26 10:20:30', '2026-12-26T10:20:30.5+05:30', '1:30', '0o17', '0b101', '-0x1F', '1_0.5', '!!str 5', '!!int "7"', '"\\\\u00fc\\\\n"', "'a\\n\\n  b'", 'a:b', 'http://x.y/z', '- - a', 'key: [a, b]: c'):
+    try:
+        print(repr(yaml.safe_load(text)))
+    except yaml.YAMLError as e:
+        print(type(e).__name__, e)
+`,
+      ),
+      PRINTS('yaml_loader', `import yaml\n\nprint(yaml.load('a: 1'))\n`),
+      PRINTS('yaml_object', `import yaml\n\n\nclass A:\n    pass\n\n\nprint(yaml.safe_dump({'a': A()}))\n`),
+    ],
+  },
+  {
+    // Hundreds of cases by chance, the same ones here and there, because both have the same random numbers.
+    id: 'yaml by chance',
+    ask: [
+      ...[1, 2, 3].map((seed) =>
+        PRINTS(
+          `yaml_many_${seed}`,
+          `import random
+
+import yaml
+
+R = random.Random(${seed})
+WORDS = ['a', 'speed', 'max vel', 'yes', '12', '1.5', '', ' x', 'x ', 'a: b', 'a #b', '#c', 'it\\'s', '"q"', '- d', '-e', '?f', ':g', 'h:', '1e5', '0x1f', '~', 'null', 'a\\nb', 'a\\n\\nb\\n', '\\ttab', 'end\\n', 'two  spaces',
+         '[x', 'x]', '{y}', 'a,b', '&a', '*a', '!t', '|', '>', '%p', '@m', '\`t', 'ü', '2026-01-02', '...', '---', 'long ' * 20, 'x' * 90, 'on', '=', '<<', '1_000', '010', '1:30', '.', '.5', '+1', 'a\\\\b', "''", 'word ' * 17 + 'end']
+
+
+def make(deep):
+    k = R.random()
+    if deep <= 0 or k < 0.45:
+        return R.choice([R.choice(WORDS), R.choice(WORDS), R.randint(-99, 9999), R.choice([True, False, None]), round(R.uniform(-5, 5), R.randint(0, 5)), R.choice([1e-9, 2e20, 3.0, 1e16])])
+    if k < 0.72:
+        return [make(deep - 1) for _ in range(R.randint(0, 4))]
+    return {R.choice(WORDS): make(deep - 1) for _ in range(R.randint(0, 4))}
+
+
+for i in range(230):
+    v = make(4)
+    how = R.choice([{}, {}, {'sort_keys': False}, {'default_flow_style': None}, {'default_flow_style': True}, {'indent': 4}, {'allow_unicode': True}, {'width': 40}, {'explicit_start': True}, {'default_style': '"'}, {'default_style': "'"}, {'default_style': '|'}, {'default_style': '>'}, {'default_style': '>', 'width': 40}])
+    try:
+        text = yaml.dump(v, **how)
+        print(i, how)
+        print(text, end='')
+        back = yaml.safe_load(text)
+        if back != v:
+            print('NOT THE SAME', repr(back))
+    except Exception as e:
+        print(i, type(e).__name__, e)
+`,
+          12,
+        ),
+      ),
+      ...[1, 2, 3].map((seed) =>
+        PRINTS(
+          `yaml_broken_${seed}`,
+          `import random
+
+import yaml
+
+R = random.Random(${seed})
+TEXTS = ["""robot:
+  name: "kit # 1"
+  wheels: 2
+  list: [1, two, {a: b, c: [d]}]
+  more:
+    - x: 1
+      y: 'it''s'
+    - plain text here
+      goes on
+  # a comment
+  last: ~
+other: {p: 1.0, i: .inf}
+""", """/**:
+  ros__parameters:
+    speed: 0.5
+    text: |
+      first
+        second
+
+      third
+    fold: >-
+      one
+      two
+    base: &b [1, 2]
+    copy: *b
+    ? odd
+    : key
+    empty:
+""", """- a
+- - b
+  - c: d
+    e: "f\\\\n\\\\x41"
+- {}
+- []
+- - - deep
+"""]
+for i in range(300):
+    t = list(R.choice(TEXTS))
+    for _ in range(R.randint(1, 3)):
+        k = R.randrange(len(t))
+        what = R.random()
+        if what < 0.4:
+            del t[k]
+        elif what < 0.8:
+            t.insert(k, R.choice(list(' \\n:-[]{},#"\\'&*|>?!%@\\t') + ['  ', '- ', ': ', 'x']))
+        else:
+            t[k] = R.choice(list(' \\n:-[]{},"\\'x'))
+    text = ''.join(t)
+    try:
+        print(i, yaml.safe_load(text))
+    except yaml.YAMLError as e:
+        print(i, type(e).__name__, str(e))
+`,
+          12,
+        ),
+      ),
+    ],
+  },
+  {
+    id: 'messages as text',
+    ask: [
+      PRINTS(
+        'utilities',
+        `from geometry_msgs.msg import Twist
+from rosidl_runtime_py import message_to_csv, message_to_ordereddict, message_to_yaml, set_message_fields
+from rosidl_runtime_py.utilities import get_action, get_interface, get_message, get_service
+from sensor_msgs.msg import LaserScan
+from std_msgs.msg import Header, String
+
+String2 = get_message('std_msgs/msg/String')
+print(String2, String2 is String)
+print(get_service('std_srvs/srv/Trigger'), get_action('example_interfaces/action/Fibonacci'), get_interface('std_msgs/msg/Bool'))
+t = Twist()
+set_message_fields(t, {'linear': {'x': 0.5}, 'angular': {'z': 1.0}})
+print(t)
+print(message_to_ordereddict(t))
+print(message_to_yaml(t))
+print(message_to_csv(t))
+s = LaserScan(header=Header(frame_id='laser'), ranges=[1.0, 2.5], angle_min=-1.0)
+print(message_to_ordereddict(s))
+print(message_to_yaml(s))
+print(message_to_yaml(s, no_arr=True))
+for bad in ('std_msgs/String', 'std_msgs', 'std_msgs/msg/Nope', 'nope_msgs/msg/String', 'std_msgs/srv/String'):
+    try:
+        print(get_message(bad))
+    except Exception as e:
+        print(type(e).__name__, e)
+for values in ({'linear': {'q': 1.0}}, {'speed': 1.0}, {'linear': {'x': 'fast'}}, {'linear': {'x': 1}}):
+    try:
+        set_message_fields(Twist(), values)
+        print('fine', values)
+    except Exception as e:
+        print(type(e).__name__, e)
+`,
+      ),
+      PRINTS(
+        'cloud',
+        `import numpy as np
+from sensor_msgs.msg import PointCloud2, PointField
+from sensor_msgs_py import point_cloud2
+from std_msgs.msg import Header
+
+points = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [float('nan'), 0.0, 1.0]]
+cloud = point_cloud2.create_cloud_xyz32(Header(frame_id='map'), points)
+print(cloud.height, cloud.width, cloud.point_step, cloud.row_step, cloud.is_dense, cloud.is_bigendian, len(cloud.data), type(cloud.data))
+print(cloud.fields)
+p = point_cloud2.read_points(cloud, field_names=('x', 'y', 'z'))
+print(type(p), p.dtype, p.shape)
+print(p)
+print(p['x'], p[0], p[0]['y'])
+q = point_cloud2.read_points(cloud, field_names=('x', 'z'), skip_nans=True)
+print(q, q.dtype)
+for x, z in q:
+    print(x, z)
+print(point_cloud2.read_points_numpy(cloud, field_names=('x', 'y'), skip_nans=True))
+print(point_cloud2.read_points_list(cloud, field_names=('x', 'y', 'z'), skip_nans=True))
+fields = [PointField(name=n, offset=4 * i, datatype=PointField.FLOAT32, count=1) for i, n in enumerate(('x', 'y', 'z', 'intensity'))]
+c2 = point_cloud2.create_cloud(Header(), fields, np.array([[1, 2, 3, 0.5], [4, 5, 6, 0.7]], dtype=np.float32))
+print(c2.width, c2.point_step, point_cloud2.read_points(c2))
+print(point_cloud2.read_points(c2, uvs=[1]))
+print(point_cloud2.dtype_from_fields(fields))
+try:
+    point_cloud2.read_points(cloud, field_names=('x', 'rgb'))
+except AssertionError as e:
+    print('AssertionError', e)
+try:
+    point_cloud2.create_cloud_xyz32(Header(), [[1.0, 2.0]])
+except Exception as e:
+    print(type(e).__name__, e)
+`,
+      ),
+    ],
+  },
+  {
+    id: 'two topics at the same time',
+    ask: [
+      PRINTS(
+        'filters_look',
+        `import inspect
+
+import message_filters
+
+print([n for n in dir(message_filters) if n[0].isupper()])
+for n in ('SimpleFilter', 'Subscriber', 'Cache', 'TimeSynchronizer', 'ApproximateTimeSynchronizer', 'LatestTimeSynchronizer'):
+    c = getattr(message_filters, n, None)
+    if c:
+        print(n, inspect.signature(c), [m for m in dir(c) if not m.startswith('__')])
+`,
+      ),
+      PRINTS(
+        'filters_near',
+        `import message_filters
+import rclpy
+from builtin_interfaces.msg import Time
+from rclpy.node import Node
+from sensor_msgs.msg import Imu, Temperature
+
+
+class Both(Node):
+    def __init__(self):
+        super().__init__('both')
+        self.a = self.create_publisher(Temperature, 'temperature', 10)
+        self.b = self.create_publisher(Imu, 'imu', 10)
+        x = message_filters.Subscriber(self, Temperature, 'temperature')
+        y = message_filters.Subscriber(self, Imu, 'imu')
+        self.sync = message_filters.ApproximateTimeSynchronizer([x, y], 10, 0.1)
+        self.sync.registerCallback(self.together)
+        self.exact = message_filters.TimeSynchronizer([x, y], 10)
+        self.exact.registerCallback(self.same, 'extra')
+        self.n = 0
+        self.create_timer(0.2, self.tick)
+
+    def tick(self):
+        if self.count_subscribers('imu') < 1:
+            return
+        n = self.n
+        self.n += 1
+        if n < 6:
+            t = Temperature(temperature=float(n))
+            t.header.stamp = Time(sec=n)
+            self.a.publish(t)
+            i = Imu()
+            i.header.stamp = Time(sec=n, nanosec=[0, 50, 90, 150, 0, 99][n] * 1000000)
+            i.angular_velocity.z = float(n)
+            self.b.publish(i)
+        elif n == 9:
+            raise SystemExit
+
+    def together(self, t, i):
+        self.get_logger().info(f'near: {t.temperature} and {i.angular_velocity.z}')
+
+    def same(self, t, i, more):
+        self.get_logger().info(f'exact: {t.temperature} and {i.angular_velocity.z}, {more}')
+
+
+rclpy.init()
+rclpy.spin(Both())
+`,
+        9,
+      ),
+      PRINTS(
+        'filters_plain',
+        `import message_filters
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class Plain(Node):
+    def __init__(self):
+        super().__init__('plain')
+        self.pub = self.create_publisher(String, 'words', 10)
+        x = message_filters.Subscriber(self, String, 'words')
+        y = message_filters.Subscriber(self, String, 'words')
+        self.sync = message_filters.ApproximateTimeSynchronizer([x, y], 10, 0.1)
+        self.sync.registerCallback(lambda a, b: print('both', a.data))
+        self.create_timer(0.5, lambda: self.pub.publish(String(data='hi')))
+
+
+rclpy.init()
+rclpy.spin(Plain())
+`,
+        5,
+      ),
+      PRINTS(
+        'filters_free',
+        `import message_filters
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class Free(Node):
+    def __init__(self):
+        super().__init__('free')
+        self.pub = self.create_publisher(String, 'words', 10)
+        x = message_filters.Subscriber(self, String, 'words')
+        y = message_filters.Subscriber(self, String, 'words')
+        self.sync = message_filters.ApproximateTimeSynchronizer([x, y], 10, 0.1, allow_headerless=True)
+        self.sync.registerCallback(self.both)
+        self.cache = message_filters.Cache(x, 3, allow_headerless=True)
+        self.n = 0
+        self.create_timer(0.3, self.tick)
+
+    def tick(self):
+        if self.n < 4:
+            self.pub.publish(String(data=f'word {self.n}'))
+        elif self.n == 6:
+            print(len(self.cache.cache_msgs), self.cache.getLast().data)
+            raise SystemExit
+        self.n += 1
+
+    def both(self, a, b):
+        print('both', a.data, b.data)
+
+
+rclpy.init()
+rclpy.spin(Free())
+`,
+        8,
+      ),
+      PRINTS(
+        'filters_order',
+        `import message_filters\nimport rclpy\nfrom rclpy.node import Node\nfrom std_msgs.msg import String\n\nrclpy.init()\nnode = Node('n')\nmessage_filters.Subscriber(node, 'words', String)\n`,
+      ),
+    ],
+  },
+  {
+    id: 'settings in print',
+    ask: [
+      PRINTS(
+        'qos_print',
+        `from rclpy.duration import Duration
+from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSPresetProfiles, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from rclpy.time import Time
+
+q = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
+print(q)
+print(repr(q)[:32])
+print(qos_profile_sensor_data)
+print(q == QoSProfile(depth=10), q == QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT))
+print(ReliabilityPolicy.RELIABLE, repr(DurabilityPolicy.TRANSIENT_LOCAL), HistoryPolicy.KEEP_LAST.name)
+print(Duration(seconds=1.5), repr(Duration(seconds=1.5)), Time(seconds=2), repr(Time(seconds=2)))
+print(QoSPresetProfiles.SENSOR_DATA.value == qos_profile_sensor_data, QoSPresetProfiles.get_from_short_key('sensor_data') == qos_profile_sensor_data)
+`,
+      ),
+      PRINTS(
+        'fields_more',
+        `from geometry_msgs.msg import PoseArray, PoseStamped
+from rosidl_runtime_py import message_to_csv, message_to_ordereddict, message_to_yaml, set_message_fields
+from sensor_msgs.msg import Image, JointState, LaserScan
+from std_msgs.msg import ByteMultiArray, String
+
+j = JointState()
+set_message_fields(j, {'name': ['a', 'b'], 'position': [1, 2.5], 'header': {'frame_id': 'x', 'stamp': {'sec': 3}}})
+print(j)
+p = PoseArray()
+set_message_fields(p, {'poses': [{'position': {'x': 1.0}}, {'orientation': {'w': 1.0}}]})
+print(len(p.poses), p.poses[0].position.x, p.poses[1].orientation.w)
+print(message_to_yaml(p))
+s = LaserScan(ranges=[float(i) for i in range(20)])
+print(message_to_yaml(s, truncate_length=3))
+print(message_to_ordereddict(String(data='a long text for a test'), truncate_length=6))
+print(message_to_yaml(String(data='a\\nb: c'), flow_style=True))
+print(message_to_csv(j))
+i = Image(height=1, width=2, data=[1, 2, 3])
+print(message_to_yaml(i))
+print(message_to_yaml(i, no_str=True, no_arr=True))
+print(message_to_ordereddict(ByteMultiArray(data=[b'a', b'\\x01'])))
+try:
+    set_message_fields(j, [1])
+except Exception as e:
+    print(type(e).__name__, e)
+h = PoseStamped()
+later = set_message_fields(h, {'header': 'auto', 'pose': {'position': {'z': 2}}}, expand_header_auto=True)
+print(type(later), len(later), h.pose.position.z)
+`,
+      ),
+    ],
+  },
+  {
+    id: 'recordings from Python',
+    ask: [
+      PRINTS(
+        'bag_write',
+        `import rclpy
+import rosbag2_py
+from rclpy.node import Node
+from rclpy.serialization import serialize_message
+from std_msgs.msg import Int32, String
+
+
+class Recorder(Node):
+    def __init__(self):
+        super().__init__('simple_bag_recorder')
+        self.writer = rosbag2_py.SequentialWriter()
+        self.writer.open(rosbag2_py.StorageOptions(uri='my_bag', storage_id='mcap'), rosbag2_py.ConverterOptions('', ''))
+        self.writer.create_topic(rosbag2_py.TopicMetadata(id=0, name='chatter', type='std_msgs/msg/String', serialization_format='cdr'))
+        self.writer.create_topic(rosbag2_py.TopicMetadata(id=1, name='/number', type='std_msgs/msg/Int32', serialization_format='cdr'))
+        for i in range(5):
+            self.writer.write('chatter', serialize_message(String(data=f'hello {i}')), 1000000000 + i * 100000000)
+            self.writer.write('/number', serialize_message(Int32(data=i)), 1000000000 + i * 100000000 + 50)
+        self.get_logger().info('written')
+
+
+rclpy.init()
+Recorder()
+`,
+      ),
+      { c: 'ls my_bag', secs: 5 },
+      { c: 'ros2 bag info my_bag', secs: 12 },
+      PRINTS(
+        'bag_read',
+        `import rosbag2_py
+from rclpy.serialization import deserialize_message
+from rosidl_runtime_py.utilities import get_message
+
+reader = rosbag2_py.SequentialReader()
+reader.open(rosbag2_py.StorageOptions(uri='my_bag', storage_id='mcap'), rosbag2_py.ConverterOptions(input_serialization_format='cdr', output_serialization_format='cdr'))
+topics = reader.get_all_topics_and_types()
+print(type(topics), len(topics))
+types = {t.name: t.type for t in topics}
+print(sorted(types.items()))
+t = sorted(topics, key=lambda x: x.name)[0]
+print(t.name, t.type, t.serialization_format)
+while reader.has_next():
+    topic, data, stamp = reader.read_next()
+    print(topic, type(data), len(data), stamp, deserialize_message(data, get_message(types[topic])))
+m = reader.get_metadata()
+print(m.message_count, m.duration, m.starting_time, m.storage_identifier, [(x.topic_metadata.name, x.message_count) for x in m.topics_with_message_count])
+reader.seek(1300000000)
+reader.set_filter(rosbag2_py.StorageFilter(topics=['chatter']))
+while reader.has_next():
+    print(reader.read_next()[2])
+info = rosbag2_py.Info().read_metadata('my_bag', 'mcap')
+print(info.message_count, info.duration)
+`,
+      ),
+      PRINTS(
+        'bag_wrong',
+        `import rosbag2_py
+from rclpy.serialization import serialize_message
+from std_msgs.msg import String
+
+for what in ('exists', 'closed', 'topic', 'nothing', 'not open', 'end'):
+    try:
+        if what == 'exists':
+            w = rosbag2_py.SequentialWriter()
+            w.open(rosbag2_py.StorageOptions(uri='my_bag', storage_id='mcap'), rosbag2_py.ConverterOptions('', ''))
+        if what == 'closed':
+            rosbag2_py.SequentialWriter().write('a', serialize_message(String()), 0)
+        if what == 'topic':
+            w = rosbag2_py.SequentialWriter()
+            w.open(rosbag2_py.StorageOptions(uri='other', storage_id='mcap'), rosbag2_py.ConverterOptions('', ''))
+            w.write('chatter', serialize_message(String()), 0)
+        if what == 'nothing':
+            r = rosbag2_py.SequentialReader()
+            r.open(rosbag2_py.StorageOptions(uri='nowhere', storage_id='mcap'), rosbag2_py.ConverterOptions('', ''))
+        if what == 'not open':
+            print(rosbag2_py.SequentialReader().has_next())
+        if what == 'end':
+            r = rosbag2_py.SequentialReader()
+            r.open(rosbag2_py.StorageOptions(uri='my_bag', storage_id='mcap'), rosbag2_py.ConverterOptions('', ''))
+            while r.has_next():
+                r.read_next()
+            r.read_next()
+        print(what, 'fine')
+    except Exception as e:
+        print(what, type(e).__name__, e)
+print(rosbag2_py.get_registered_writers())
+try:
+    rosbag2_py.TopicMetadata(name='a', type='std_msgs/msg/String', serialization_format='cdr')
+except TypeError as e:
+    print(str(e)[:900])
+`,
+      ),
+      PRINTS(
+        'bag_play',
+        `import rclpy
+import rosbag2_py
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class Player(Node):
+    def __init__(self):
+        super().__init__('simple_bag_reader')
+        self.reader = rosbag2_py.SequentialReader()
+        self.reader.open(rosbag2_py.StorageOptions(uri='my_bag', storage_id='mcap'), rosbag2_py.ConverterOptions('', ''))
+        self.publisher = self.create_publisher(String, 'chatter', 10)
+        self.create_subscription(String, 'chatter', lambda m: self.get_logger().info(f'heard {m.data}'), 10)
+        self.create_timer(0.2, self.tick)
+
+    def tick(self):
+        while self.reader.has_next():
+            msg = self.reader.read_next()
+            if msg[0] != 'chatter':
+                continue
+            self.publisher.publish(msg[1])
+            self.get_logger().info('Publish serialized data to ' + msg[0])
+            break
+        else:
+            raise SystemExit
+
+
+rclpy.init()
+rclpy.spin(Player())
+`,
+        9,
+      ),
+    ],
+  },
+];

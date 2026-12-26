@@ -963,6 +963,22 @@ export function partGeometry(id) {
   }
   return cache.get(id);
 }
+/**
+ * Makes the shapes of many parts, a few at a time. All at once they would block a slow phone for more
+ * than a second, and nobody could scroll.
+ */
+export async function makeParts(ids = Object.keys(PARTS)) {
+  let since = performance.now();
+  for (const id of ids) {
+    if (cache.has(id)) continue;
+    partGeometry(id);
+    if (performance.now() - since < 8) continue;
+    await new Promise((r) => {
+      setTimeout(r, 0);
+    });
+    since = performance.now();
+  }
+}
 export const partMatrix = (id) => {
   const { p = [0, 0, 0], r = [0, 0, 0], s = 1 } = PARTS[id].at;
   return {

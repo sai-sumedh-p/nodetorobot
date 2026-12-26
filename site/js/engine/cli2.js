@@ -13,7 +13,8 @@ const stampName = (ms) => {
 };
 const human = (ms) => {
   const d = new Date(ms);
-  return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()} ${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(Math.floor(ms % 1000)).padStart(3, '0')}000000 (${(ms / 1000).toFixed(9)})`;
+  const secs = (ms / 1000).toFixed(9);
+  return `${d.toLocaleString('en-US', { month: 'short' })} ${String(d.getDate()).padStart(2)} ${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${secs.split('.')[1]} (${secs})`;
 };
 const size = (b) =>
   b >= 1048576 ? `${(b / 1048576).toFixed(1)} MiB` : b >= 1024 ? `${(b / 1024).toFixed(1)} KiB` : `${b} B`;
@@ -64,6 +65,44 @@ const BAG_USAGE = {
                      [--progress-bar-update-rate Hz] [--progress-bar-separation-lines NUM_SEPARATION_LINES]
                      [bag_path]`,
 };
+/** All recordings on a disk, for Python: { folder: { file, bytes, topics: [name, type, count], rows: [topic, ns, message] } } */
+export function bagsOf(fs, sys) {
+  const out = {};
+  for (const f of ['/home', '/tmp'].flatMap((d) => (fs.isDir(d) ? fs.files(d) : []))) {
+    if (!f.endsWith('.mcap')) continue;
+    const b = sys.bags.get(fs.read(f).split('\n')[1]?.trim());
+    if (!b) continue;
+    const count = new Map();
+    for (const m of b.msgs) count.set(m.topic, (count.get(m.topic) || 0) + 1);
+    out[f.slice(0, f.lastIndexOf('/'))] = {
+      file: basename(f),
+      bytes: b.bytes,
+      topics: [...b.topics].map(([n, t]) => [n, t.type, count.get(n) || 0]),
+      rows: b.msgs.map((m) => [m.topic, m.ns ?? `${Math.round(m.t * 1000)}000`, m.msg]),
+    };
+  }
+  return out;
+}
+/** A recording that a Python program writes with rosbag2_py. */
+export function bagFromPython(o, { p }) {
+  const { sys, fs } = p;
+  const made = (sys.pyBags ??= new Map());
+  if (o.call === 'make') {
+    made.set(o.uri, sys.sched.wallMs);
+    fs.mkdir(o.uri, { parents: true });
+    return;
+  }
+  const qos = { reliability: 'reliable', durability: 'volatile' };
+  const bag = {
+    at: made.get(o.uri),
+    topics: new Map(o.topics.map(([n, type]) => [n, { type, qos }])),
+    msgs: o.rows
+      .map(([topic, ns, msg, bytes]) => ({ topic, ns, t: Number(ns) / 1e6, msg, size: bytes }))
+      .sort((a, b) => a.t - b.t),
+  };
+  saveBag(sys, fs, o.uri, bag);
+  sys.emit('bag', { dir: o.uri, bag });
+}
 export function openBag(p, arg, verb = 'info') {
   let path = p.fs.abs(arg, p.cwd);
   if (p.fs.isDir(path)) {

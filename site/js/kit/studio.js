@@ -2,7 +2,7 @@
 // canvases, so pages scroll smoothly and only moving pictures cost anything.
 import * as T from '../../vendor/three.js';
 import { TRACKS, trackOf } from '../content/tracks.js';
-import { PARTS, partGeometry, partMatrix } from './parts.js';
+import { PARTS, makeParts, partGeometry, partMatrix } from './parts.js';
 
 let gl = null;
 let failed = false;
@@ -67,6 +67,15 @@ export function light(
   return k;
 }
 
+/** Lets the graphics card make its programs in the background, before the first picture of a scene. */
+export const warmUp = (scene, camera, r = studio()?.r) =>
+  Promise.race([
+    r ? r.compileAsync(scene, camera).catch(() => {}) : null,
+    new Promise((done) => {
+      setTimeout(done, 4000);
+    }),
+  ]);
+
 export const ratio = () => Math.min(2, globalThis.devicePixelRatio || 1);
 
 // Renders and copies into a 2D canvas that belongs to the page.
@@ -86,6 +95,64 @@ export function shoot(scene, camera, canvas, w, h, dpr = ratio()) {
   c.clearRect(0, 0, W, H);
   c.drawImage(s.r.domElement, 0, 0);
   return true;
+}
+
+/**
+ * Joins all meshes of a group that have the same look and never move against each other. The graphics
+ * card then gets a few large shapes and not a hundred small ones. keep: meshes that go on moving.
+ */
+export function fuse(group, keep = []) {
+  const alike = new Map();
+  for (const m of group.children) {
+    if (!m.isMesh || m.children.length || keep.includes(m) || !m.visible || Array.isArray(m.material))
+      continue;
+    const key = `${m.material.uuid} ${m.castShadow} ${m.receiveShadow}`;
+    alike.set(key, [...(alike.get(key) || []), m]);
+  }
+  const turned = new T.Matrix3();
+  for (const list of alike.values()) {
+    if (list.length < 2) continue;
+    const corners = (g) => (g.index || g.attributes.position).count;
+    const total = list.reduce((n, m) => n + corners(m.geometry), 0);
+    const places = new Float32Array(total * 3);
+    const normals = new Float32Array(total * 3);
+    let at = 0;
+    for (const m of list) {
+      m.updateMatrix();
+      const g = m.geometry;
+      const a = m.matrix.elements;
+      const b = turned.getNormalMatrix(m.matrix).elements;
+      const index = g.index?.array;
+      const p = g.attributes.position.array;
+      const q = g.attributes.normal.array;
+      const n = corners(g);
+      // Written out, because this runs for some 200,000 corners.
+      for (let k = 0; k < n; k++, at += 3) {
+        const i = 3 * (index ? index[k] : k);
+        const x = p[i];
+        const y = p[i + 1];
+        const z = p[i + 2];
+        places[at] = a[0] * x + a[4] * y + a[8] * z + a[12];
+        places[at + 1] = a[1] * x + a[5] * y + a[9] * z + a[13];
+        places[at + 2] = a[2] * x + a[6] * y + a[10] * z + a[14];
+        const u = b[0] * q[i] + b[3] * q[i + 1] + b[6] * q[i + 2];
+        const v = b[1] * q[i] + b[4] * q[i + 1] + b[7] * q[i + 2];
+        const w = b[2] * q[i] + b[5] * q[i + 1] + b[8] * q[i + 2];
+        const l = 1 / (Math.sqrt(u * u + v * v + w * w) || 1);
+        normals[at] = u * l;
+        normals[at + 1] = v * l;
+        normals[at + 2] = w * l;
+      }
+    }
+    const one = new T.BufferGeometry();
+    one.setAttribute('position', new T.BufferAttribute(places, 3));
+    one.setAttribute('normal', new T.BufferAttribute(normals, 3));
+    const mesh = new T.Mesh(one, list[0].material);
+    mesh.castShadow = list[0].castShadow;
+    mesh.receiveShadow = list[0].receiveShadow;
+    for (const m of list) group.remove(m);
+    group.add(mesh);
+  }
 }
 
 // The assembled robot. `have` lists fitted parts; the rest can show as ghosts.
@@ -127,4 +194,4 @@ export class KitModel extends T.Group {
     }
   }
 }
-export { T, PARTS };
+export { T, PARTS, makeParts };

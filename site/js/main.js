@@ -15,6 +15,20 @@ const view = $('#view');
 const home = $('#home-view'); // only the file of the front page has it
 const homeTitle = document.title;
 
+/**
+ * What this page needs next, all at once and not one after the other. The list comes from the build. A
+ * browser fetches it only after the first picture, so that the text does not have to wait.
+ */
+function fetchNext() {
+  for (const href of JSON.parse($('#later')?.textContent || '[]'))
+    document.head.append(
+      href.endsWith('.css')
+        ? h('link', { rel: 'preload', as: 'style', href })
+        : h('link', { rel: 'modulepreload', href }),
+    );
+}
+setTimeout(fetchNext, 30);
+
 /** What a page returns when it is shown: a function that cleans up, or nothing. */
 let leave = null;
 /** Counts the visits, so that a slow page cannot replace a newer one. */
@@ -148,9 +162,10 @@ async function show(y = 0) {
       view.replaceChildren(box);
       box.hidden = false;
     };
-    // Tools and other pages with much to load show up at once, the rest when it is complete.
+    const drawn = draw(box, rest.join('/'), (t) => mine === visit && setTitle(t, name));
+    // Tools have much to load. Their frame is there at once, so they show up now, the rest when it is complete.
     if (id === 'tools') show();
-    const stop = await draw(box, rest.join('/'), (t) => mine === visit && setTitle(t, name));
+    const stop = await drawn;
     if (mine === visit) {
       leave = stop;
       show();

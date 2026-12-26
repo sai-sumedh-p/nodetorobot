@@ -128,6 +128,20 @@ const ICONS = {
   ],
 };
 
+// Dots that travel cost something in every frame, so they stop while nobody can see them.
+let watcher = null;
+function onlyWhenSeen(pic) {
+  if (!globalThis.IntersectionObserver || !pic.pauseAnimations) return;
+  watcher ??= new IntersectionObserver(
+    (list) => {
+      for (const { target, isIntersecting } of list)
+        if (isIntersecting) target.unpauseAnimations();
+        else target.pauseAnimations();
+    },
+    { rootMargin: '120px' },
+  );
+  watcher.observe(pic);
+}
 export function picture(src, label = '') {
   const lines = src
     .split('\n')
@@ -383,7 +397,7 @@ export function picture(src, label = '') {
       );
     } else throw new Error(`Unknown picture line: ${l}`);
   }
-  return h(
+  const pic = h(
     'svg',
     {
       viewBox: `0 0 ${W} ${H}`,
@@ -424,6 +438,8 @@ export function picture(src, label = '') {
     body,
     over,
   );
+  if (under.length && !quiet) onlyWhenSeen(pic);
+  return pic;
 }
 const f = (x) => Math.round(x * 10) / 10;
 const mid = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });

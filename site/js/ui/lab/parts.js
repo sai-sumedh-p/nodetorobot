@@ -18,9 +18,11 @@ export function slider(name, { lo, hi, value, step = (hi - lo) / 200, show = (x)
   });
   const el = h('label', { class: 'play-slide' }, h('span', {}, name), out, input);
   el.set = (x) => {
+    const text = show(x);
+    if (text === out.textContent) return; // nothing that anybody could see
     if (document.activeElement === input && input.matches(':active')) return; // somebody is moving it
     input.value = String(x);
-    out.textContent = show(x);
+    out.textContent = text;
   };
   return el;
 }

@@ -129,18 +129,24 @@ export async function levels(root) {
       ),
     ),
   );
-  const [{ Runner }, { KitModel, T, light, shoot, studio }] = await Promise.all([
+  const [{ Runner }, { KitModel, T, light, makeParts, shoot, studio }] = await Promise.all([
     import('../kit/runner.js'),
     import('../kit/studio.js'),
   ]);
-  root.querySelectorAll('.rack-frame').forEach((f, i) => {
-    const r = new Runner(f, { color: TRACKS[i].color, fitted, shade: TRACKS[i].id === 'f' ? 0.5 : 0.3 });
-    off.push(() => r.destroy());
+  let gone = false;
+  // The page is ready without its robot. The parts are made in the meantime.
+  makeParts().then(() => {
+    if (gone) return;
+    root.querySelectorAll('.rack-frame').forEach((f, i) => {
+      const r = new Runner(f, { color: TRACKS[i].color, fitted, shade: TRACKS[i].id === 'f' ? 0.5 : 0.3 });
+      off.push(() => r.destroy());
+    });
+    if (studio()) off.push(mine(cv, fitted, { KitModel, T, light, shoot }));
   });
-  if (studio()) {
-    off.push(mine(cv, fitted, { KitModel, T, light, shoot }));
-  }
-  return () => off.forEach((f) => f());
+  return () => {
+    gone = true;
+    off.forEach((f) => f());
+  };
 }
 // A track as a ZIP file: a container with the real ROS 2, and a practice sheet.
 function takeHome(r) {

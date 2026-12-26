@@ -3,7 +3,7 @@
 import { h, icon, inline, fill } from '../dom.js';
 import { drop, gallery, openDialog, pickFolder, tabs } from '../tools.js';
 import { Curves, mini, slider } from '../lab/parts.js';
-import { SCENES } from '../lab/scenes.js';
+import { SCENES, driver, motion } from '../lab/scenes.js';
 import { Files } from '../editor.js';
 import { mountTerminal } from '../terminal.js';
 import { Graph, RobotView } from '../views.js';
@@ -14,13 +14,15 @@ import { python } from '../../core/links.js';
 import { handoff } from '../../core/notes.js';
 import { pathOf } from '../../core/routes.js';
 import { asset } from '../../core/where.js';
-import { fromFiles, fromHub, fromTexts, nameOf } from '../../data/gather.js';
+import { dirOf, fromFiles, fromHub, fromTexts, nameOf } from '../../data/gather.js';
 import { fromPack } from '../../data/pack.js';
 import { createMachine } from '../../engine/index.js';
 import '../../sim/index.js';
 import { PyClient } from '../../py/client.js';
 import { gatherPhysics } from '../../sim/openmodel.js';
+import { DogWalk, Flyer, Hold, Wave, staysUp, upright } from '../../sim/labbrains.js';
 import { loadMujoco, modelFrom } from '../../sim/physics.js';
+import { xmlMistake } from '../../data/xmlcheck.js';
 
 const HOME = '/home/kit';
 const inHome = (p) => `${HOME}/${p}`;
@@ -49,7 +51,8 @@ class Lab {
     this.mine = null; // the files of a model of one's own: { src, main }
     this.paused = false;
     this.slow = 1;
-    this.visit = 0;
+    this.visit = 0; // counts what was opened
+    this.wish = 0; // counts what was asked for: GitHub may answer late, and then something else is wanted
     this.drawPage(actions);
   }
 
@@ -84,6 +87,12 @@ class Lab {
       'A ROS 2 program is in control',
     );
     this.wait = h('div', { class: 'lab-wait', role: 'status' }, h('span', {}, 'Loading the physics…'));
+    this.fell = h(
+      'div',
+      { class: 'lab-fell', role: 'status', hidden: true },
+      h('span', {}, 'It has fallen over.'),
+      mini('reset', 'Stand it up', () => this.again()),
+    );
     this.control = h('div', { class: 'lab-control' });
     this.code = h('div', { class: 'lab-code' });
     this.curvesBox = h('div', {});
@@ -102,7 +111,7 @@ class Lab {
       h(
         'div',
         { class: 'app-body' },
-        h('div', { class: 'app-view' }, this.see, this.read, this.lead, this.wait),
+        h('div', { class: 'app-view' }, this.see, this.read, this.lead, this.fell, this.wait),
         this.side,
       ),
     );
@@ -119,7 +128,8 @@ class Lab {
   }
 
   worldPanel() {
-    this.set = { gravity: 9.81, friction: 1, step: 2 };
+    this.normal = { gravity: 9.81, friction: 1, step: 2 };
+    this.set = { ...this.normal };
     const s = {
       gravity: slider(
         'Gravity',
@@ -133,7 +143,7 @@ class Lab {
       ),
       step: slider(
         'Time step',
-        { lo: 0.5, hi: 12, value: 2, step: 0.5, show: (x) => `${x.toFixed(1)} ms` },
+        { lo: 0.5, hi: 25, value: 2, step: 0.5, show: (x) => `${x.toFixed(1)} ms` },
         (x) => this.world({ step: x }),
       ),
     };
@@ -147,6 +157,11 @@ class Lab {
       ),
       s.friction,
       s.step,
+      h(
+        'div',
+        { class: 'side-bar' },
+        mini('reset', 'Back to normal', () => this.world({ ...this.normal })),
+      ),
       h(
         'p',
         { class: 'fine' },
@@ -191,6 +206,8 @@ class Lab {
     this.hold(ph);
     this.world();
     this.running?.brain?.reset?.();
+    this.running?.again?.();
+    this.down = 0;
     if (this.paused) this.pause(false);
   }
   hold(ph) {
@@ -227,6 +244,7 @@ class Lab {
       await this.fromGitHub(robot.link, robot);
       return;
     }
+    const wish = ++this.wish;
     const scene = SCENES.find((s) => s.id === id) || (id === 'own' ? null : SCENES[0]);
     if (!scene) {
       this.mine ??= { src: fromTexts({ 'model.xml': OWN }), main: 'model.xml' };
@@ -238,10 +256,11 @@ class Lab {
     history.replaceState(history.state, '', pathOf(`#tools/physics/${scene.id}`));
     try {
       const m = await scene.model(this.mj);
-      if (mine !== this.visit) {
+      if (mine !== this.visit || wish !== this.wish) {
         m.delete();
         return;
       }
+      await this.enter();
       await this.run(m);
     } catch (e) {
       if (mine !== this.visit) return;
@@ -262,9 +281,14 @@ class Lab {
     this.wait.hidden = false;
     this.lack.hidden = true;
     this.tell('');
-    this.side.show(this.side.now === 'program' && !scene.topic ? 'control' : this.side.now);
-    this.set = { gravity: 9.81, friction: 1, step: 2 };
+    this.room = null;
+    this.fell.hidden = true;
+    this.down = 0;
+    // Stones that only fall have neither motors nor a ROS 2 node.
+    this.side.offer('program', !!scene.topic);
+    this.side.offer('graph', !!scene.topic);
     this.sys = createMachine();
+    this.off = this.sys.on('burst', () => this.burst());
     this.sys.sched.speed = this.slow;
     this.sys.sched.paused = this.paused;
     const { look = {} } = scene;
@@ -283,12 +307,13 @@ class Lab {
     if (forGood) this.visit++;
     this.running?.stop?.();
     this.running = null;
+    this.off?.();
     this.unwatch?.();
     this.files?.destroy();
     this.term?.dispose();
     this.graph?.destroy();
     this.view?.destroy();
-    this.files = this.term = this.graph = this.view = this.tty = null;
+    this.files = this.term = this.graph = this.view = this.tty = this.bg = null;
     if (this.sys) {
       const ph = this.sys.physics;
       this.sys.sched.paused = true;
@@ -305,13 +330,34 @@ class Lab {
     for (const box of [this.control, this.code, this.curvesBox]) box.replaceChildren();
   }
 
-  /** Starts the simulation of a model, and everything that belongs to it. */
-  async run(m) {
-    const { sys, scene } = this;
+  /** The computer of a scene, before there is a model in it. */
+  async enter() {
+    const { sys } = this;
     sys.py = new PyClient(sys, python);
     this.bg = sys.newTty({ cols: 120 });
     await this.bg.boot();
-    if (sys !== this.sys) return;
+  }
+  /**
+   * Puts a model into the room, and starts everything that belongs to it. The one that was there
+   * before goes away, and the editor and the terminal stay as they are.
+   */
+  async run(m) {
+    const { sys, scene, bg } = this;
+    const here = () => sys === this.sys;
+    if (!here()) {
+      m.delete();
+      return;
+    }
+    if (sys.physics) {
+      this.running?.stop?.();
+      this.running = null;
+      bg.interrupt();
+      await until(() => !here() || (!sys.physics && !bg.busy), 4000);
+    }
+    if (!here()) {
+      m.delete();
+      return;
+    }
     if (scene.topic) {
       // The simulation is a ROS 2 node, as mujoco_ros2_control on a real computer.
       sys.ownModel = {
@@ -324,38 +370,66 @@ class Lab {
         held: false,
         make: () => m,
       };
-      this.bg.submit('ros2 run kit_physics simulate --ros-args -p model:=own');
-      await until(() => sys.physics || sys !== this.sys, 8000);
+      bg.submit('ros2 run kit_physics simulate --ros-args -p model:=own');
+      await until(() => sys.physics || !here(), 8000);
     } else {
       const { Physics } = await import('../../sim/physics.js');
-      if (sys !== this.sys) return;
+      if (!here()) return;
       sys.physics = new Physics(this.mj, () => m, { start: scene.start });
       sys.emit('world');
     }
     const ph = sys.physics;
-    if (sys !== this.sys || !ph) return;
-    this.set.step = ph.dt * 1000;
+    if (!here() || !ph) return;
+    if (ph.loose && ph.motors.length) upright(ph);
+    // The world is as the model wants it, and "Back to normal" goes back to that.
+    this.normal = { gravity: Math.max(0, -ph.m.opt.gravity[2]), friction: 1, step: ph.dt * 1000 };
+    this.set = { ...this.normal };
     this.world();
     this.running = scene.run(this, ph);
     ph.brain = this.running.brain || null;
     fill(this.control, this.running.panel);
-    this.curves = new Curves(scene.signals(ph), scene.curves);
+    const { curves } = scene;
+    this.curves = new Curves(scene.signals(ph), typeof curves === 'function' ? curves(ph) : curves);
     fill(this.curvesBox, this.curves.el);
-    this.graph = new Graph(this.graphBox, sys);
-    if (scene.topic) await this.programPanel();
     if (this.view?.stage) this.aim(this.view.stage);
+    if (scene.topic) {
+      this.graph ??= new Graph(this.graphBox, sys);
+      if (!this.files) await this.programPanel();
+    }
+  }
+  /** The time step was too large for the physics. */
+  burst() {
+    this.running?.again?.();
+    this.tell(
+      'The numbers exploded, so it began again. With this time step, the physics cannot be calculated. Take a smaller one under “World”.',
+    );
+    clearTimeout(this.calm);
+    this.calm = setTimeout(() => this.tell(''), 9000);
   }
 
-  aim(stage) {
+  /** Turns the camera to the scene, as somebody wants to see it first. */
+  aim(stage, turn = false) {
     const { look = {} } = this.scene;
     const ph = this.sys?.physics;
-    stage.still = look.follow === false || !!look.still;
+    const follow = look.follow ?? !!(ph?.loose && ph.motors.length);
+    stage.still = !follow || !!look.still;
     stage.lowPitch = 0.03;
-    const narrow = Math.min(1, stage.cam.aspect * 0.85);
-    const dist = look.dist ?? (ph ? Math.min(9, Math.max(0.35, ph.size * 1.5)) : 1.4);
-    stage.look({ dist: dist / narrow, follow: look.follow !== false });
-    if (look.target) stage.want.target.set(look.target[0], look.target[2], -look.target[1]);
-    else if (look.follow === false && ph) stage.want.target.set(ph.middle.x, ph.middle.z * 0.7, -ph.middle.y);
+    if (turn) stage.look({ yaw: look.yaw ?? 0.8, pitch: look.pitch ?? 0.32 });
+    if (look.dist) {
+      const narrow = Math.min(1, stage.cam.aspect * 0.85);
+      stage.look({ dist: look.dist / narrow, follow });
+      if (look.target) stage.want.target.set(look.target[0], look.target[2], -look.target[1]);
+    } else {
+      const box = stage.content();
+      if (box) stage.frameBox(box, { pad: follow ? 0.25 : 0.12, bar: this.view.barHeight(), follow });
+      // What is mounted on the floor needs more room as soon as it moves.
+      const loose = ph && Array.from(ph.m.jnt_type.slice(0, ph.m.njnt)).includes(0);
+      this.room = ph && !loose ? ph.box() : null;
+    }
+    stage.touched = false;
+    if (stage.lab === this.visit) return;
+    stage.lab = this.visit;
+    this.view.fitButton(() => this.aim(stage, true));
     stage.onTap = (e) => {
       const hit = stage.phys?.at(e);
       const floor = !hit && stage.ground(e);
@@ -367,6 +441,24 @@ class Lab {
       stage.canvas.style.cursor = !body ? '' : this.running?.clickable?.(body) ? 'pointer' : 'grab';
     });
   }
+  /** Something has moved out of the picture: the camera steps back, unless somebody has moved it. */
+  follow(ph) {
+    const { room } = this;
+    const { stage } = this.view;
+    if (!room || !stage || stage.touched) return;
+    const [lo, hi] = ph.box() || [];
+    if (!lo) return;
+    const size = Math.hypot(...[0, 1, 2].map((k) => room[1][k] - room[0][k]));
+    const out = [0, 1, 2].some((k) => lo[k] < room[0][k] - 0.03 * size || hi[k] > room[1][k] + 0.03 * size);
+    if (!out) return;
+    const more = 0.05 * size;
+    this.room = [
+      room[0].map((x, k) => (lo[k] < x ? lo[k] - more : x)),
+      room[1].map((x, k) => (hi[k] > x ? hi[k] + more : x)),
+    ];
+    this.room[0][2] = Math.max(0, this.room[0][2]);
+    stage.frameBox(stage.boxOf(this.room), { pad: 0.08, bar: this.view.barHeight() });
+  }
   /** From which side the camera looks, as an angle on the floor. */
   eye() {
     return (this.view?.stage?.view.yaw ?? 0) - Math.PI / 2;
@@ -376,19 +468,33 @@ class Lab {
 
   frame(dt) {
     const ph = this.sys.physics;
-    if (ph && !this.scene.topic && !this.paused && ph.advance(dt * this.slow)) this.again();
+    if (ph && !this.scene.topic && !this.paused && ph.advance(dt * this.slow)) {
+      this.again();
+      this.burst();
+    }
     this.view?.frame(dt);
     this.graph && this.side.now === 'graph' && this.graph.frame();
     if (!ph || !this.running) return;
     if (this.view?.stage?.phys?.items?.length) this.wait.hidden = true;
-    this.running.frame?.();
+    // Fifteen times a second is enough for numbers and sliders.
+    const t = performance.now();
+    if (t - (this.shown || 0) > 65) {
+      this.shown = t;
+      this.running.frame?.();
+    }
     if (!this.paused) this.curves.add(ph);
     if (this.side.now === 'curves') this.curves.draw();
     this.lead.hidden = !ph.led;
+    // Whoever has fallen does not get up again. Say so, and offer a hand.
+    const lies = ph.stood && !ph.held && !ph.drag && upright(ph) < 0.35;
+    this.down = lies ? (this.down || 0) + dt : 0;
+    this.fell.hidden = this.down < 0.7;
     const now = performance.now();
     if (now - (this.last || 0) < 120) return;
     this.last = now;
-    this.read.textContent = `${ph.time.toFixed(1)} s   ${ph.d.ncon} ${ph.d.ncon === 1 ? 'contact' : 'contacts'}`;
+    this.follow(ph);
+    const { gravity } = this.set;
+    this.read.textContent = `${ph.time.toFixed(1)} s   ${ph.d.ncon} ${ph.d.ncon === 1 ? 'contact' : 'contacts'}${Math.abs(gravity - this.normal.gravity) > 0.01 ? `   gravity ${gravity.toFixed(2)}` : ''}`;
     if (this.tty && this.runButton) {
       const label = this.tty.busy ? 'Stop the program' : 'Run the program';
       if (this.runButton.lastChild.textContent !== label)
@@ -407,8 +513,9 @@ class Lab {
     const state = h(
       'span',
       { class: 'fine', role: 'status' },
-      'The same as under “Control”, but as a ROS 2 node in Python. Change a number and run it.',
+      'A ROS 2 node in Python. Change a number and run it.',
     );
+    this.wrong = h('p', { class: 'code-wrong', role: 'alert', hidden: true });
     this.runButton = h(
       'button',
       { type: 'button', class: 'mini go', onclick: () => this.runProgram() },
@@ -418,6 +525,7 @@ class Lab {
     fill(
       this.code,
       h('div', { class: 'side-bar' }, this.runButton, state),
+      this.wrong,
       editor,
       h('div', { class: 'phys-term' }, box),
     );
@@ -426,7 +534,7 @@ class Lab {
       state.textContent = /load|run|mod/.test(s) ? 'Python is loading: 13 MB, only this once…' : text;
     };
     sys.fs.put(inHome(file), code, { sys: false });
-    this.files = new Files(editor, sys, { onSave: () => this.running?.onSave?.() });
+    this.files = new Files(editor, sys, { onSave: () => this.scene.onSave?.() });
     this.tty = sys.newTty({ cols: 60, rows: 7 });
     await this.tty.boot();
     if (sys !== this.sys) return;
@@ -446,6 +554,12 @@ class Lab {
     this.sys.fs.put(inHome(file), code, { sys: false });
     this.side.show('program');
     await this.files.show(inHome(file));
+  }
+  /** What is wrong with the model that somebody is writing. It stands above the text. */
+  mistake(text) {
+    if (!this.wrong) return;
+    this.wrong.textContent = text;
+    this.wrong.hidden = !text;
   }
 
   // ---- a model of one's own ----
@@ -480,33 +594,70 @@ class Lab {
   async take(list) {
     const src = fromFiles(list);
     if (!src.files.size) return;
+    const wish = ++this.wish;
     const main = await mainOf(src, '');
+    if (wish !== this.wish) return;
     if (main) this.mine = { src, main };
     else if (this.mine) this.mine.src.add(src);
     else {
-      this.tell('There is no MuJoCo model and no URDF in these files.');
+      this.sorry('There is no MuJoCo model and no URDF in these files.');
       return;
     }
     await this.openOwn();
   }
   async fromGitHub(link, robot = null) {
+    const wish = ++this.wish;
+    const late = () => wish !== this.wish;
     this.strip.set(robot?.id ?? null);
-    this.tell('Asking GitHub…');
+    this.tell(robot ? `Loading ${robot.short}…` : 'Asking GitHub…');
     try {
       const { listOf } = await import('../../content/robotfiles.js');
       const src = await fromHub(link, { list: robot ? listOf('physics', robot.id)?.[0] : null });
+      if (late()) return;
       if (robot) fromPack(src, 'physics', robot.id);
       const main = await mainOf(src, src.path);
-      if (!main)
-        throw new Error(
-          'There is no MuJoCo model and no URDF in this place. Give the address of the .xml file.',
+      if (late()) return;
+      if (!main) {
+        const drawn = src.paths.some((p) => /\.(urdf|xacro)$/i.test(p));
+        this.sorry(
+          'There is no MuJoCo model and no finished URDF in this project.',
+          drawn &&
+            h(
+              'a',
+              { class: 'mini', href: `#tools/model/${link.trim()}` },
+              icon('robot', 16),
+              h('span', {}, 'Open it in the robot viewer'),
+            ),
         );
+        return;
+      }
       this.mine = { src, main };
       history.replaceState(history.state, '', pathOf(`#tools/physics/${robot?.id || link.trim()}`));
       await this.openOwn(robot);
     } catch (e) {
-      this.tell(e.message);
+      if (!late()) this.sorry(e.message);
     }
+  }
+  /** Something did not open. What was there before stays, and the strip shows that again. */
+  sorry(text, more = null) {
+    this.strip.set(this.sys ? (this.scene.robot ?? this.scene.id) : null);
+    if (this.sys) {
+      fill(this.note, text, ' ', more);
+      this.note.hidden = false;
+      return;
+    }
+    this.tell('');
+    fill(
+      this.wait,
+      h('p', {}, text),
+      h(
+        'div',
+        { class: 'side-bar' },
+        more,
+        mini('plus', 'Open other files', () => this.askForFiles()),
+        mini('play', 'Show me the arm', () => this.open(SCENES[0].id)),
+      ),
+    );
   }
 
   async openOwn(robot = null) {
@@ -537,78 +688,108 @@ async function mainOf(src, under) {
   return null;
 }
 
+const many = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
+
 /** A model from files: it can be edited, and is loaded again after every change. */
 class OwnModel {
   constructor(lab, src, main, robot) {
     Object.assign(this, { lab, src, main, robot });
     this.texts = new Map(); // the files that somebody may edit
     this.bytes = new Map(); // the shapes, read once
+    // Many robots are called scene.xml. Then the folder says more.
+    const plain = /^scene\w*\.xml$/i.test(nameOf(main)) ? nameOf(dirOf(main)) || nameOf(main) : nameOf(main);
     this.scene = {
       id: 'own',
-      name: robot?.short || nameOf(main),
+      robot: robot?.id,
+      name: robot?.short || plain,
       look: { yaw: 0.8, pitch: 0.3 },
       topic: '/position_controller/commands',
       unit: 'one for each motor',
       run: (l, ph) => this.controls(ph),
-      signals: (ph) =>
-        Object.fromEntries(
-          ph.joints.slice(0, 40).map((j) => [j.name, { unit: 'rad', read: (p) => p.d.qpos[j.q] ?? 0 }]),
+      signals: (ph) => ({
+        ...(ph.loose && ph.motors.length ? motion : {}),
+        ...Object.fromEntries(
+          ph.joints
+            .slice(0, 40)
+            .map((j) => [j.name, { unit: j.slides ? 'm' : 'rad', read: (p) => p.d.qpos[j.q] ?? 0 }]),
         ),
-      curves: [],
+      }),
+      curves: (ph) =>
+        ph.loose && ph.motors.length
+          ? ['speed ahead', 'height', 'lean forwards']
+          : ph.joints.slice(0, 3).map((j) => j.name),
       program: () => ({ file: 'move.py', code: this.code || '# This model has no motors.\n' }),
+      onSave: () => this.changed(),
     };
   }
   get here() {
     return this.visit === this.lab.visit;
   }
-  async load() {
+  /** Reads the files and makes the model. first: nothing of it is in the room yet. */
+  async load(first = true) {
     const { lab } = this;
-    lab.tell('Reading the model…');
+    if (first) lab.tell('Reading the model…');
+    let m = null;
     try {
+      if (first) await lab.enter();
       const g = await gatherPhysics(this.src, this.main, {
         keep: this.texts,
         have: this.bytes,
-        on: (n, all) => this.here && lab.tell(`Loading ${all} files: ${n} done`),
+        on: (n, all) => this.here && first && lab.tell(`Loading ${all} files: ${n} done`),
       });
       if (!this.here) return;
-      lab.tell('');
+      if (first) lab.tell('');
       if (g.missing.length) {
         this.lacking(g.missing);
         return;
       }
-      const m = modelFrom(lab.mj, g.files, this.main);
+      lab.lack.hidden = true;
+      m = modelFrom(lab.mj, g.files, this.main);
       // Motors without an angle to follow push with a force.
       const force =
         m.nu > 0 && Array.from({ length: m.nu }, (_, i) => m.actuator_biastype[i]).every((x) => x === 0);
       this.scene.topic = force ? '/effort_controller/commands' : '/position_controller/commands';
-      await lab.run(m);
-      if (!this.here) return;
-      const ph = lab.sys.physics;
-      if (ph) {
-        this.scene.curves = ph.joints.slice(0, 2).map((j) => j.name);
-        this.scene.look.dist = Math.min(9, Math.max(0.35, ph.size * 1.5));
-        this.scene.look.follow = ph.m.njnt > 0 && ph.m.jnt_type[0] === 0;
-        if (lab.view?.stage) lab.aim(lab.view.stage);
-      }
-      for (const [p, text] of this.texts) lab.sys.fs.put(inHome(p), text, { sys: false });
+      lab.mistake('');
     } catch (e) {
       if (!this.here) return;
       lab.tell('');
-      this.failed(e.message);
+      await this.failed(e.message);
+      return;
     }
+    this.give();
+    await lab.run(m);
+    if (this.here) this.give();
   }
-  failed(text) {
+  /** Puts the texts into the home folder, where the editor finds them. */
+  give() {
+    const { fs } = this.lab.sys;
+    for (const [p, text] of this.texts)
+      if (!fs.isFile(inHome(p)) || fs.read(inHome(p)) !== text) fs.put(inHome(p), text, { sys: false });
+  }
+  /** The model cannot be read. The text stays open, with the mistake above it. */
+  async failed(text) {
     const { lab } = this;
-    fill(
-      lab.wait,
-      h('p', {}, text),
-      h(
-        'p',
-        {},
-        mini('plus', 'Open other files', () => lab.askForFiles()),
-      ),
-    );
-    lab.wait.hidden = false;
+    const own = this.texts.get(this.main);
+    const where = own && /not complete/.test(text) ? xmlMistake(own) : '';
+    const say = where ? `MuJoCo cannot read this model: ${where}` : text;
+    if (!lab.sys.physics) {
+      fill(
+        lab.wait,
+        h('p', {}, say),
+        h(
+          'div',
+          { class: 'side-bar' },
+          mini('plus', 'Open other files', () => lab.askForFiles()),
+        ),
+      );
+      lab.wait.hidden = false;
+    }
+    if (!own) return;
+    this.give();
+    if (!lab.files) await lab.programPanel();
+    if (!this.here) return;
+    lab.mistake(lab.sys.physics ? `${say}. The picture shows the last model that worked.` : say);
+    if (!lab.sys.physics) await this.edit();
   }
   /** Which shapes are missing, and how to bring them. */
   lacking(names) {
@@ -640,56 +821,156 @@ class OwnModel {
       ),
     );
   }
+
+  /** What somebody can do with the model: drive it, or move its joints. */
   controls(ph) {
     const { lab } = this;
-    // A robot whose motors push with a force falls without a program. It is held until one runs.
-    const falls = ph.m.njnt > 0 && ph.m.jnt_type[0] === 0 && pushes(ph.motors);
-    ph.held = lab.sys.ownModel.held = falls;
-    this.code = ph.motors.length ? moveProgram(ph.motors, this.scene.topic) : '';
-    const rows = ph.motors.map((a, i) =>
-      slider(a.name, { lo: a.lo, hi: a.hi, value: ph.d.ctrl[i] }, (x) => {
-        ph.held = false;
-        ph.d.ctrl[i] = x;
-      }),
-    );
+    const force = pushes(ph.motors);
+    const topic = this.scene.topic;
+    this.code = ph.motors.length ? moveProgram(ph.motors, topic) : '';
+    const before = lab.sys.fs;
+    if (lab.files && before.isFile(inHome('move.py')) && before.read(inHome('move.py')) === this.wrote)
+      before.put(inHome('move.py'), this.code, { sys: false });
+    this.wrote = this.code;
+
+    const facts = `${this.scene.name}: ${many(ph.motors.length, 'motor')}, ${many(ph.joints.length, 'joint')}.`;
+    const about = [
+      h(
+        'div',
+        { class: 'side-bar' },
+        mini('code', 'Edit the model', () => this.edit()),
+      ),
+      this.robot &&
+        h('p', {
+          class: 'fine',
+          html: inline(
+            `From the [MuJoCo Menagerie](${this.robot.link.replace(/\/scene[^/]*$/, '').replace('/blob/', '/tree/')}), the collection of the makers of MuJoCo.`,
+          ),
+        }),
+    ];
+    const mass = ph.m.body_subtreemass[Math.min(1, ph.m.nbody - 1)];
+    const dog = DogWalk.of(ph);
+    if (dog) {
+      const { steps, stride, lift } = dog.gait;
+      return driver(ph, dog, {
+        text: facts,
+        keys: 'Drive it',
+        force: 4 * mass,
+        numbers: [
+          'Its gait',
+          dog.gait,
+          {
+            steps: ['steps per second', steps * 0.6, steps * 1.4],
+            stride: ['length of a step, in m', 0.02, stride * 1.5],
+            lift: ['height of a step, in m', 0.01, lift * 1.8],
+          },
+        ],
+        more: [
+          h(
+            'p',
+            { class: 'fine' },
+            'The page has found the four legs of this model and moves them with the same controller as every robot dog here: two diagonal feet push while the other two swing.',
+          ),
+          about,
+        ],
+      });
+    }
+    const flyer = Flyer.of(ph);
+    if (flyer)
+      return driver(ph, flyer, {
+        text: facts,
+        keys: 'Fly it',
+        force: 9 * mass,
+        up: true,
+        numbers: [
+          'The controller',
+          flyer.gains,
+          {
+            height: ['how it holds the height', 0, 14],
+            lean: ['how it answers to a lean', 0, flyer.gains.lean * 2.5],
+            brake: ['how it brakes the turning', 0, flyer.gains.brake * 2.5],
+          },
+        ],
+        more: [
+          h(
+            'p',
+            { class: 'fine' },
+            'The page has measured what each motor of this model does, and flies it with that. Its first motors decide how quickly it can answer.',
+          ),
+          about,
+        ],
+      });
+
+    const brain = force ? new Hold(ph) : ph.motors.length ? new Wave(ph) : null;
+    // A robot on two legs falls without a program that balances it. So it is held until somebody moves it.
+    const held = ph.loose && ph.motors.length > 0 && !staysUp(ph, brain);
+    const wait = () => {
+      ph.held = lab.sys.ownModel.held = held;
+    };
+    wait();
+    lab.hold(ph);
+    const rows = ph.motors.map((a, i) => {
+      const { joint } = a;
+      const turns = joint && !joint.slides && (a.angle || force);
+      const [lo, hi] = !force ? [a.lo, a.hi] : joint.limited ? [joint.lo, joint.hi] : [-Math.PI, Math.PI];
+      return slider(
+        a.name,
+        {
+          lo,
+          hi,
+          value: force ? brain.goals[i] : ph.d.ctrl[i],
+          show: turns
+            ? (x) => `${((x * 180) / Math.PI).toFixed(0)}°`
+            : joint?.slides && a.angle
+              ? (x) => `${(x * 1000).toFixed(0)} mm`
+              : (x) => x.toFixed(Math.abs(hi) >= 100 ? 0 : 2),
+        },
+        (x) => {
+          ph.held = false;
+          if (brain.stop) brain.stop();
+          if (force) brain.goals[i] = x;
+          else ph.d.ctrl[i] = x;
+        },
+      );
+    });
+    const all = mini('play', 'Move them all', () => {
+      ph.held = false;
+      if (brain.on) brain.stop();
+      else brain.go();
+    });
+    let shown = null;
     return {
+      brain,
       panel: [
         h(
           'p',
           { class: 'lab-say' },
-          ph.motors.length
-            ? `${this.scene.name}: ${ph.motors.length} motors, ${ph.joints.length} joints.`
-            : 'This model has no motors. Pull at it with the mouse.',
+          ph.motors.length ? facts : 'This model has no motors. Pull at it with the mouse.',
         ),
-        falls &&
+        held &&
           h(
             'p',
             {},
-            'Its motors push with a force, so without a program it would fall. It is held until the program runs.',
+            'It cannot stand by itself, because no program balances it. So it is held until you move something.',
           ),
+        !force && !ph.loose && ph.motors.length > 1 && h('div', { class: 'side-bar' }, all),
         rows,
-        h(
-          'div',
-          { class: 'side-bar' },
-          mini('code', 'Edit the model', () => this.edit()),
-        ),
-        this.robot &&
-          h('p', {
-            class: 'fine',
-            html: inline(
-              `From the [MuJoCo Menagerie](${this.robot.link.replace(/\/scene[^/]*$/, '').replace('/blob/', '/tree/')}), the collection of the makers of MuJoCo.`,
-            ),
-          }),
+        about,
       ],
-      frame: () => {
-        if (ph.led) rows.forEach((s, i) => s.set(ph.d.ctrl[i]));
+      again: wait,
+      frame() {
+        if (lab.side.now !== 'control') return;
+        rows.forEach((s, i) => s.set(force && !ph.led ? brain.goals[i] : ph.d.ctrl[i]));
+        if (brain && brain.on !== shown && !force) {
+          shown = brain.on;
+          fill(all, icon(shown ? 'stop' : 'play', 16), h('span', {}, shown ? 'Stop' : 'Move them all'));
+        }
       },
-      onSave: () => this.changed(),
     };
   }
   async edit() {
     this.lab.side.show('program');
-    await this.lab.files.show(inHome(this.main));
+    await this.lab.files?.show(inHome(this.main));
   }
   /** Somebody has changed a file of the model: load it again. */
   changed() {
@@ -706,12 +987,7 @@ class OwnModel {
           edited = true;
         }
       }
-      if (!edited) return;
-      const tab = lab.side.now;
-      this.visit = lab.start(this.scene);
-      this.load().then(() => {
-        if (tab === 'program' && this.here) this.edit();
-      });
-    }, 900);
+      if (edited) this.load(false);
+    }, 700);
   }
 }

@@ -208,6 +208,123 @@ except Exception as e:
     ['python3 a.py one --ros-args -r x:=y -- two'],
     [/\['one', 'two'\] 30/, /\/lab\/kit\/scan True/, /InvalidTopicNameException/],
   ],
+  'two sensors at the same time': [
+    {
+      'a.py': `import message_filters
+import rclpy
+from builtin_interfaces.msg import Time
+from rclpy.node import Node
+from sensor_msgs.msg import Imu, Temperature
+
+
+class A(Node):
+    def __init__(self):
+        super().__init__('a')
+        self.a = self.create_publisher(Temperature, 'temperature', 10)
+        self.b = self.create_publisher(Imu, 'imu', 10)
+        x = message_filters.Subscriber(self, Temperature, 'temperature')
+        y = message_filters.Subscriber(self, Imu, 'imu')
+        self.near = message_filters.ApproximateTimeSynchronizer([x, y], 10, 0.1)
+        self.near.registerCallback(lambda t, i: self.get_logger().info(f'near {t.temperature}'))
+        self.same = message_filters.TimeSynchronizer([x, y], 10)
+        self.same.registerCallback(lambda t, i, more: self.get_logger().info(f'exact {t.temperature} {more}'), 'extra')
+        self.n = 0
+        self.create_timer(0.2, self.tick)
+
+    def tick(self):
+        n, self.n = self.n, self.n + 1
+        if n > 5:
+            raise SystemExit
+        t = Temperature(temperature=float(n))
+        t.header.stamp = Time(sec=n)
+        self.a.publish(t)
+        i = Imu()
+        i.header.stamp = Time(sec=n, nanosec=[0, 50, 90, 150, 0, 99][n] * 1000000)
+        self.b.publish(i)
+${main('A')}`,
+    },
+    ['python3 a.py'],
+    [/near 0\.0/, /exact 0\.0 extra/, /near 1\.0/, /near 2\.0/, /near 4\.0/, /exact 4\.0 extra/, /near 5\.0/],
+    /near 3\.0|exact [1235]/,
+  ],
+  'a recording from a program': [
+    {
+      'w.py': `import rosbag2_py
+from rclpy.serialization import serialize_message
+from std_msgs.msg import Int32
+
+w = rosbag2_py.SequentialWriter()
+try:
+    w.write('/n', serialize_message(Int32()), 0)
+except RuntimeError as e:
+    print(e)
+w.open(rosbag2_py.StorageOptions(uri='mine', storage_id='mcap'), rosbag2_py.ConverterOptions('', ''))
+try:
+    w.write('/n', serialize_message(Int32()), 0)
+except RuntimeError as e:
+    print(e)
+w.create_topic(rosbag2_py.TopicMetadata(id=0, name='/n', type='std_msgs/msg/Int32', serialization_format='cdr'))
+for i in range(4):
+    w.write('/n', serialize_message(Int32(data=i)), 1000000000 + i * 1000)
+`,
+      'r.py': `import rosbag2_py
+from rclpy.serialization import deserialize_message
+from rosidl_runtime_py.utilities import get_message
+
+r = rosbag2_py.SequentialReader()
+r.open(rosbag2_py.StorageOptions(uri='mine', storage_id='mcap'), rosbag2_py.ConverterOptions('', ''))
+kinds = {t.name: get_message(t.type) for t in r.get_all_topics_and_types()}
+r.seek(1000001000)
+while r.has_next():
+    topic, data, at, _ = r.read_next_ext()
+    print(topic, at, deserialize_message(data, kinds[topic]).data)
+print(r.get_metadata().message_count, rosbag2_py.Info().read_metadata('mine', 'mcap').duration)
+try:
+    rosbag2_py.SequentialWriter().open(rosbag2_py.StorageOptions(uri='mine', storage_id='mcap'), rosbag2_py.ConverterOptions('', ''))
+except RuntimeError as e:
+    print(e)
+`,
+    },
+    ['python3 w.py; ros2 bag info mine; python3 r.py; ros2 bag play mine; ls mine'],
+    [
+      /Bag is not open\. Call open\(\) before writing\./,
+      /Failed to write on topic '\/n'\. Call create_topic\(\) before first write\./,
+      /Topic: \/n \| Type: std_msgs\/msg\/Int32 \| Count: 4/,
+      /\/n 1000001000 1\n\/n 1000002000 2\n\/n 1000003000 3\n4 3000 nanoseconds/,
+      /Bag directory already exists \(mine\), can't overwrite existing bag/,
+      /metadata\.yaml/,
+    ],
+    /1000000000 0|Traceback/,
+  ],
+  'yaml, for one program alone': [
+    {
+      'a.py': `import yaml
+
+yaml.add_representer(str, lambda d, s: d.represent_scalar('tag:yaml.org,2002:str', s, style='"'))
+print(yaml.dump({'a': 'b'}))
+`,
+      'b.py': `import yaml
+
+with open('p.yaml') as f:
+    p = yaml.safe_load(f)
+print(p['/**']['ros__parameters'])
+print(yaml.dump({'words': ['yes', "it's", 'a: b', ''], 'speed': 1e-7, 'none': None}, sort_keys=False))
+try:
+    yaml.safe_load('a: [1, 2')
+except yaml.YAMLError as e:
+    print(e)
+`,
+      'p.yaml':
+        '/**:\n  ros__parameters:\n    speed: 0.5\n    names: [a, b]\n    text: >\n      one\n      two\n',
+    },
+    ['python3 a.py; python3 b.py'],
+    [
+      /"a": "b"/,
+      /\{'speed': 0\.5, 'names': \['a', 'b'\], 'text': 'one two\\n'\}/,
+      /words:\n- 'yes'\n- it's\n- 'a: b'\n- ''\nspeed: 1\.0e-07\nnone: null/,
+      /while parsing a flow sequence\n {2}in "<unicode string>", line 1, column 4:\n {4}a: \[1, 2\n {7}\^\nexpected ',' or '\]', but got '<stream end>'/,
+    ],
+  ],
 };
 
 const want = process.argv.slice(2);

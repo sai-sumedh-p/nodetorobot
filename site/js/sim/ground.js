@@ -67,6 +67,44 @@ function under(tf, { origin, shape: s }, pointsOf) {
   };
 }
 
+/** The box around everything that can be seen, as [lowest corner, highest corner], or null. */
+export function extent(m, at, pointsOf, of = 'visuals') {
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (const [n, link] of m.links) {
+    if (!at.has(n)) continue;
+    for (const { origin, shape: s } of link[of] || []) {
+      let half;
+      let middle = [0, 0, 0];
+      if (s.type === 'sphere') half = [s.r, s.r, s.r];
+      else if (s.type === 'cylinder') half = [s.r, s.r, s.h / 2];
+      else if (s.type === 'capsule') half = [s.r, s.r, s.h / 2 + s.r];
+      else if (s.type === 'box') half = s.size.map((x) => x / 2);
+      else {
+        const p = s.type === 'mesh' && s.file ? pointsOf(s.file) : null;
+        if (!p?.length) continue;
+        const [c, h] = boxOf(p);
+        middle = c.map((x, k) => x * s.scale[k]);
+        half = h.map((x, k) => Math.abs(x * s.scale[k]));
+      }
+      const { t, q } = tfMul(at.get(n), origin);
+      const { x, y, z, w } = q;
+      const R = [
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+      ];
+      [t.x, t.y, t.z].forEach((from, k) => {
+        const c = from + R[k].reduce((sum, r, i) => sum + r * middle[i], 0);
+        const h = R[k].reduce((sum, r, i) => sum + Math.abs(r) * half[i], 0);
+        lo[k] = Math.min(lo[k], c - h);
+        hi[k] = Math.max(hi[k], c + h);
+      });
+    }
+  }
+  return lo[0] > hi[0] ? null : [lo, hi];
+}
+
 /**
  * The lowest point of some links. pointsOf(file) gives the corners of a shape file.
  * What cannot be lower than `enough` is not calculated exactly.
