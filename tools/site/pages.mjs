@@ -446,6 +446,7 @@ const front = {
   site: {
     ...SITE,
     alternateName: ['nodetorobot', 'Node to Robot', new URL(SITE.url).host],
+    sameAs: ['https://www.youtube.com/@NodeToRobot', 'https://www.linkedin.com/company/nodetorobot'],
     inLanguage: 'en',
     publisher: PERSON,
   },
