@@ -31,6 +31,7 @@ const ALL = [
   T('git', 'git'),
   T('messages', 'messages'),
   T('programs with mistakes', 'programs'),
+  T('rclpy', 'rclpy'),
   T('xacro', 'xacro'),
   T('account', 'account'),
   T('feedback', 'feedback'),

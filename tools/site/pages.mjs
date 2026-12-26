@@ -399,8 +399,15 @@ const front = {
   about:
     'Node to Robot: learn ROS 2 by doing it, free and without installing Ubuntu. Type real ros2 commands, write Python and C++ nodes, and repair broken robots in the browser.',
   body: '',
+  // The name in the results of Google. It belongs on the front page only, in a block of its own, and
+  // the address in small letters is the last choice: developers.google.com/search/docs/appearance/site-names
+  site: {
+    ...SITE,
+    alternateName: ['nodetorobot', 'Node to Robot', new URL(SITE.url).host],
+    inLanguage: 'en',
+    publisher: PERSON,
+  },
   facts: [
-    { ...SITE, alternateName: ['Node To Robot', 'NodeToRobot ROS 2'], inLanguage: 'en', publisher: PERSON },
     PERSON,
     {
       '@type': 'Course',

@@ -149,6 +149,16 @@ export const guardOk = (s) =>
 /** The limit was changed, and the guard has judged a message in another way than with the old limit. */
 export const followed = (s, limit) =>
   W(s).outs[0].judged.some((e) => e.right && e.limit !== limit && W(s).x.judge(e.m, limit) !== e.bad);
+/** A limit that judges the usual values of this sensor in another way. Everybody makes up other values. */
+export const otherLimit = (s, { other, limit, value, judge }) => {
+  const l = W(s)
+    .all.filter((e) => !byHand(e))
+    .map((e) => e.m);
+  const turns = (x) => l.some((m) => judge(m, x) !== judge(m, limit));
+  if (!l.length || turns(other)) return other;
+  const near = l.flatMap((m) => [0.9, 1.1].map((f) => Number((value(m) * f).toPrecision(2))));
+  return near.find((x) => x > 0 && turns(x)) ?? other;
+};
 /** Somebody has sent a bad message by hand, and later a good one, and the guard was right both times. */
 export const provoked = (s) => {
   const l = W(s).outs[0].judged.filter((e) => byHand(e) && e.right);
@@ -184,8 +194,13 @@ export const allOf = (m) => Object.fromEntries(leaves(m));
 export function loggerGap(s, { logger }) {
   const { lines, facts, x } = W(s);
   const last = lines.at(-1);
-  if (!last || s.now - last.t > 3000)
-    return `\`${logger}\` runs, but it writes nothing when a message arrives. That is \`self.get_logger().info(...)\` in the callback.`;
+  if (!last || s.now - last.t > 3000) {
+    // print() shows something, too, but nobody else can read it.
+    const own = s.progs({ all: true }).findLast((e) => new RegExp(`\\b${logger}$`).test(e.line.trim()));
+    return own?.code === null && /^(?!\[(INFO|WARN|ERROR|ros2run)\]).*\S/m.test(own.out)
+      ? `\`${logger}\` writes to the terminal, but not to the log. Use \`self.get_logger().info(...)\`: then every line has the time and the name of the node, and other programs can read it on \`/rosout\`.`
+      : `\`${logger}\` runs, but it writes nothing when a message arrives. That is \`self.get_logger().info(...)\` in the callback.`;
+  }
   for (const f of x.facts)
     if (!s.subs(f.topic).some((e) => e.node.fq === `/${logger}`))
       return `\`${logger}\` does not listen to \`${f.topic}\` yet. Every topic needs a \`create_subscription\` of its own.`;

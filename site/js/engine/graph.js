@@ -158,7 +158,12 @@ export class Graph extends Emitter {
   rematch(name) {
     const t = this.topics.get(name);
     if (!t) return;
-    for (const s of t.subs) s.matched = new Set([...s.matched].filter((p) => p.alive));
+    for (const s of t.subs)
+      for (const p of s.matched)
+        if (!p.alive) {
+          s.matched.delete(p);
+          this.met(s, -1);
+        }
     for (const p of t.pubs) {
       const next = new Set();
       for (const s of t.subs) {
@@ -179,11 +184,45 @@ export class Graph extends Emitter {
             // Log messages live for ten seconds.
             if (p.topic !== '/rosout' || this.sys.sched.wallMs - m.t < 10000) this.deliver(p, s, m);
         }
-        s.matched.add(p);
+        if (!s.matched.has(p)) {
+          s.matched.add(p);
+          this.met(s, 1);
+        }
       }
-      for (const s of p.matched) if (!next.has(s)) s.matched.delete(p);
+      const was = p.matched;
       p.matched = next;
+      for (const s of next) if (!was.has(s)) this.met(p, 1);
+      for (const s of was)
+        if (!next.has(s)) {
+          s.matched.delete(p);
+          this.met(p, -1);
+        }
     }
+  }
+
+  /** Tells a program that a publisher or subscription has found somebody, or has lost somebody. */
+  met(e, d) {
+    if (d > 0) e.found = (e.found || 0) + 1;
+    e.onEvent?.('matched', {
+      total_count: e.found || 0,
+      total_count_change: Math.max(d, 0),
+      current_count: e.matched.size,
+      current_count_change: d,
+    });
+    if (e.kind === 'sub')
+      e.onEvent?.('liveliness', {
+        alive_count: e.matched.size,
+        not_alive_count: 0,
+        alive_count_change: d,
+        not_alive_count_change: 0,
+      });
+  }
+  /** A clash of the settings. A program that wants to know it itself gets no warning in its log. */
+  clash(e, policy, text) {
+    e.clashes = (e.clashes || 0) + 1;
+    const info = { total_count: e.clashes, total_count_change: 1, last_policy_kind: policy };
+    if (e.wants?.has('incompatible_qos')) e.onEvent('incompatible_qos', info);
+    else if (!e.quiet) e.node.log('warn', text);
   }
 
   warnClash(p, s, policy) {
@@ -193,13 +232,15 @@ export class Graph extends Emitter {
     this.sys.sched.after(20, () => {
       const nm = (n) => (n.lang === 'cpp' ? `${policy}_QOS_POLICY` : policy);
       if (p.alive && !p.node.hidden)
-        p.node.log(
-          'warn',
+        this.clash(
+          p,
+          policy,
           `New subscription discovered on topic '${p.topic}', requesting incompatible QoS. No messages will be sent to it. Last incompatible policy: ${nm(p.node)}`,
         );
       if (s.alive)
-        s.node.log(
-          'warn',
+        this.clash(
+          s,
+          policy,
           `New publisher discovered on topic '${s.topic}', offering incompatible QoS. No messages will be received from it. Last incompatible policy: ${nm(s.node)}`,
         );
     });

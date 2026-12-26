@@ -199,6 +199,49 @@ export const COURSES = [
     },
   },
   {
+    id: 'club',
+    name: 'Before you touch the robot',
+    time: 'about 5 hours, at home',
+    who: 'For robotics clubs and labs with many new members. They learn the basics by themselves, and send you a report. Then your time with the real robot goes to the robot.',
+    course: {
+      title: 'Before you touch the robot',
+      by: '',
+      text: 'Welcome to the team! Our robot runs ROS 2. Do these levels at home, before you work on it. You need a browser and nothing else. Nothing can break here, so try everything.',
+      parts: [
+        {
+          title: 'The terminal',
+          text: 'You work on a robot through a terminal, without a mouse. If you know Linux well, skip this part.',
+          items: ['l1', 'l2', 'l4', 'l6'],
+        },
+        {
+          title: 'Look into a running robot',
+          text: 'Which programs run, what do they say, and why does nothing arrive?',
+          items: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'],
+        },
+        {
+          title: 'Questions, settings and recordings',
+          text: '',
+          items: ['b1', 'b2', 'b4'],
+        },
+        {
+          title: 'Your own package',
+          text: 'Most time is lost with packages that are not found. Here you learn why, once and for all.',
+          items: ['c1', 'c2', 'c3', 'c6', 'drill-source-3', 'drill-stale-4'],
+        },
+        {
+          title: 'Show that you are ready',
+          text: 'Find the fault in a robot, look into a system that you do not know, and write a node from a page of text.',
+          items: ['drill-names-7', 'exercise-inspect-7', 'exercise-decide-7'],
+        },
+        {
+          title: 'Send us your report',
+          text: 'Save your report with your name, and send us the file. After that, you get the robot.',
+          items: ['progress'],
+        },
+      ],
+    },
+  },
+  {
     id: 'weekend',
     name: 'A weekend workshop',
     time: 'two days, 5 hours each',

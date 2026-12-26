@@ -7,7 +7,7 @@ import { service } from './ask.js';
 import { F, cls } from './code.js';
 import { file, key } from './common.js';
 import { guardCode, judging, sensorPackage, world } from './system.js';
-import { followed, guardGap, guardOk, handGap, provoked, watch } from './watch.js';
+import { followed, guardGap, guardOk, handGap, otherLimit, provoked, watch } from './watch.js';
 
 /** Another word that looks nearly the same: distances becomes distance, battery becomes batterys. */
 const nearly = (w) => (w.endsWith('s') ? w.slice(0, -1) : `${w}s`);
@@ -340,7 +340,7 @@ function guarded(o) {
   const { text, said, setup } = spoil(good, x, o.r);
   const dir = `~/ros2_ws/src/${x.pkg}`;
   const has = { ws: x.ws };
-  const change = `ros2 param set /${guard} ${param} ${F(x.other)}`;
+  const change = (v = x.other) => `ros2 param set /${guard} ${param} ${F(v)}`;
   return {
     title: c.title,
     terms: 3,
@@ -391,7 +391,7 @@ This is what \`${guard}\` should do: it ${judging(x)}.
             () =>
               followed(s, limit)
                 ? null
-                : `Now change the limit while the guard runs: \`${change}\`. If nothing changes, where does the program read it?`,
+                : `Now change the limit while the guard runs: \`${change(otherLimit(s, x))}\`. If nothing changes, where does the program read it?`,
             () => (provoked(s) ? null : handGap(s, x)),
             'Everything works. Give it a few seconds.',
           ),
@@ -399,7 +399,7 @@ This is what \`${guard}\` should do: it ${judging(x)}.
           `Three terminals: one for \`ros2 run ${x.sim} ${sensor}\`, one for \`ros2 run ${x.pkg} ${guard}\`, and one to look around.`,
           `The fields of the message: \`ros2 interface show ${x.type}\`.`,
           `The silent mistake: compare \`ros2 node info /${guard}\` with the question, and look at \`ros2 topic echo ${out}\`. Do the answers fit the messages?`,
-          `Is the limit read when it is needed? \`${change}\` has to change the answers at once.`,
+          `Is the limit read when it is needed? \`${change()}\` has to change the answers at once.`,
         ],
         seq: [
           {
@@ -418,7 +418,7 @@ This is what \`${guard}\` should do: it ${judging(x)}.
           key(2, 'colcon build --symlink-install'),
           key(2, 'source install/setup.bash'),
           key(2, `ros2 run ${x.pkg} ${guard}`),
-          key(3, change),
+          key(3, change()),
         ],
       },
     ],

@@ -1124,7 +1124,7 @@ builtins.__tick__ = tick
 builtins.__blocking__ = blocking
 builtins.__construct__ = construct
 
-ATTRS = {'spin', 'spin_once', 'spin_until_future_complete', 'spin_until_complete', 'sleep', 'sleep_for', 'sleep_until', 'wait_for_service', 'wait_for_server', 'wait_for_message', 'call', 'send_goal', 'lookup_transform',
+ATTRS = {'spin', 'spin_once', 'spin_until_future_complete', 'spin_until_complete', 'sleep', 'sleep_for', 'sleep_until', 'wait_for_service', 'wait_for_server', 'wait_for_message', 'wait_for_all_acked', 'wait_for_services', 'call', 'send_goal', 'lookup_transform',
          'plan', 'execute', 'set_from_ik', 'is_state_colliding', 'is_state_valid', 'check_collision', 'is_path_valid', 'waitUntilNav2Active', 'goToPose', 'goThroughPoses', 'followWaypoints', 'isTaskComplete', 'cancelTask', 'getPath', 'getPathThroughPoses', 'driveOnHeading', '_waitForInitialPose', '_waitForNodeToActivate', 'clearAllCostmaps', 'clearGlobalCostmap', 'clearLocalCostmap', 'backup', 'lifecycleStartup', 'lifecycleShutdown', 'changeMap'}
 NAMES = {'sleep', 'spin', 'spin_once', 'spin_until_future_complete', 'input'}
 
@@ -1362,9 +1362,9 @@ class RosGate(importlib.abc.MetaPathFinder):
 
 
 # Modules of the original that nobody has asked for here yet. An honest word is better than "No module named".
-RCLPY_ONLY = {f'rclpy.{m}' for m in ('event_handler', 'expand_topic_name', 'guard_condition', 'logging_service', 'parameter_client', 'parameter_event_handler', 'parameter_service', 'serialization',
-                                     'service_introspection', 'signals', 'time_source', 'topic_endpoint_info', 'topic_or_service_is_hidden', 'type_description_service', 'type_support', 'validate_full_topic_name',
-                                     'validate_namespace', 'validate_node_name', 'validate_parameter_name', 'validate_topic_name', 'waitable', 'action.graph', 'lifecycle.managed_entity', 'lifecycle.node', 'lifecycle.publisher')}
+RCLPY_ONLY = {f'rclpy.{m}' for m in ('logging_service', 'parameter_service',
+                                     'service_introspection', 'signals', 'time_source', 'topic_endpoint_info', 'type_description_service', 'type_support',
+                                     'waitable', 'action.graph', 'lifecycle.managed_entity', 'lifecycle.node', 'lifecycle.publisher')}
 
 
 class Lacking:
@@ -2689,6 +2689,23 @@ class QoSProfile:
         return f'QoSProfile(history={self.history.name}, depth={self.depth}, reliability={self.reliability.name}, durability={self.durability.name})'
 
 
+class QoSPolicyKind(IntEnum):
+    INVALID = 1
+    DURABILITY = 2
+    DEADLINE = 4
+    LIVELINESS = 8
+    RELIABILITY = 16
+    HISTORY = 32
+    LIFESPAN = 64
+    DEPTH = 128
+    LIVELINESS_LEASE_DURATION = 256
+    AVOID_ROS_NAMESPACE_CONVENTIONS = 512
+
+
+def qos_policy_name_from_kind(policy_kind):
+    return QoSPolicyKind(policy_kind).name
+
+
 class InvalidQoSProfileException(Exception):
     def __init__(self, *args):
         super().__init__('Invalid QoSProfile', *args)
@@ -3066,11 +3083,39 @@ class Parameter:
         return cls(m.name, cls.Type(m.value.type), parameter_value_to_python(m.value))
 
 
+def parameter_dict_from_yaml_file(parameter_file, use_wildcard=False, target_nodes=None, namespace=''):
+    """{name: parameter as a message} from a file as ros2 run --params-file takes it."""
+    from yaml import safe_load
+    with open(parameter_file) as f:
+        nodes = safe_load(f.read()) or {}
+    found = {}
+
+    def spread(d, at=''):
+        for k, v in d.items():
+            if isinstance(v, dict):
+                yield from spread(v, f'{at}{k}.')
+            else:
+                yield f'{at}{k}', v
+    want = target_nodes and [n.strip('/') for n in target_nodes]
+    for name, body in nodes.items():
+        if name == '/**' and not (use_wildcard or not want) or want and name != '/**' and name.strip('/') not in want:
+            continue
+        if not isinstance(body, dict) or 'ros__parameters' not in body:
+            raise RuntimeError(f'YAML file is not a valid ROS parameter file for node {name}')
+        for k, v in spread(body['ros__parameters']):
+            k = f'{namespace}.{k}' if namespace else k
+            found[k] = Parameter(k, value=v).to_parameter_msg()
+    if want and not found:
+        raise RuntimeError(f'Param file does not contain any valid parameters for nodes: {target_nodes}')
+    return found
+
+
 def parameter_value_to_python(v):
     return {0: None, 1: v.bool_value, 2: v.integer_value, 3: v.double_value, 4: v.string_value, 5: list(v.byte_array_value), 6: list(v.bool_array_value), 7: list(v.integer_array_value), 8: list(v.double_array_value), 9: list(v.string_array_value)}[v.type]
 #=== rclpy/node.py
 import collections
 import inspect
+import math
 import re
 import sys
 
@@ -3138,18 +3183,59 @@ class Entity:
         self._drop()
 
 
+class _Events(Entity):
+    """What the middleware reports about a publisher or a subscription. It exists only if somebody wants to know."""
+    kind = 'timer'
+
+    def __init__(self, owner, wanted, group):
+        self._owner = owner
+        self._q = collections.deque()
+        kinds = [k for k in ('deadline', 'incompatible_qos', 'liveliness', 'message_lost', 'incompatible_type', 'matched') if getattr(wanted, k, None)]
+        self._wanted = wanted
+        if wanted is None:
+            return
+        if kinds:
+            super().__init__(owner.node, group)
+        d = owner.qos_profile._wire().get('deadline')
+        _rt.post('events', e=owner._id, kinds=kinds, quiet=not wanted.use_default_callbacks, deadline=d if isinstance(d, (int, float)) and math.isfinite(d) else None)
+
+    def _role(self):
+        return 'guard'
+
+    def push(self, m):
+        self._q.append(m)
+        self._changed()
+
+    def _ready(self):
+        return bool(self._q)
+
+    def _take(self):
+        from rclpy.event_handler import _info
+        m = self._q.popleft()
+        fn = getattr(self._wanted, m['kind'])
+        self._loc = _lines(fn)
+        return lambda: fn(_info(m['kind'], m['info'], isinstance(self._owner, Publisher)))
+
+
 class Publisher(Entity):
     kind = 'pub'
 
-    def __init__(self, node, msg_type, topic, q, group):
+    def __init__(self, node, msg_type, topic, q, group, events=None):
         super().__init__(node, group)
         self.msg_type = msg_type
         self.topic = topic
         self.qos_profile = q
         self.topic_name = node._resolve(topic)
         _rt.post('pub', n=node._id, e=self._id, topic=self.topic_name, type=msg_type._type, qos=q._wire())
+        self._events = _Events(self, events, group)
+
+    def _on(self, kind, m):
+        self._events.push(m)
 
     def publish(self, msg):
+        if isinstance(msg, bytes):
+            from rclpy.serialization import deserialize_message
+            msg = deserialize_message(msg, self.msg_type)
         if not isinstance(msg, self.msg_type):
             raise _rt.inner(TypeError(f'Expected {self.msg_type}, got {type(msg)}'), 'publish_type')
         try:
@@ -3164,11 +3250,17 @@ class Publisher(Entity):
     def assert_liveliness(self):
         pass
 
+    @_rt.blocking
+    async def wait_for_all_acked(self, timeout=None):
+        # Here the network is fast, and nobody is far away.
+        await _rt.sleep_ms(2)
+        return True
+
 
 class Subscription(Entity):
     kind = 'sub'
 
-    def __init__(self, node, msg_type, topic, callback, q, group, raw=False):
+    def __init__(self, node, msg_type, topic, callback, q, group, raw=False, events=None):
         # First with one argument, then with two, like the original. Nothing is checked when a message arrives.
         for n in (1, 2):
             try:
@@ -3186,11 +3278,15 @@ class Subscription(Entity):
         self.qos_profile = q
         self.topic = topic
         self.topic_name = node._resolve(topic)
+        self.raw = raw
         self._q = collections.deque(maxlen=q.depth or None)
         self._loc = _lines(callback)
         _rt.post('sub', n=node._id, e=self._id, topic=self.topic_name, type=msg_type._type, qos=q._wire())
+        self._events = _Events(self, events, group)
 
     def _on(self, kind, m):
+        if kind == 'event':
+            return self._events.push(m)
         self._q.append((m['msg'], m.get('info')))
         self._changed()
 
@@ -3200,6 +3296,9 @@ class Subscription(Entity):
     def _take(self):
         d, info = self._q.popleft()
         msg = _msgs.from_wire(self.msg_type._type, d)
+        if self.raw:
+            from rclpy.serialization import serialize_message
+            msg = serialize_message(msg)
         return (lambda: self.callback(msg, info)) if self._info else (lambda: self.callback(msg))
 
     def get_publisher_count(self):
@@ -3354,8 +3453,17 @@ class _ParamEntity(Entity):
         def call():
             v = m['value']
             t = Parameter.Type[v['t'].upper().replace(' ', '_')]
-            r = self.node._set_one(Parameter(m['name'], t, _typed(v)), tell=False)
-            _rt.post('param_res', rid=m['rid'], ok=r.successful, reason=r.reason)
+            mine = Parameter(m['name'], t, _typed(v))
+            r, later = None, []
+            for p in self.node._before_set([mine]):
+                x = self.node._set_one(p, tell=False)
+                if p.name == mine.name or r is None:
+                    r = x
+                if x.successful and (p.name != mine.name or p.value != mine.value):
+                    later.append(p)
+            _rt.post('param_res', rid=m['rid'], ok=r is None or r.successful, reason=r.reason if r else '')
+            for p in later:    # what the first callbacks have changed or added
+                _rt.post('param', n=self.node._id, name=p.name, value=_wire(p))
         return call
 
 
@@ -3492,6 +3600,7 @@ class Node:
         self._clock = ROSClock()
         self._params = {}
         self._descs = {}
+        self._pre_set = []
         self._on_set = []
         self._post_set = []
         self._allow = allow_undeclared_parameters
@@ -3596,14 +3705,14 @@ Invoked with: <rclpy._rclpy_pybind11.Node object at {id(self):#x}>, {name!r}, Fa
         self._born('_default_callback_group', 'pub_group', 'group')
         self._resolve(topic)
         self._type(msg_type, 'msg', 'pub', 'pub_type', 'msg_type')
-        return Publisher(self, msg_type, topic, q, callback_group)
+        return Publisher(self, msg_type, topic, q, callback_group, event_callbacks)
 
     def create_subscription(self, msg_type, topic, callback, qos_profile, *, callback_group=None, event_callbacks=None, qos_overriding_options=None, raw=False, content_filter_options=None):
         q = self._depth(qos_profile, 'sub_qos')
         self._born('_default_callback_group', 'sub_group', 'group')
         self._resolve(topic, 'sub')
         self._type(msg_type, 'msg', 'sub_handle', 'sub_type', 'msg_type')
-        return Subscription(self, msg_type, topic, callback, q, callback_group, raw)
+        return Subscription(self, msg_type, topic, callback, q, callback_group, raw, event_callbacks)
 
     def create_service(self, srv_type, srv_name, callback, *, qos_profile=None, callback_group=None):
         self._type(srv_type, 'srv', 'srv', 'srv_type', 'srv_type2')
@@ -3766,7 +3875,16 @@ Invoked with: <rclpy._rclpy_pybind11.Node object at {id(self):#x}>, {name!r}, Fa
             if p.name not in self._params and not self._allow:
                 # The original has used up the name before it prints it.
                 raise _rt.inner(ParameterNotDeclaredException([]), 'param_set', 'param_set2', 'param_set3')
-        return [self._set_one(p) for p in parameters]
+        return [self._set_one(p) for p in self._before_set(parameters)]
+
+    def _before_set(self, parameters):
+        """The first callbacks may change the list, or add to it."""
+        l = list(parameters)
+        for cb in list(self._pre_set):
+            l = cb(l)
+            if l is None:
+                raise TypeError("'NoneType' object is not iterable")
+        return l
 
     def set_parameters_atomically(self, parameters):
         from rcl_interfaces.msg import SetParametersResult
@@ -3778,8 +3896,17 @@ Invoked with: <rclpy._rclpy_pybind11.Node object at {id(self):#x}>, {name!r}, Fa
     def add_on_set_parameters_callback(self, callback):
         self._on_set.insert(0, callback)
 
+    def add_pre_set_parameters_callback(self, callback):
+        self._pre_set.insert(0, callback)
+
     def add_post_set_parameters_callback(self, callback):
         self._post_set.insert(0, callback)
+
+    def remove_pre_set_parameters_callback(self, callback):
+        self._pre_set.remove(callback)
+
+    def remove_post_set_parameters_callback(self, callback):
+        self._post_set.remove(callback)
 
     def remove_on_set_parameters_callback(self, callback):
         self._on_set.remove(callback)
@@ -3859,11 +3986,11 @@ Invoked with: <rclpy._rclpy_pybind11.Node object at {id(self):#x}>, {name!r}, Fa
         self.destroy_node()
 
 
-_rt.lacks(Node, 'add_pre_set_parameters_callback add_waitable count_clients destroy_guard_condition get_action_client_names_and_types_by_node get_action_names_and_types '
+_rt.lacks(Node, 'add_waitable count_clients destroy_guard_condition get_action_client_names_and_types_by_node get_action_names_and_types '
                 'get_action_server_names_and_types_by_node get_client_names_and_types_by_node get_clients_info_by_service get_node_names_and_namespaces_with_enclaves '
                 'get_publisher_names_and_types_by_node get_publishers_info_by_topic get_servers_info_by_service get_service_names_and_types_by_node get_subscriber_names_and_types_by_node '
-                'get_subscriptions_info_by_topic guards handle remove_post_set_parameters_callback remove_pre_set_parameters_callback remove_waitable set_descriptor wait_for_node waitables')
-for _c, _n in ((Publisher, 'wait_for_all_acked handle'), (Subscription, 'get_content_filter set_content_filter is_cft_enabled is_cft_supported handle'),
+                'get_subscriptions_info_by_topic guards handle remove_waitable set_descriptor wait_for_node waitables')
+for _c, _n in ((Publisher, 'handle'), (Subscription, 'get_content_filter set_content_filter is_cft_enabled is_cft_supported handle'),
                (Client, 'configure_introspection handle'), (Service, 'configure_introspection handle')):
     _rt.lacks(_c, _n)
 
@@ -4099,6 +4226,8 @@ class ActionServer(Entity):
         # rclpy starts the work as a task of the executor. It belongs to no group, so with several
         # threads everything else goes on, also a request to cancel.
         self._works = _Part(node, ReentrantCallbackGroup(), self._do_work, _lines(execute_callback), 'work')
+        # A function for accepted goals may wait for something. Then it goes on as work of its own.
+        self._accepts = _Part(node, ReentrantCallbackGroup(), lambda c: ((lambda: c), None), _lines(handle_accepted_callback), 'accepted')
         _rt.post('aserver', n=node._id, e=self._id, name=node._resolve(action_name), type=action_type._type)
 
     def register_execute_callback(self, fn):
@@ -4135,7 +4264,9 @@ class ActionServer(Entity):
             if ok:
                 h = ServerGoalHandle(self, m['gid'], g)
                 self._handles[m['gid']] = h
-                self._accepted_cb(h)
+                c = self._accepted_cb(h)
+                if hasattr(c, '__await__'):
+                    self._accepts.push(c)
         return (lambda: self._goal_cb(g)), after
 
     def _do_cancel(self, m):
@@ -4208,7 +4339,7 @@ class ActionServer(Entity):
         return self._type.Result()
 
     def destroy(self):
-        for e in (self, self._goals, self._cancels, self._works):
+        for e in (self, self._goals, self._cancels, self._works, self._accepts):
             e._drop()
 
 
@@ -4337,6 +4468,431 @@ class ActionClient(Entity):
 from rclpy.action import ActionServer, CancelResponse, GoalResponse, ServerGoalHandle  # noqa: F401
 #=== rclpy/action/client.py
 from rclpy.action import ActionClient, ClientGoalHandle, GoalStatus  # noqa: F401
+#=== rclpy/utilities.py
+"""Small helpers."""
+import sys
+
+from rclpy import ok, shutdown, try_shutdown  # noqa: F401
+from rclpy.context import get_default_context  # noqa: F401
+
+
+def remove_ros_args(args=None):
+    """The arguments without everything between --ros-args and --."""
+    r, inside = [], False
+    for a in sys.argv if args is None else args:
+        if a == '--ros-args':
+            inside = True
+        elif a == '--' and inside:
+            inside = False
+        elif not inside:
+            r.append(a)
+    return r
+
+
+def get_rmw_implementation_identifier():
+    import os
+    return os.environ.get('RMW_IMPLEMENTATION') or 'rmw_fastrtps_cpp'
+
+
+def get_available_rmw_implementations():
+    return {'rmw_fastrtps_cpp'}
+
+
+def timeout_sec_to_nsec(timeout_sec):
+    return -1 if timeout_sec is None or timeout_sec < 0 else int(float(timeout_sec) * 1e9)
+#=== rclpy/impl/__init__.py
+#=== rclpy/impl/logging_severity.py
+from rclpy.logging import LoggingSeverity  # noqa: F401
+#=== rclpy/impl/rcutils_logger.py
+from rclpy.logging import RcutilsLogger  # noqa: F401
+#=== rclpy/guard_condition.py
+from rclpy.node import GuardCondition  # noqa: F401
+#=== rclpy/topic_or_service_is_hidden.py
+HIDDEN_TOPIC_PREFIX = '_'
+TOPIC_SEPARATOR_STRING = '/'
+
+
+def topic_or_service_is_hidden(name):
+    return any(t.startswith('_') for t in name.split('/') if t)
+#=== rclpy/validate_topic_name.py
+from rclpy.exceptions import InvalidServiceNameException, InvalidTopicNameException
+from rclpy.node import _name_fault
+
+
+def validate_topic_name(name, *, is_service=False):
+    why, at = _name_fault(name)
+    if why:
+        raise (InvalidServiceNameException if is_service else InvalidTopicNameException)(name, why, at)
+    return True
+#=== rclpy/validate_full_topic_name.py
+from rclpy.exceptions import InvalidServiceNameException, InvalidTopicNameException
+from rclpy.node import _name_fault
+
+
+def validate_full_topic_name(name, *, is_service=False):
+    why, at = _name_fault(name)
+    if not why and not name.startswith('/'):
+        why, at = 'topic name must be absolute, it must lead with a \'/\'', 0
+    if why:
+        raise (InvalidServiceNameException if is_service else InvalidTopicNameException)(name, why, at)
+    return True
+#=== rclpy/validate_node_name.py
+import re
+
+from rclpy.exceptions import InvalidNodeNameException
+
+
+def validate_node_name(node_name):
+    bad = re.search(r'[^A-Za-z0-9_]', node_name)
+    if not node_name:
+        raise InvalidNodeNameException(node_name, 'node name must not be empty', 0)
+    if bad:
+        raise InvalidNodeNameException(node_name, "node name must not contain characters other than alphanumerics or '_'", bad.start())
+    if node_name[0].isdigit():
+        raise InvalidNodeNameException(node_name, 'node name must not start with a number', 0)
+    return True
+#=== rclpy/validate_namespace.py
+import re
+
+from rclpy.exceptions import InvalidNamespaceException
+
+
+def validate_namespace(namespace):
+    if not namespace.startswith('/'):
+        raise InvalidNamespaceException(namespace, "namespace must be absolute, it must lead with a '/'", 0)
+    if namespace != '/' and namespace.endswith('/'):
+        raise InvalidNamespaceException(namespace, "namespace must not end with a '/', unless only a '/'", len(namespace) - 1)
+    bad = re.search(r'[^A-Za-z0-9_/]', namespace)
+    if bad:
+        raise InvalidNamespaceException(namespace, "namespace must not contain characters other than alphanumerics, '_', or '/'", bad.start())
+    if '//' in namespace:
+        raise InvalidNamespaceException(namespace, "namespace must not contain repeated '/'", namespace.index('//') + 1)
+    bad = re.search(r'/[0-9]', namespace)
+    if bad:
+        raise InvalidNamespaceException(namespace, 'namespace must not have a token that starts with a number', bad.start() + 1)
+    return True
+#=== rclpy/validate_parameter_name.py
+from rclpy.exceptions import InvalidParameterException
+
+
+def validate_parameter_name(name):
+    if not name:
+        raise InvalidParameterException(name)
+    return True
+#=== rclpy/expand_topic_name.py
+def expand_topic_name(topic_name, node_name, node_namespace):
+    ns = node_namespace if node_namespace.startswith('/') else f'/{node_namespace}'
+    if topic_name.startswith('~'):
+        topic_name = f"{ns.rstrip('/')}/{node_name}{topic_name[1:]}"
+    topic_name = topic_name.replace('{node}', node_name).replace('{ns}', ns.strip('/')).replace('{namespace}', ns.strip('/'))
+    return topic_name if topic_name.startswith('/') else f"{ns.rstrip('/')}/{topic_name}"
+#=== rclpy/event_handler.py
+"""What the middleware can report: who has been found, which settings clash, and what is late."""
+from enum import IntEnum
+
+
+class UnsupportedEventTypeError(RuntimeError):
+    pass
+
+
+class QoSPublisherEventType(IntEnum):
+    RCL_PUBLISHER_OFFERED_DEADLINE_MISSED = 0
+    RCL_PUBLISHER_LIVELINESS_LOST = 1
+    RCL_PUBLISHER_OFFERED_INCOMPATIBLE_QOS = 2
+    RCL_PUBLISHER_INCOMPATIBLE_TYPE = 3
+    RCL_PUBLISHER_MATCHED = 4
+
+
+class QoSSubscriptionEventType(IntEnum):
+    RCL_SUBSCRIPTION_REQUESTED_DEADLINE_MISSED = 0
+    RCL_SUBSCRIPTION_LIVELINESS_CHANGED = 1
+    RCL_SUBSCRIPTION_REQUESTED_INCOMPATIBLE_QOS = 2
+    RCL_SUBSCRIPTION_MESSAGE_LOST = 3
+    RCL_SUBSCRIPTION_INCOMPATIBLE_TYPE = 4
+    RCL_SUBSCRIPTION_MATCHED = 5
+
+
+def _status(name, *fields):
+    def __init__(self, **kw):
+        for f in fields:
+            setattr(self, f, kw.get(f, 0))
+
+    def __repr__(self):
+        return f"{name}({', '.join(f'{f}={getattr(self, f)}' for f in fields)})"
+    return type(name, (), {'__init__': __init__, '__repr__': __repr__, '__slots__': fields})
+
+
+_COUNT = ('total_count', 'total_count_change')
+QoSRequestedDeadlineMissedInfo = _status('QoSRequestedDeadlineMissedInfo', *_COUNT)
+QoSOfferedDeadlineMissedInfo = _status('QoSOfferedDeadlineMissedInfo', *_COUNT)
+QoSLivelinessChangedInfo = _status('QoSLivelinessChangedInfo', 'alive_count', 'not_alive_count', 'alive_count_change', 'not_alive_count_change')
+QoSLivelinessLostInfo = _status('QoSLivelinessLostInfo', *_COUNT)
+QoSMessageLostInfo = _status('QoSMessageLostInfo', *_COUNT)
+QoSRequestedIncompatibleQoSInfo = _status('QoSRequestedIncompatibleQoSInfo', *_COUNT, 'last_policy_kind')
+QoSOfferedIncompatibleQoSInfo = QoSRequestedIncompatibleQoSInfo
+IncompatibleTypeInfo = _status('IncompatibleTypeInfo', *_COUNT)
+QoSSubscriptionMatchedInfo = _status('QoSSubscriptionMatchedInfo', *_COUNT, 'current_count', 'current_count_change')
+QoSPublisherMatchedInfo = _status('QoSPublisherMatchedInfo', *_COUNT, 'current_count', 'current_count_change')
+
+
+def _info(kind, d, pub):
+    if kind == 'incompatible_qos':
+        from rclpy.qos import QoSPolicyKind
+        return QoSRequestedIncompatibleQoSInfo(**{**d, 'last_policy_kind': getattr(QoSPolicyKind, d['last_policy_kind'], 0)})
+    return {'deadline': QoSOfferedDeadlineMissedInfo if pub else QoSRequestedDeadlineMissedInfo, 'liveliness': QoSLivelinessLostInfo if pub else QoSLivelinessChangedInfo,
+            'message_lost': QoSMessageLostInfo, 'incompatible_type': IncompatibleTypeInfo, 'matched': QoSPublisherMatchedInfo if pub else QoSSubscriptionMatchedInfo}[kind](**d)
+
+
+class SubscriptionEventCallbacks:
+    def __init__(self, *, deadline=None, incompatible_qos=None, liveliness=None, message_lost=None, incompatible_type=None, matched=None, use_default_callbacks=True):
+        self.deadline = deadline
+        self.incompatible_qos = incompatible_qos
+        self.liveliness = liveliness
+        self.message_lost = message_lost
+        self.incompatible_type = incompatible_type
+        self.matched = matched
+        self.use_default_callbacks = use_default_callbacks
+
+
+class PublisherEventCallbacks:
+    def __init__(self, *, deadline=None, liveliness=None, incompatible_qos=None, incompatible_type=None, matched=None, use_default_callbacks=True):
+        self.deadline = deadline
+        self.liveliness = liveliness
+        self.incompatible_qos = incompatible_qos
+        self.incompatible_type = incompatible_type
+        self.matched = matched
+        self.use_default_callbacks = use_default_callbacks
+#=== rclpy/serialization.py
+"""Messages as bytes: CDR, the format in which they travel and in which bags keep them."""
+import array
+import struct
+
+import n2r_msgs as _msgs
+
+_SIZE = {'bool': ('?', 1), 'byte': ('B', 1), 'char': ('B', 1), 'int8': ('b', 1), 'uint8': ('B', 1), 'int16': ('h', 2), 'uint16': ('H', 2), 'int32': ('i', 4), 'uint32': ('I', 4),
+         'int64': ('q', 8), 'uint64': ('Q', 8), 'float32': ('f', 4), 'float64': ('d', 8)}
+
+
+def serialize_message(message):
+    out = bytearray()
+
+    def align(n):
+        out.extend(b'\0' * (-len(out) % n))
+
+    def one(t, v):
+        if t in _SIZE:
+            c, n = _SIZE[t]
+            align(n)
+            out.extend(struct.pack('<' + c, v[0] if t == 'byte' else v))
+        elif t in ('string', 'wstring'):
+            b = v.encode() + b'\0' if t == 'string' else v.encode('utf-16-le')
+            align(4)
+            out.extend(struct.pack('<I', len(b) if t == 'string' else len(v)) + b)
+        else:
+            whole(v)
+
+    def whole(m):
+        for f in m._fields:
+            v = getattr(m, f['name'])
+            if f.get('arr'):
+                if not f['arr']['fixed']:
+                    align(4)
+                    out.extend(struct.pack('<I', len(v)))
+                for x in v:
+                    one(f['type'], x)
+            else:
+                one(f['type'], v)
+        if not m._fields:
+            out.append(0)
+    whole(message)
+    return b'\0\1\0\0' + bytes(out)
+
+
+def deserialize_message(serialized_message, message_type):
+    data = bytes(serialized_message)
+    order = '<' if data[1] & 1 else '>'
+    at = 4
+
+    def align(n):
+        nonlocal at
+        at += -(at - 4) % n
+
+    def take(c, n):
+        nonlocal at
+        align(n)
+        v = struct.unpack_from(order + c, data, at)[0]
+        at += n
+        return v
+
+    def one(t):
+        nonlocal at
+        if t in _SIZE:
+            v = take(*_SIZE[t])
+            return bytes([v]) if t == 'byte' else v
+        if t in ('string', 'wstring'):
+            n = take('I', 4)
+            n = n if t == 'string' else 2 * n
+            b = data[at:at + n]
+            at += n
+            return b[:-1].decode() if t == 'string' else b.decode('utf-16-le')
+        return whole(_msgs.get(t))
+
+    def whole(cls):
+        nonlocal at
+        m = cls.__new__(cls)
+        object.__setattr__(m, '_check_fields', False)
+        for f in cls._fields:
+            t = f['type']
+            if f.get('arr'):
+                n = f['arr']['n'] if f['arr']['fixed'] else take('I', 4)
+                v = [one(t) for _ in range(n)]
+                v = array.array(_msgs.CODE[t], v) if t in _msgs.CODE else v
+            else:
+                v = one(t)
+            object.__setattr__(m, f['name'], v)
+        if not cls._fields:
+            at += 1
+        return m
+    return whole(message_type)
+#=== rclpy/parameter_client.py
+"""Reads and changes the parameters of another node, through its services."""
+import n2r_rt as _rt
+
+from rcl_interfaces.srv import DescribeParameters, GetParameters, GetParameterTypes, ListParameters, SetParameters, SetParametersAtomically
+from rclpy.parameter import Parameter, parameter_dict_from_yaml_file
+
+
+class AsyncParameterClient:
+    def __init__(self, node, remote_node_name, qos_profile=None, callback_group=None):
+        self.node = node
+        self.remote_node_name = remote_node_name
+
+        def client(kind, name):
+            return node.create_client(kind, f'{remote_node_name}/{name}', callback_group=callback_group)
+        self._get = client(GetParameters, 'get_parameters')
+        self._list = client(ListParameters, 'list_parameters')
+        self._set = client(SetParameters, 'set_parameters')
+        self._types = client(GetParameterTypes, 'get_parameter_types')
+        self._describe = client(DescribeParameters, 'describe_parameters')
+        self._atomic = client(SetParametersAtomically, 'set_parameters_atomically')
+
+    def _ask(self, client, callback, **fields):
+        future = client.call_async(client.srv_type.Request(**fields))
+        if callback:
+            future.add_done_callback(callback)
+        return future
+
+    def services_are_ready(self):
+        return all(c.service_is_ready() for c in (self._list, self._set, self._get, self._types, self._describe, self._atomic))
+
+    @_rt.blocking
+    async def wait_for_services(self, timeout_sec=None):
+        left = float('inf') if timeout_sec is None else timeout_sec
+        while not self.services_are_ready() and left > 0:
+            await _rt.sleep_ms(250)
+            left -= 0.25
+        return self.services_are_ready()
+
+    def list_parameters(self, prefixes=None, depth=None, callback=None):
+        return self._ask(self._list, callback, prefixes=prefixes or [], depth=depth or 0)
+
+    def get_parameters(self, names, callback=None):
+        return self._ask(self._get, callback, names=names)
+
+    def describe_parameters(self, names, callback=None):
+        return self._ask(self._describe, callback, names=names)
+
+    def get_parameter_types(self, names, callback=None):
+        return self._ask(self._types, callback, names=names)
+
+    def set_parameters(self, parameters, callback=None):
+        return self._ask(self._set, callback, parameters=[p.to_parameter_msg() if isinstance(p, Parameter) else p for p in parameters])
+
+    def set_parameters_atomically(self, parameters, callback=None):
+        return self._ask(self._atomic, callback, parameters=[p.to_parameter_msg() if isinstance(p, Parameter) else p for p in parameters])
+
+    def delete_parameters(self, names, callback=None):
+        return self.set_parameters([Parameter(n) for n in names], callback)
+
+    def load_parameter_file(self, parameter_file, use_wildcard=False, callback=None):
+        return self.set_parameters(list(parameter_dict_from_yaml_file(parameter_file, use_wildcard, [self.remote_node_name]).values()), callback)
+
+    def load_parameter_file_atomically(self, parameter_file, use_wildcard=False, callback=None):
+        return self.set_parameters_atomically(list(parameter_dict_from_yaml_file(parameter_file, use_wildcard, [self.remote_node_name]).values()), callback)
+#=== rclpy/parameter_event_handler.py
+"""Tells a node when a parameter changes, its own or one of another node."""
+
+
+class ParameterCallbackHandle:
+    def __init__(self, parameter_name, node_name, callback):
+        self.parameter_name = parameter_name
+        self.node_name = node_name
+        self.callback = callback
+
+
+class ParameterEventCallbackHandle:
+    def __init__(self, callback):
+        self.callback = callback
+
+
+class ParameterEventHandler:
+    def __init__(self, node, qos_profile=None, qos_overriding_options=None):
+        from rcl_interfaces.msg import ParameterEvent
+        from rclpy.qos import qos_profile_parameter_events
+        self.node = node
+        self._one = []
+        self._all = []
+        self.parameter_event_subscription = node.create_subscription(ParameterEvent, '/parameter_events', self._event, qos_profile or qos_profile_parameter_events)
+
+    def _event(self, event):
+        # The newest callback comes first, as in the original.
+        for h in list(self._one):
+            p = self.get_parameter_from_event(event, h.parameter_name, h.node_name)
+            if p:
+                h.callback(p)
+        for h in list(self._all):
+            h.callback(event)
+
+    def destroy(self):
+        self.node.destroy_subscription(self.parameter_event_subscription)
+
+    @staticmethod
+    def get_parameters_from_event(event):
+        yield from event.new_parameters
+        yield from event.changed_parameters
+
+    @staticmethod
+    def get_parameter_from_event(event, parameter_name, node_name):
+        if event.node == node_name:
+            for p in ParameterEventHandler.get_parameters_from_event(event):
+                if p.name == parameter_name:
+                    return p
+        return None
+
+    def _path(self, node_name):
+        if not node_name:
+            return self.node.get_fully_qualified_name()
+        return node_name if node_name.startswith('/') else f"{self.node.get_namespace().rstrip('/')}/{node_name}"
+
+    def add_parameter_callback(self, parameter_name, node_name, callback):
+        h = ParameterCallbackHandle(parameter_name, self._path(node_name), callback)
+        self._one.insert(0, h)
+        return h
+
+    def remove_parameter_callback(self, handle):
+        if handle not in self._one:
+            raise RuntimeError("Callback doesn't exist")
+        self._one.remove(handle)
+
+    def add_parameter_event_callback(self, callback):
+        h = ParameterEventCallbackHandle(callback)
+        self._all.insert(0, h)
+        return h
+
+    def remove_parameter_event_callback(self, handle):
+        if handle not in self._all:
+            raise RuntimeError("Callback doesn't exist")
+        self._all.remove(handle)
 #=== rclpy/wait_for_message.py
 import n2r_rt as _rt
 
@@ -4363,6 +4919,7 @@ import math
 
 import n2r_rt as _rt
 
+from geometry_msgs.msg import TransformStamped  # noqa: F401
 from rclpy.duration import Duration
 from rclpy.time import Time
 

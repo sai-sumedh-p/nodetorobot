@@ -176,6 +176,24 @@ If a program uses a part of `rclpy` that the simulator does not have, it says ex
 The answers of the real Lyrical are [kept in the project](../tests/data/programs-lyrical.json), and a
 [test](../tests/programs.mjs) compares every change of the simulator with them.
 
+## The programs of the official documentation
+
+People copy programs from the documentation of ROS 2 and from its example packages. So on 26 December, we ran them here: all
+29 complete Python programs of the [documentation](https://github.com/ros2/ros2_documentation), and the ones in
+[examples](https://github.com/ros2/examples), [demos](https://github.com/ros2/demos) and
+[geometry_tutorials](https://github.com/ros/geometry_tutorials).
+
+Every program of the beginner tutorials runs: publisher and subscriber, service and client, parameters, messages of your own,
+actions, callback groups, and coordinate frames with tf2. This test also found parts of `rclpy` that were missing, for example the
+events of the middleware, `ParameterEventHandler` and `AsyncParameterClient`. They are there now, with a test of their own
+(`tests/rclpy.mjs`).
+
+These parts are still missing: `rosbag2_py` (a recording from your own program), `AsyncNode` and other programs with `asyncio`, the
+introspection of services, `sensor_msgs_py`, and `yaml`.
+
+Exercises can be solved in C++, too. Four complete solutions (three nodes, a service, an action, and the safety system) reach every
+goal in the simulator, and they also work on the real Lyrical, Jazzy and Humble.
+
 ## What is not compared
 
 - **Nav2, MoveIt 2, SLAM and Gazebo.** The site has simplified models of them. The commands and settings look like

@@ -535,6 +535,32 @@ export class PyClient {
       case 'pub':
         j.ents.set(o.e, node.pub(o.topic, o.type, o.qos));
         break;
+      case 'events': {
+        // The program wants to know who is connected, or that a message is late.
+        ent.wants = new Set(o.kinds);
+        ent.quiet = o.quiet;
+        ent.onEvent = (kind, info) => {
+          if (this.jobs.has(pid) && ent.wants.has(kind)) this.send({ t: 'event', pid, e: o.e, kind, info });
+        };
+        const there = [...ent.matched];
+        ent.found = 0;
+        for (const x of there) ent.matched.delete(x);
+        for (const x of there) {
+          ent.matched.add(x);
+          sys.graph.met(ent, 1);
+        }
+        if (ent.wants.has('deadline') && o.deadline) {
+          let seen = ent.count;
+          let total = 0;
+          const h = sched.every(o.deadline, () => {
+            if (!ent.alive || !this.jobs.has(pid)) h.cancel();
+            else if (ent.count && ent.count === seen)
+              ent.onEvent('deadline', { total_count: ++total, total_count_change: 1 });
+            seen = ent.count;
+          });
+        }
+        break;
+      }
       case 'publish':
         if (ent?.alive) ent.publish(sys.types.conform(ent.type, o.msg));
         break;

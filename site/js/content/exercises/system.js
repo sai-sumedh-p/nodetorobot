@@ -27,6 +27,7 @@ import {
   handGap,
   loggerGap,
   loggerOk,
+  otherLimit,
   lookAround,
   provoked,
   sensorGap,
@@ -196,7 +197,7 @@ The package \`${pkg}\` has three nodes. Every program has the same name as its n
             () =>
               followed(s, limit)
                 ? null
-                : `Now change the limit while everything runs, so that ordinary values are judged differently: \`ros2 param set /${guard} ${param} ${F(x.other)}\`. The guard has to read the parameter inside the callback.`,
+                : `Now change the limit while everything runs, so that ordinary values are judged differently: \`ros2 param set /${guard} ${param} ${F(otherLimit(s, x))}\`. The guard has to read the parameter inside the callback.`,
             () => (provoked(s) ? null : handGap(s, x)),
             'Everything looks right. Give it a few seconds.',
           ),
@@ -332,7 +333,7 @@ Write the package \`${x.pkg}\` with one node, \`${guard}\`. It ${judging(x)}.`,
             () =>
               followed(s, limit)
                 ? null
-                : `Now change the limit while the guard runs, so that ordinary values are judged differently: \`ros2 param set /${guard} ${param} ${F(x.other)}\`.`,
+                : `Now change the limit while the guard runs, so that ordinary values are judged differently: \`ros2 param set /${guard} ${param} ${F(otherLimit(s, x))}\`.`,
             () => (provoked(s) ? null : handGap(s, x)),
             `Your guard is right. Have a look at the messages of the sensor, too: \`ros2 topic echo --once ${topic}\`.`,
           ),

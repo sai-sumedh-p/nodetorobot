@@ -16,6 +16,7 @@ import {
   handGap,
   loggerGap,
   loggerOk,
+  otherLimit,
   lookAround,
   provoked,
   sensorGap,
@@ -273,7 +274,7 @@ export function stop({ r, no, pick }) {
             () =>
               followed(s, limit)
                 ? null
-                : `Now change the limit while everything runs, so that ordinary values are judged differently: \`ros2 param set /${guard} ${param} ${F(x.other)}\`.`,
+                : `Now change the limit while everything runs, so that ordinary values are judged differently: \`ros2 param set /${guard} ${param} ${F(otherLimit(s, x))}\`.`,
             () => (provoked(s) ? null : handGap(s, x)),
             'Everything looks right. Give it a few seconds.',
           ),

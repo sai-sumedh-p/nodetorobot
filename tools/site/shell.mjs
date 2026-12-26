@@ -134,10 +134,13 @@ export function shell(page, assets) {
       })),
     },
   ];
-  d.querySelector('script[type="application/ld+json"]').textContent = script({
-    '@context': 'https://schema.org',
-    '@graph': facts,
-  });
+  const data = d.querySelector('script[type="application/ld+json"]');
+  data.textContent = script({ '@context': 'https://schema.org', '@graph': facts });
+  if (page.site) {
+    const own = data.cloneNode();
+    own.textContent = script({ '@context': 'https://schema.org', ...page.site });
+    data.before(own);
+  }
 
   // Pages that only the finished site has. Without a link from somewhere, search engines hardly value them.
   d.querySelector('.foot nav').insertAdjacentHTML(
