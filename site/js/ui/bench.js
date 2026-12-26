@@ -127,6 +127,7 @@ class Bench {
     this.shown = [];
     this.terms = new Map();
     this.turns = new Map(); // what waits for a terminal, in the order in which it was pressed
+    this.pressed = []; // builds and programs that were pressed and are not typed yet: { t, done }
     this.boss = mode === 'drill' || !!def.boss;
     /** A program to write, from an empty file: for a lab exam, or as an exercise. */
     this.task = mode === 'exam' || mode === 'exercise';
@@ -882,13 +883,25 @@ class Bench {
   /**
    * Waits until a terminal is free. A build or a list ends by itself, and what was pressed meanwhile
    * comes after it. A node, an echo or an editor does not end: then somebody has to stop it first.
-   * What needs a finished build also waits for a build in another terminal.
+   * Whatever talks to ROS also waits for a build in another terminal, and for the programs that were
+   * pressed before it. So a quick finger does not ask for a node that is not there yet.
    */
-  async free(t, n, cmd) {
-    const builds = () =>
-      /install\/|\bros2 (run|launch)\b/.test(cmd) &&
-      this.S.ttys.find((x) => x !== t && x.busy && /\bcolcon build\b/.test(x.title));
-    for (let i = 0; (t.busy || builds()) && !this.closed; i++) {
+  async free(t, n, cmd, before) {
+    const pause = (ms) =>
+      new Promise((r) => {
+        setTimeout(r, ms);
+      });
+    const uses = /install\/|\bros2 (run|launch|param|topic|node|service|action|lifecycle)\b/.test(cmd);
+    let left = 200; // twenty seconds. Then it goes on, whatever happens in the other terminal.
+    let late = false;
+    const others = () => {
+      if (!uses) return false;
+      if (this.S.ttys.some((x) => x !== t && x.busy && /\bcolcon build\b/.test(x.title))) return true;
+      if (left-- <= 0 || before.every((e) => e.done)) return false;
+      late = true;
+      return true;
+    };
+    for (let i = 0; (t.busy || others()) && !this.closed; i++) {
       if (i > 5 && t.busy && stays(t.title)) {
         toast(
           `Terminal ${n} is busy with ${this.title(t)}. Press Ctrl+C there first, or use another terminal.`,
@@ -901,10 +914,9 @@ class Bench {
             ? `Terminal ${n} is still at work. The next command starts right after it.`
             : 'The build is still running. This command starts right after it.',
         );
-      await new Promise((r) => {
-        setTimeout(r, 100);
-      });
+      await pause(100);
     }
+    if (late) await pause(1500); // a program needs a moment to start
     return !this.closed;
   }
   /** Types a command into terminal n. x: the entry of the lesson, to find the folder it belongs in. */
@@ -914,8 +926,16 @@ class Bench {
     this.active = t;
     this.drawTerms();
     this.pane('term');
+    const before = this.pressed.filter((e) => e.t !== t && !e.done);
+    const me = { t, done: false };
+    if (/\bcolcon build\b|\bros2 (run|launch)\b/.test(cmd)) this.pressed.push(me);
     const turn = (this.turns.get(t) || Promise.resolve()).then(async () => {
-      if (await this.free(t, n, cmd)) await this.typeIn(t, cmd, x);
+      try {
+        if (await this.free(t, n, cmd, before)) await this.typeIn(t, cmd, x);
+      } finally {
+        me.done = true;
+        this.pressed = this.pressed.filter((e) => !e.done);
+      }
       this.terms.get(t)?.ui?.focus();
     });
     this.turns.set(
