@@ -161,8 +161,21 @@ async function hero() {
     ['Drive with keys', 'ros2 run teleop_twist_keyboard teleop_twist_keyboard'],
   ];
   let touched = false;
-  const run = async (cmd) => {
+  let auto = false; // the page is typing its own example
+  let turn = 0; // only the button pressed last may type
+  const clear = () => {
+    if (tty.pending || tty.search) tty.interrupt();
+    tty.input('\x05\x15'); // to the end of the line, then delete all of it
+  };
+  // Whoever takes over the keyboard gets an empty line, not half of our example.
+  const takeOver = () => {
     touched = true;
+    if (auto && !tty.busy) clear();
+    auto = false;
+  };
+  const run = async (cmd) => {
+    const mine = ++turn;
+    takeOver();
     if (tty.busy) {
       tty.interrupt();
       for (let i = 0; i < 40 && tty.busy; i++)
@@ -170,25 +183,23 @@ async function hero() {
           setTimeout(r, 25);
         });
     }
-    type(tty, cmd, () => true, 6);
+    if (mine !== turn) return;
+    if (!tty.busy) clear();
+    type(tty, cmd, () => mine === turn, 6);
     t.focus();
   };
   $('#hero-chips').append(
     ...chips.map(([label, cmd]) => h('button', { type: 'button', onclick: () => run(cmd) }, label)),
   );
-  $('#hero-xterm').addEventListener('pointerdown', () => {
-    touched = true;
-  });
-  $('#hero-xterm').addEventListener(
-    'keydown',
-    () => {
-      touched = true;
-    },
-    true,
-  );
+  $('#hero-xterm').addEventListener('pointerdown', takeOver);
+  $('#hero-xterm').addEventListener('keydown', takeOver, true);
   if (!reduce.matches)
     setTimeout(() => {
-      if (!touched && tty.mode === 'prompt') type(tty, chips[0][1], () => !touched, 17);
+      if (touched || tty.mode !== 'prompt') return;
+      auto = true;
+      type(tty, chips[0][1], () => !touched, 17).then(() => {
+        auto = false;
+      });
     }, 1500);
 }
 
