@@ -159,7 +159,7 @@ const jobs = {
     const t = await p.evaluate(() => navigator.clipboard.readText()).catch(() => 'not allowed');
     check('help: a friend gets the same robot', /drills\/names#1$/.test(t) && !/without a hint/.test(t), t);
     await p.goto(`${home}/progress`);
-    await p.waitForSelector('.day-know li');
+    await p.getByText('What you learned today').waitFor();
     check(
       'progress: the idea behind the repair',
       /What you learned today[\s\S]*The driver listened/.test(await p.locator('.prog-day').innerText()),
@@ -170,8 +170,11 @@ const jobs = {
     const p = await visitor(null);
     await p.goto(`${home}/teachers#lecture`);
     await p.waitForSelector('.teach-lecture li');
-    await p.waitForSelector('.tb-found li', { state: 'attached' }); // filled in when the page has started
-    await p.waitForTimeout(1000);
+    // The text is there at once. The buttons work when the living page has taken its place.
+    await p.waitForFunction(() => {
+      const v = document.getElementById('view');
+      return !v.dataset.ready && v.children.length === 1 && !v.firstElementChild.hidden;
+    });
     const links = await p.locator('.teach-lecture a.btn').evaluateAll((l) => l.map((a) => a.href));
     check('teachers: five things for a lecture', links.length === 5);
     check('teachers: the builder is closed', !(await p.locator('#builder').evaluate((e) => e.open)));
