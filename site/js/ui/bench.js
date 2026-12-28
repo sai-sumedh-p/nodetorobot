@@ -86,7 +86,8 @@ export async function bench(root, id, given, rest = '') {
 /** The computer without a task. It may come with a node that somebody has made on the page "Write". */
 async function sandbox(rest) {
   const def = (await import('../content/sandbox.js')).default;
-  const [what, packed] = rest.split('/');
+  const [what, packed, way] = rest.split('/');
+  if (what === 'blocks') return fromBlocks(def, packed, way);
   if (what !== 'make') return def;
   const [{ unpackSpec }, { define, make }] = await Promise.all([
     import('../core/nodespec.js'),
@@ -100,11 +101,33 @@ async function sandbox(rest) {
   return {
     ...def,
     made,
-    packed,
+    back: `#write/${packed}`,
     title: `Your node: ${made.node}`,
     goal: 'Go from step to step, or let all of them run, and read the explanations afterwards. Then change the program in the Code view.',
     views: ['files', 'graph'],
     cpp: made.lang === 'cpp',
+  };
+}
+
+/** The same with a program from the block editor. */
+async function fromBlocks(def, packed, way) {
+  const [{ check, clean }, { madeOf }, { unpack }] = await Promise.all([
+    import('../labs/blocks.js'),
+    import('../labs/blockswork.js'),
+    import('../core/pack.js'),
+  ]);
+  const flow = clean(unpack(packed));
+  const { chain } = flow ? check(flow) : {};
+  if (!chain) return def;
+  return {
+    ...def,
+    made: madeOf(chain, way),
+    back: `#tools/blocks/${packed}`,
+    title: 'Your blocks as a program',
+    goal: 'Let all steps run, or go from one to the next. Then the robot does what your blocks say, and you can change the program in the Code view.',
+    terms: 3,
+    views: ['robot', 'graph'],
+    cpp: way === 'cpp',
   };
 }
 
@@ -156,7 +179,7 @@ class Bench {
     this.zone = h('div', { class: 'view-zone' });
     this.viewTabs = h('div', { class: 'strip', role: 'toolbar', 'aria-label': 'Views' });
     this.panes = h('div', { class: 'view-panes' });
-    this.zone.append(this.viewTabs, this.panes);
+    this.zone.append(this.viewTabs, this.panes, this.driveKeys());
     this.termZone = h('div', { class: 'term-zone' });
     this.termTabs = h('div', { class: 'strip dark', role: 'toolbar', 'aria-label': 'Terminals' });
     this.termBox = h('div', { class: 'term-grid' });
@@ -990,6 +1013,63 @@ class Bench {
       k('"', '"'),
     );
   }
+  /**
+   * Buttons for driving under the picture of the robot, where there is no keyboard. They press the keys of the
+   * program that drives the robot. A short press is one key. Whoever holds a button drives until they let go.
+   */
+  driveKeys() {
+    const driver = () => this.S?.ttys.find((t) => t.busy && /teleop/.test(t.title));
+    const k = (name, label, key) => {
+      let again = 0;
+      let long = false;
+      const send = (x) => driver()?.input(x);
+      const end = () => {
+        clearInterval(again);
+        if (long && !/turtle/.test(driver()?.title)) send('k');
+        long = false;
+      };
+      return h(
+        'button',
+        {
+          type: 'button',
+          'aria-label': label,
+          onpointerdown: (e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            send(key);
+            clearInterval(again);
+            const from = performance.now();
+            again = setInterval(() => {
+              if (performance.now() - from < 260) return;
+              long = true;
+              send(key);
+            }, 120);
+          },
+          onpointerup: end,
+          onpointercancel: end,
+          oncontextmenu: (e) => e.preventDefault(), // a long press is no wish for a menu
+          onkeydown: (e) => {
+            if (e.key === 'Enter' || e.key === ' ') send(key);
+          },
+        },
+        icon(name, 24),
+      );
+    };
+    this.drive = h(
+      'div',
+      { class: 'drive-keys', role: 'toolbar', 'aria-label': 'Drive the robot', hidden: true },
+      k('left', 'Turn left', '\x1b[D'),
+      k('up', 'Forward', '\x1b[A'),
+      k('down', 'Backward', '\x1b[B'),
+      k('right', 'Turn right', '\x1b[C'),
+      k('stop', 'Stop', 'k'),
+    );
+    this.drive.look = () => {
+      const t = driver();
+      this.drive.hidden = !t;
+      this.drive.lastChild.hidden = /turtle/.test(t?.title); // a turtle stops by itself
+    };
+    return this.drive;
+  }
   mobileNav() {
     const look = this.tabs.find((t) => t !== 'files');
     const b = (p, label, ic) =>
@@ -1616,6 +1696,7 @@ class Bench {
     const { S } = this;
     if (!S?.sys) return;
     this.drawTerms(true);
+    this.drive.look();
     this.trial?.tick();
     if (this.boss && !S.over) this.timer.textContent = clock(S.sys.sched.now - S.t0);
     if (this.strict) this.examTick();
@@ -1940,7 +2021,7 @@ class Bench {
         'div',
         { class: 'row' },
         all,
-        h('a', { class: 'btn ghost', href: `#write/${this.def.packed}` }, 'Change what it does'),
+        h('a', { class: 'btn ghost', href: this.def.back }, 'Change what it does'),
       ),
       note,
       h(
@@ -1988,7 +2069,18 @@ class Bench {
         });
       return !t.busy;
     };
-    if (fs.isDir(at(`~/ros2_ws/src/${x.pkg}`))) {
+    // Blocks are changed and tried again and again, so their package is brought up to date. It keeps the
+    // program from before, in case somebody has worked on it.
+    const again = fs.isDir(at(`~/ros2_ws/src/${x.pkg}`));
+    let kept = '';
+    if (again && x.renew) {
+      const p = at(`~/ros2_ws/src/${x.path}`);
+      const old = fs.isFile(p) ? fs.read(p) : x.text;
+      if (old !== x.text) {
+        kept = `~/${x.node}_before.${x.path.split('.').pop()}`;
+        fs.put(at(kept), old, { sys: false });
+      }
+    } else if (again) {
       say(`There is a package ${x.pkg} already. Delete it first with: rm -r ~/ros2_ws/src/${x.pkg}`);
       button.disabled = false;
       return;
@@ -1997,10 +2089,12 @@ class Bench {
       say(`${s.t} …`);
       for (const i of s.items) {
         if (this.closed) return;
+        if (again && /^ros2 pkg create /.test(i.c || '')) continue;
         if (i.put) fs.put(at(i.put), i.text, { sys: false });
         else if (i.add) {
           const p = at(i.edit);
           const old = fs.isFile(p) ? fs.read(p) : '';
+          if (again && old.includes(i.to)) continue;
           if (!old.includes(i.from)) {
             say('A file is not as expected. Go on by hand from here.');
             button.disabled = false;
@@ -2020,7 +2114,7 @@ class Bench {
           }
           this.runIn(i.t, i.c, i);
           // A node runs on. Everything else has to be finished before the next line.
-          const node = i.c.startsWith('ros2 run');
+          const node = /^ros2 (run|launch) /.test(i.c);
           await new Promise((r) => {
             setTimeout(r, node ? 2500 : 250);
           });
@@ -2029,7 +2123,9 @@ class Bench {
       }
       if (s.program) await this.views.get('files')?.view.show(at(`~/ros2_ws/src/${x.path}`));
     }
-    say('Done. Your node runs in terminal 1. Change the program, build again, and start it again.');
+    say(
+      `Done. Your node runs in terminal 1. Change the program, build again, and start it again.${kept ? ` The program from before is in ${kept}.` : ''}`,
+    );
     button.disabled = false;
   }
   recipes() {

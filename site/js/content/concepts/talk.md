@@ -366,6 +366,8 @@ If you need an answer, take a [service](#concepts/services). If the job takes a 
 - **Different promises.** A listener that insists on every message does not connect to a sender that promises none. This is the most common riddle in ROS 2, and it has its own page: [QoS](#concepts/qos).
 - **Sending once, too early.** A node that publishes in its first millisecond talks to nobody, because the others have not found it yet.
 
+Would you like to see nodes and topics before you type anything? Connect them with lines in the [block editor](#tools/blocks). It shows the messages that travel, and writes the program.
+
 @deep how messages really travel, and what `10` does not promise
 Publisher and subscriber find each other by name and type, then the data goes straight from one to the other. No program sits in between. The message is turned into bytes (*serialized*) once by the publisher, and each subscriber turns it back. For a small message on one computer this takes some tens of microseconds in C++ and a few hundred in Python. For pictures the copying dominates. See [Big messages](#concepts/big-data).
 

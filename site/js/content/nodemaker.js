@@ -967,6 +967,69 @@ function tests(spec) {
   return out;
 }
 
+const WS = '~/ros2_ws';
+const cmd = (t, c) => ({ t, c });
+/** From an empty workspace to a running node: the files of the package, and the steps that make them. */
+export function packageSteps({ py, pkg, node, uses, path, text, first = true }) {
+  const files = { [path]: text };
+  const steps = [];
+  steps.push({
+    t: 'Make the package',
+    md: `A workspace is a folder with a folder \`src\` in it. The package goes in there. After \`--dependencies\`, name everything that the program imports.`,
+    items: [
+      ...(first ? [cmd(1, `mkdir -p ${WS}/src`)] : []),
+      cmd(1, `cd ${WS}/src`),
+      cmd(
+        1,
+        `ros2 pkg create ${pkg} --build-type ${py ? 'ament_python' : 'ament_cmake'} --license Apache-2.0 --dependencies ${uses.join(' ')}`,
+      ),
+    ],
+  });
+  steps.push({
+    t: 'Write the program',
+    md: py
+      ? 'The file goes into the inner folder, which has the same name as the package.'
+      : 'The file goes into the folder `src` of the package.',
+    program: true,
+    items: [{ put: `${WS}/src/${path}`, text }],
+  });
+  if (py) {
+    const line = `            '${node} = ${pkg}.${node}:main',\n`;
+    steps.push({
+      t: 'Give it a name for ros2 run',
+      md: 'This line in `setup.py` says: the command on the left starts the function `main` in the file on the right.',
+      items: [
+        {
+          edit: `${WS}/src/${pkg}/setup.py`,
+          from: "'console_scripts': [",
+          to: `'console_scripts': [\n${line.trimEnd()}`,
+          add: line,
+        },
+      ],
+    });
+  } else {
+    const cm = cmakeCpp(pkg, uses, { [node]: `src/${node}.cpp` });
+    files[`${pkg}/CMakeLists.txt`] = cm;
+    files[`${pkg}/package.xml`] = packageXmlCpp(pkg, uses);
+    steps.push({
+      t: 'Tell CMake about it',
+      md: 'Three things: build a program from this file, give it the libraries that it uses, and copy it to where `ros2 run` looks.',
+      items: [{ put: `${WS}/src/${pkg}/CMakeLists.txt`, text: cm }],
+    });
+  }
+  steps.push({
+    t: 'Build it, and run it',
+    md: '`colcon build` puts the result into `install/`. With `source`, this terminal learns that the package is there. Every terminal that you open later needs that line, too.',
+    items: [
+      cmd(1, `cd ${WS}`),
+      cmd(1, 'colcon build'),
+      cmd(1, 'source install/setup.bash'),
+      cmd(1, `ros2 run ${pkg} ${node}`),
+    ],
+  });
+  return { files, steps };
+}
+
 export function make(spec) {
   const bad = problems(spec);
   if (bad.length) return { problems: bad };
@@ -974,7 +1037,6 @@ export function make(spec) {
   const { path, chunks } = py ? python(spec) : cpp(spec);
   const text = `${chunks.map((c) => c.code).join('\n')}\n`;
   const { pkg, node } = spec;
-  const WS = '~/ros2_ws';
   const mine = (spec.own || []).filter((o) => spec.parts.some((p) => p.type === o.type));
   const uses = [
     ...new Set([
@@ -983,7 +1045,6 @@ export function make(spec) {
       ...spec.parts.filter((p) => p.type).map((p) => p.type.split('/')[0]),
     ]),
   ];
-  const cmd = (t, c) => ({ t, c });
   const steps = [];
   const files = {};
   if (mine.length) {
@@ -1024,72 +1085,17 @@ export function make(spec) {
       ],
     });
   }
-  steps.push({
-    t: 'Make the package',
-    md: `A workspace is a folder with a folder \`src\` in it. The package goes in there. After \`--dependencies\`, name everything that the program imports.`,
+  const { files: more, steps: way } = packageSteps({ py, pkg, node, uses, path, text, first: !mine.length });
+  Object.assign(files, more);
+  steps.push(...way, {
+    t: 'Look at it from outside',
+    md: 'Do this in a second terminal while the node runs. Stop the node with Ctrl+C in the first one.',
     items: [
-      ...(mine.length ? [] : [cmd(1, `mkdir -p ${WS}/src`)]),
-      cmd(1, `cd ${WS}/src`),
-      cmd(
-        1,
-        `ros2 pkg create ${pkg} --build-type ${py ? 'ament_python' : 'ament_cmake'} --license Apache-2.0 --dependencies ${uses.join(' ')}`,
-      ),
+      cmd(2, `source ${WS}/install/setup.bash`),
+      cmd(2, `ros2 node info /${node}`),
+      ...tests(spec).map((c) => cmd(2, c)),
     ],
   });
-  files[path] = text;
-  steps.push({
-    t: 'Write the program',
-    md: py
-      ? 'The file goes into the inner folder, which has the same name as the package.'
-      : 'The file goes into the folder `src` of the package.',
-    program: true,
-    items: [{ put: `${WS}/src/${path}`, text }],
-  });
-  if (py) {
-    const line = `            '${node} = ${pkg}.${node}:main',\n`;
-    steps.push({
-      t: 'Give it a name for ros2 run',
-      md: 'This line in `setup.py` says: the command on the left starts the function `main` in the file on the right.',
-      items: [
-        {
-          edit: `${WS}/src/${pkg}/setup.py`,
-          from: "'console_scripts': [",
-          to: `'console_scripts': [\n${line.trimEnd()}`,
-          add: line,
-        },
-      ],
-    });
-  } else {
-    const cm = cmakeCpp(pkg, uses, { [node]: `src/${node}.cpp` });
-    files[`${pkg}/CMakeLists.txt`] = cm;
-    files[`${pkg}/package.xml`] = packageXmlCpp(pkg, uses);
-    steps.push({
-      t: 'Tell CMake about it',
-      md: 'Three things: build a program from this file, give it the libraries that it uses, and copy it to where `ros2 run` looks.',
-      items: [{ put: `${WS}/src/${pkg}/CMakeLists.txt`, text: cm }],
-    });
-  }
-  steps.push(
-    {
-      t: 'Build it, and run it',
-      md: '`colcon build` puts the result into `install/`. With `source`, this terminal learns that the package is there. Every terminal that you open later needs that line, too.',
-      items: [
-        cmd(1, `cd ${WS}`),
-        cmd(1, 'colcon build'),
-        cmd(1, 'source install/setup.bash'),
-        cmd(1, `ros2 run ${pkg} ${node}`),
-      ],
-    },
-    {
-      t: 'Look at it from outside',
-      md: 'Do this in a second terminal while the node runs. Stop the node with Ctrl+C in the first one.',
-      items: [
-        cmd(2, `source ${WS}/install/setup.bash`),
-        cmd(2, `ros2 node info /${node}`),
-        ...tests(spec).map((c) => cmd(2, c)),
-      ],
-    },
-  );
   return {
     problems: [],
     pkg,

@@ -71,6 +71,7 @@ break them.
 | `site/js/content/exercises/` | Exercises with whole systems. A question is made from its number, and the checks calculate the right answer themselves |
 | `site/js/content/nodemaker.js` | The node maker: from a short description to a package in Python or C++, with an explanation for every part |
 | `site/js/core/` | Addresses, progress, accounts, courses, reports |
+| `site/js/labs/` | the block editor, the route planner and the dynamics lab without their pages: a simple robot on a flat floor, and the program that blocks become. `tests/labs.mjs` compares that program with the blocks |
 | `site/js/kit/`, `site/js/ui/` | 3D models, pages, the workbench |
 | `tools/` | The build, and scripts that prepare robots and message definitions |
 | `tests/` | Everything is played with its own solution. `tests/real/` holds the comparison with the real ROS 2, `tests/visit.mjs` uses the lab and the viewers in a browser as a visitor does |

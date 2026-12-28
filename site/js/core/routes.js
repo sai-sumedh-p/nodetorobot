@@ -51,6 +51,9 @@ export const TOOL_PATHS = {
   angles: 'quaternion-converter',
   serial: 'serial-plotter',
   container: 'project-generator',
+  blocks: 'ros2-block-editor',
+  route: 'path-planning-simulator',
+  grip: 'robot-dynamics-simulator',
 };
 
 /** Parts of the front page that can be linked to. */

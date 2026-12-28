@@ -35,6 +35,7 @@ A robot appears. In the second terminal, `ros2 topic pub -r 10 /cmd_vel geometry
 | <a href="https://nodetorobot.github.io/write"><img src="docs/pictures/write.webp" width="400" alt="The node maker: choose what a node should do, and read the program"></a> | **A node maker.** Say what a node should do, and get a complete package in Python or C++, with every part explained. Build it, run it and change it in the page. |
 | <a href="https://nodetorobot.github.io/simulator"><img src="docs/pictures/dots.webp" width="400" alt="The message graph: a dot bounces off a red line that says: asks for reliable, gets best effort"></a> | **Messages you can see.** Every message is a dot that travels from node to node. If quality of service does not match, it bounces off, and the reason is written next to it. |
 | <a href="https://nodetorobot.github.io/tools/mujoco-online"><img src="docs/pictures/lab.webp" width="400" alt="The physics lab with an SO-101 arm that stacks cubes"></a> | **Real physics.** MuJoCo runs in the page. Click on a cube, and an SO-101 arm picks it up. Your clicks become a ROS 2 program. Load your own MJCF or URDF. |
+| <a href="https://nodetorobot.github.io/tools/ros2-block-editor"><img src="site/pics/home/blocks.webp" width="400" alt="Four connected blocks: lidar, stop in front, speed limit, wheels"></a> | **Programs from blocks.** Connect a lidar, a decision and wheels, watch the robot, and get the ROS 2 package in Python or C++. Next to it: a route planner that you can put boxes into, and a lab for braking, slip and load. |
 | <a href="https://nodetorobot.github.io/tools/urdf-viewer"><img src="docs/pictures/viewer.webp" width="400" alt="The robot viewer with a Unitree Go2 next to its joints"></a> | **Tools for your own robot.** A viewer for URDF and Xacro that opens a folder or a GitHub link, a viewer for recordings (`.mcap`, `.db3`), a QoS checker, a quaternion converter, a serial plotter, and a project generator with Docker and tests. |
 
 For teachers: put a course together, share it as one link, or load it into Moodle or Canvas as a SCORM package. Reports can be checked without accounts.
@@ -99,7 +100,7 @@ The most useful thing: a command, what it says here, and what it says on your co
 
 **Sai Sumedh P**, student of robotics and automation engineering: the idea, the requirements, the decisions, and the tests with real robot files. [GitHub](https://github.com/sai-sumedh-p) · [Portfolio](https://sai-sumedh-p.github.io/portfolio_website/) · [LinkedIn](https://www.linkedin.com/in/sai-sumedh-pedarla/)
 
-The code and the lesson texts were written by Claude, an AI made by Anthropic, under this direction. That is one more reason for the comparison above: you should not have to trust it, you can measure it.
+The code and the lesson texts were written by Claude, an AI made by Anthropic, under this direction. The block editor, the route planner and the dynamics lab began as code that ChatGPT (Codex, by OpenAI) wrote for this project. That is one more reason for the comparison above: you should not have to trust it, you can measure it.
 
 ## Licence and names
 

@@ -757,6 +757,7 @@ export const KINDS = {
     make(r) {
       const deg = r.pick([20, 30, 45, 60]);
       const rad = ((deg * Math.PI) / 180).toFixed(3);
+      const right = (m) => near(Math.abs(m.angular.z), Number(rad), 0.03);
       return {
         report: `**Kit spins like a top.** The script in terminal 1 should let it look around slowly: ${deg} degrees in every second. Exactly this number is in \`~/look_around.sh\`.`,
         goals: [`The command means ${deg} degrees per second`, 'Kit turns at this speed'],
@@ -772,12 +773,17 @@ export const KINDS = {
           await s.background('ros2 run kit_bringup base_driver');
           s.g.tap('/cmd_vel', (m) => {
             s.s.cmd = m;
+            // The old script may still run in another terminal, and both talk to the wheels.
+            if (!right(m)) s.s.wrong = s.sys.sched.now;
           });
         },
         ready: (s) => first(s, 'bash ~/look_around.sh', 1200),
         checks: [
-          { ok: (s) => near(Math.abs(s.s.cmd?.angular.z ?? 0), Number(rad), 0.03) },
-          { ok: (s) => near(Math.abs(s.robot.w), Number(rad), 0.05) },
+          { ok: (s) => s.s.cmd && right(s.s.cmd) && s.sys.sched.now - (s.s.wrong ?? -1e9) > 600 },
+          {
+            ok: (s) =>
+              near(Math.abs(s.robot.w), Number(rad), 0.05) && s.sys.sched.now - (s.s.wrong ?? -1e9) > 600,
+          },
         ],
         hints: [
           'What arrives at the motors? ros2 topic echo /cmd_vel --once',

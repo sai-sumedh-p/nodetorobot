@@ -750,6 +750,8 @@ print('arrived' if nav.getResult() == TaskResult.SUCCEEDED else 'did not work')
 - **It waits forever.** Look at the log of `lifecycle_manager`. One node did not start, most often because a transform is missing.
 - **It drives, but the wrong message type arrives.** Nav2 sends `TwistStamped` since Kilted. An old driver wants `Twist`. Set `enable_stamped_cmd_vel: false`.
 
+How does a robot choose its way? In the [route planner](#tools/route) you can watch the search, and put a box in front of the robot.
+
 @deep planners and controllers to choose from, layers, speed, and what to read next
 **Planners:** NavFn (simple, for round robots), Smac 2D, Smac Hybrid-A* (for cars and long robots that cannot turn on the spot), Smac State Lattice (any shape), Theta* (straight lines). **Controllers:** MPPI (tries hundreds of short futures per step and mixes the best, the usual choice today), Regulated Pure Pursuit (simple, calm, follows exactly), DWB (older), Graceful. The *rotation shim* turns the robot first and then hands over.
 

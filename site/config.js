@@ -26,7 +26,7 @@ export const CONFIG = {
       ['Portfolio', 'https://sai-sumedh-p.github.io/portfolio_website/'],
     ],
   },
-  ai: 'Claude, an AI by Anthropic', // what wrote the code and the texts. The About page says so.
+  ai: 'Claude, an AI by Anthropic. The block editor, the route planner and the dynamics lab began as code by ChatGPT, an AI by OpenAI', // what wrote the code and the texts. The About page says so.
   contact: '', // who runs this copy: an email address, shown on the privacy page
   source: 'https://github.com/sai-sumedh-p/nodetorobot', // where its source code is
   home: 'https://nodetorobot.github.io/', // the original. A copy at another address says so at the top.

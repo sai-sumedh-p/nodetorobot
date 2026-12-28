@@ -41,7 +41,7 @@ const check = (name, ok, more = '') => {
 const WAIT = 60000;
 
 /** Opens a tool. slow: requests that match arrive late. pages: where it is written down, to close it later. */
-async function visit(pages, tool, id, { slow = null, fake = null, press = '' } = {}) {
+async function visit(pages, tool, id, { slow = null, fake = null, press = '', wait = '' } = {}) {
   const p = await (await b.newContext({ viewport: { width: 1100, height: 720 } })).newPage();
   pages.push(p);
   p.errors = [];
@@ -64,7 +64,8 @@ async function visit(pages, tool, id, { slow = null, fake = null, press = '' } =
     };
   });
   if (press) await p.locator('button', { hasText: press }).click();
-  await p.waitForFunction(() => window.stage?.content?.()?.isEmpty() === false, null, { timeout: WAIT });
+  if (wait) await p.waitForSelector(wait, { timeout: WAIT });
+  else await p.waitForFunction(() => window.stage?.content?.()?.isEmpty() === false, null, { timeout: WAIT });
   p.tab = (t) => p.locator('.side-tabs button', { hasText: t }).click();
   p.press = (t) => p.locator(`button:visible:has-text("${t}"), button[aria-label="${t}"]`).first().click();
   p.say = (q) =>
@@ -126,13 +127,25 @@ async function road(pages, reducedMotion) {
     p.evaluate(async (k) => {
       const s = document.querySelector('#road');
       const { top, height } = s.getBoundingClientRect();
-      const [from, to] = [innerHeight * 0.2, innerHeight * 1.1 - height];
-      scrollTo({ top: scrollY + top - (from + (to - from) * k), behavior: 'instant' });
+      const long = height - s.firstElementChild.offsetHeight;
+      scrollTo({ top: scrollY + top - 64 + long * Math.min(k, 0.999), behavior: 'instant' });
       await new Promise((r) => {
         requestAnimationFrame(() => requestAnimationFrame(r));
       });
-      const below = document.querySelector('#begin').getBoundingClientRect().top + scrollY;
-      return [document.querySelector('#road-list .on').dataset.track, Math.round(below)];
+      const below = document.querySelector('#home-tools').getBoundingClientRect().top + scrollY;
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const [text, more, list] = [
+        box('.road-text'),
+        box('#road-list .on .road-more'),
+        box('#road-list button'),
+      ];
+      return [
+        document.querySelector('#road-list .on').dataset.track,
+        Math.round(below),
+        Math.round(more.top), // where the words about a track begin
+        text.top >= 64 && text.bottom <= innerHeight && more.bottom <= list.top + 1,
+        Math.round(long / 12),
+      ];
     }, f);
   await p.waitForFunction(() => document.querySelector('#road-list .on'), null, { timeout: WAIT });
   // The parts above it load late and move it, so this looks for it until the robot is there.
@@ -151,6 +164,18 @@ async function road(pages, reducedMotion) {
   check(`${name}: every track opens on the way down`, ways.join() === all.join(), ways.join(' '));
   const places = [...new Set(seen.map((x) => x[1]))];
   check(`${name}: nothing below it jumps`, places.length === 1, places.join(', '));
+  // In December 2026, one turn of the mouse wheel went over three tracks, and nobody could read them.
+  const still = [...new Set(seen.map((x) => x[2]))];
+  check(`${name}: the words of every track are at the same place`, still.length === 1, still.join(', '));
+  check(
+    `${name}: and none of them is cut off`,
+    seen.every((x) => x[3]),
+  );
+  check(
+    `${name}: every track has more than two turns of the mouse wheel`,
+    seen[0][4] >= 220,
+    `${seen[0][4]} px`,
+  );
   /** How much of the canvas is covered, and whether something is cut off at its edges. */
   const look = () =>
     p.evaluate(() => {
@@ -189,6 +214,159 @@ const PARTS = {
   // Many computers have animations switched off. The effect was gone there, and the owner's was one of them.
   async 'the road with less motion'(open, pages) {
     await road(pages, 'reduce');
+  },
+  async 'the block editor'(open) {
+    const p = await open('ros2-block-editor', '', { wait: '.bl-node' });
+    await p.press('An empty board');
+    for (const t of ['Lidar', 'Go around', 'Wheels'])
+      await p.locator('.bl-add button', { hasText: t }).click();
+    const jack = (name, way) => p.locator(`.bl-node.${name} .bl-jack.${way}`);
+    // One line pulled with the mouse, the other one with two clicks.
+    const [a, z] = [
+      await jack('laser', 'out').boundingBox(),
+      await p.locator('.bl-node.avoid').boundingBox(),
+    ];
+    await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(z.x + 20, z.y + 30, { steps: 6 });
+    await p.mouse.up();
+    await jack('avoid', 'out').click();
+    await jack('base', 'in').click();
+    check('blocks: connected', /^Connected/.test(await p.say('.bl-say')), await p.say('.bl-say'));
+    await p
+      .waitForFunction(() => /0\.60 m\/s/.test(document.querySelector('.lab-read').textContent), null, {
+        timeout: WAIT,
+      })
+      .catch(() => {});
+    check('blocks: the robot drives', /0\.60 m\/s/.test(await p.say('.lab-read')), await p.say('.lab-read'));
+    await p.press('Try it on three floors');
+    check('blocks: three floors without a bump', (await p.locator('.bl-tries .good').count()) === 3);
+    await sleep(600); // it writes the address when nobody has changed anything for a moment
+    const address = p.url();
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForSelector('.bl-node');
+    const blocks = await p.locator('.bl-node').count();
+    check(
+      'blocks: the address keeps them',
+      p.url() === address && blocks === 3,
+      `${blocks} blocks, ${p.url() === address ? 'the same address' : 'another address'}`,
+    );
+    await p.press('Run it with ROS 2');
+    await p.waitForSelector('.made-steps', { timeout: WAIT });
+    check('blocks: the simulator has the program', /Start the robot/.test(await p.say('.made-steps')));
+    /** Lets all steps run, and says how fast the robot turns or drives then. */
+    const all = async () => {
+      await p.press('Do all steps for me');
+      await p.waitForFunction(
+        () => /^Done/.test(document.querySelector('.made [role="status"]').textContent),
+        null,
+        { timeout: WAIT },
+      );
+      return p.evaluate(() => {
+        const r = document.querySelector('.bench').bench.S.sys.robot;
+        return Math.abs(r.v) + Math.abs(r.w);
+      });
+    };
+    check('blocks: all steps run, and the robot moves', (await all()) > 0.3);
+    // Back to the blocks, another number, and the same again: the package is there already.
+    await p.locator('a', { hasText: 'Change what it does' }).click();
+    await p.waitForSelector('.bl-node');
+    await p.locator('.bl-node.avoid').click({ position: { x: 40, y: 20 } });
+    await p.locator('.bl-set input[type="range"]').nth(1).fill('0.3');
+    await sleep(500);
+    await p.press('Run it with ROS 2');
+    await p.waitForSelector('.made-steps', { timeout: WAIT });
+    check('blocks: a second time with other numbers', (await all()) > 0.2);
+    check(
+      'blocks: the program is the new one',
+      /v = 0\.3 if/.test(
+        await p.evaluate(() => {
+          const { sys } = document.querySelector('.bench').bench.S;
+          return sys.fs.read(`${sys.fs.home}/ros2_ws/src/my_blocks/my_blocks/pilot.py`);
+        }),
+      ),
+    );
+    check('blocks: no error', !p.errors.length, p.errors.join(' | '));
+  },
+  async 'the route planner'(open) {
+    const p = await open('path-planning-simulator', 'open', { wait: '.floorplan' });
+    await p.press('Drive');
+    await sleep(1200);
+    await p.press('Put a box');
+    const f = await p.locator('.floorplan').boundingBox();
+    await p.mouse.click(f.x + f.width / 2, f.y + f.height / 2);
+    check('route: a box is in the way', (await p.locator('.fp-box').count()) === 1, await p.say('.bl-say'));
+    await p.press('4×');
+    await p
+      .waitForFunction(() => /Arrived/.test(document.querySelector('.bl-say').textContent), null, {
+        timeout: WAIT,
+      })
+      .catch(() => {});
+    // The words of the button "Put a box" stay until it is switched off.
+    await p.press('See it in 3D').catch(() => {});
+    await sleep(1500);
+    const read = await p.say('.lab-read');
+    check('route: it goes around the box and arrives', /1 of 1/.test(read) && /ways\s+1/.test(read), read);
+    check('route: no error', !p.errors.length, p.errors.join(' | '));
+  },
+  async 'the dynamics lab'(open) {
+    const p = await open('robot-dynamics-simulator', '', { wait: '.lab-verdict' });
+    await p.press('Brake');
+    check(
+      'dynamics: a slippery floor needs more way',
+      /0\.763 m for your robot, 0\.21 m/.test(await p.say('.lab-verdict')),
+      await p.say('.lab-verdict'),
+    );
+    await p.press('All normal');
+    check('dynamics: normal is normal', /the same for both/.test(await p.say('.lab-verdict')));
+    await p.press('Try 24 robots');
+    check('dynamics: 24 robots', (await p.locator('.lab-many rect').count()) === 24);
+    check('dynamics: no error', !p.errors.length, p.errors.join(' | '));
+  },
+  // On a phone there are no arrow keys.
+  async 'driving on a phone'(open, pages) {
+    const c = await b.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    const p = await c.newPage();
+    pages.push(p);
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${home}/simulator`, { waitUntil: 'load' });
+    await p.waitForSelector('.bench-nav', { timeout: WAIT });
+    await p.waitForFunction(() => document.querySelector('.bench')?.bench?.S?.ttys?.length, null, {
+      timeout: WAIT,
+    });
+    const T = (i, cmd) =>
+      p.evaluate(([k, x]) => document.querySelector('.bench').bench.S.ttys[k].submit(x), [i, cmd]);
+    await T(0, 'ros2 launch kit_sim world.launch.py world:=room');
+    await sleep(1500);
+    await T(1, 'ros2 run teleop_twist_keyboard teleop_twist_keyboard');
+    await p.locator('.bench-nav button', { hasText: 'Robot' }).tap();
+    await p.waitForSelector('.drive-keys:not([hidden])', { timeout: WAIT });
+    const pose = () =>
+      p.evaluate(() => {
+        const r = document.querySelector('.bench').bench.S.sys.robot;
+        return [r.x, r.y, r.th ?? r.a ?? 0, r.w];
+      });
+    await p.waitForFunction(() => document.querySelector('.bench').bench.S.sys.robot, null, {
+      timeout: WAIT,
+    });
+    await sleep(500);
+    const was = await pose();
+    const f = await p.locator('.drive-keys button[aria-label="Turn left"]').boundingBox();
+    await p.mouse.move(f.x + 20, f.y + 20);
+    await p.mouse.down();
+    await sleep(1500);
+    const during = await pose();
+    await p.mouse.up();
+    await sleep(1200);
+    const after = await pose();
+    check(
+      'phone: the robot turns while a button is held',
+      Math.abs(during[3]) > 0.5,
+      JSON.stringify([was, during]),
+    );
+    check('phone: and stops when it is let go', Math.abs(after[3]) < 0.05, JSON.stringify(after));
+    check('phone: no error', !errors.length, errors.join(' | '));
   },
   async 'a mistake in a model'(open) {
     const p = await open('mujoco-online', 'own');

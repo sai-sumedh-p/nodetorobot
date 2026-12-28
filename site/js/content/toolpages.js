@@ -38,9 +38,78 @@ export const TOOL_META = {
     about:
       'Get a ready ROS 2 workspace as a ZIP file: a package in Python or C++, a launch file, tests, a container for Lyrical or Jazzy, VS Code settings and a workflow for GitHub.',
   },
+  blocks: {
+    title: 'ROS 2 block editor: visual programming with nodes and topics',
+    about:
+      'Connect a lidar, a controller and wheels with lines, watch the robot drive, and get the finished ROS 2 program in Python or C++, with every part explained. Free, in the browser, nothing to install.',
+  },
+  route: {
+    title: 'Path planning simulator online: A* with a robot and obstacles',
+    about:
+      'See how a robot finds its way with A*: the places that the search looks at, the way that it chooses, and a new way when you put a box in front of it. Draw your own map. Free, in the browser.',
+  },
+  grip: {
+    title: 'Robot dynamics simulator: braking, slip and odometry error',
+    about:
+      'Change grip, load, motors and battery of a robot with two driven wheels, and see its braking distance, the slip of its tyres and the error of its odometry next to a normal robot. Free, in the browser.',
+  },
 };
 
 export const TOOL_TEXT = {
+  blocks: `## How to use it
+
+1. Begin with an example, or with an empty board.
+2. Press the output of a block, on its right side, and then the input of the next one. Or pull the line with the mouse.
+3. Watch the robot. The numbers on the lines are the messages that travel there at the moment.
+4. Change a number, and the robot and the program change with it.
+
+Yellow lines carry a speed (\`geometry_msgs/msg/Twist\`), green ones the distances of a lidar (\`sensor_msgs/msg/LaserScan\`). Two ends fit together only if they have the same type. That is a rule of ROS 2, not of this page.
+
+## What you learn with it
+
+Every robot program is built like this: something **measures**, something **decides**, something **limits** what was decided, and something **moves**. In ROS 2, each of them can be a node of its own. Read more about [nodes](#concepts/nodes) and [topics](#concepts/topics).
+
+## Is the program real?
+
+Yes. It is a complete package for the real ROS 2, with the settings that a lidar needs. *Run it with ROS 2* builds and starts it in our [simulator](#sandbox). We test that the blocks and the program do the same. Before you start it on a real robot, lift its wheels off the floor.
+
+For nodes that do something else, use [the node maker](#write).`,
+
+  route: `## What you see
+
+- The **dots** are the places that the search has looked at, every 20 cm.
+- The **yellow line** is the way to the next stop.
+- The **green line** is where the robot really was.
+
+## How it finds the way
+
+The method is called **A\*** (say "A star"). It goes from place to place and always continues where the way so far, plus the straight line to the goal, is shortest. So it looks towards the goal first, and goes around only when it has to. In the end, it leaves out all corners that are not needed.
+
+The robot is not a point: every place must have room for its whole body, and the distance that you choose. If that is too much, no way fits through a gap any more.
+
+## What is easier here than in real life
+
+This robot knows the whole map, and always knows where it is. A real one has to find out both. That is what **SLAM**, **AMCL** and **Nav2** do. You learn them in track 9: [make a map](#f3), [drive to a goal](#f4), and [tune the costmap](#f5). The page [navigation](#concepts/navigation) explains how the parts work together.`,
+
+  grip: `## What you can find out
+
+- **Why does a robot not stop at once?** On a slippery floor, the shortest possible way to stop is v² / (2 · μ · g). With 1.2 m/s and a grip of 0.08, that is almost a metre.
+- **Why does it lose its way?** The wheels turn, the robot thinks that it drives, but the tyres slip. Compare the green line with the numbers of the odometry.
+- **Why does it always pull to one side?** One worn wheel is enough.
+- **What does a heavy load do?** Nothing changes on a good floor as long as the motors are strong enough. Then, suddenly, it does.
+
+## How exact is it?
+
+The model has motors with a highest torque, wheels with a mass, and tyres that slip as soon as they have to push too hard, forwards and sideways together. Its braking distance on a slippery floor agrees with the formula above. The numbers of the motors and tyres are examples, not those of a certain robot. The floor is flat, and the robot cannot tip over.
+
+For arms, legs and things that fall, use the [physics lab](#tools/physics) with MuJoCo.
+
+## What it means for your program
+
+- Never trust the wheels alone. Most robots combine them with an IMU and a lidar.
+- Limit the speed and the acceleration, above all with a load.
+- Test with the worst case, not with the best one. The page [wheels, speed and odometry](#concepts/odometry) shows how the numbers come about.`,
+
   model: `## What it opens
 
 - **URDF** and **Xacro**, even when the Xacro files include each other. Arguments such as \`prefix:=left_\` are possible.

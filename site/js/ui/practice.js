@@ -210,6 +210,17 @@ export async function practice(root) {
           ),
           h('a', { class: 'btn big ghost', href: '#tools/physics' }, 'Open the physics lab'),
         ),
+        h(
+          'div',
+          {},
+          h('h2', {}, 'Block editor'),
+          h(
+            'p',
+            {},
+            'Connect a lidar, a decision and wheels with lines, and watch the robot do it. Your blocks are a real ROS 2 program.',
+          ),
+          h('a', { class: 'btn big ghost', href: '#tools/blocks' }, 'Open the block editor'),
+        ),
       ),
     ),
   );

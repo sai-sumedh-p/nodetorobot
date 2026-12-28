@@ -1,7 +1,7 @@
 // The tools: small programs for your own files and devices. Nothing is sent
 // anywhere; everything happens in this browser.
 import { fill, h, icon, md } from './dom.js';
-import { HEADS, TOOLS, WIDE } from '../content/tools.js';
+import { HEADS, TOOLS, TOOL_GROUPS, WIDE } from '../content/tools.js';
 import { dropped } from '../data/gather.js';
 import { picture } from './pics.js';
 
@@ -13,6 +13,9 @@ const PICTURES = {
   qos: ['gear', 'red'],
   angles: ['robot', 'teal'],
   container: ['folder', 'pink'],
+  blocks: ['laptop', 'lime'],
+  route: ['lidar', 'yellow'],
+  grip: ['wheel', 'orange'],
 };
 
 export async function tools(root, rest, setTitle) {
@@ -59,14 +62,26 @@ function list(root) {
       h(
         'header',
         { class: 'tool-head' },
-        h('h1', {}, 'Tools for your own robot'),
+        h('h1', {}, 'Labs and tools'),
         h(
           'p',
           { class: 'lede' },
           'They run in this browser. Nothing to install, and your files are not sent anywhere.',
         ),
       ),
-      h('div', { class: 'tool-list' }, TOOLS.map(card)),
+      TOOL_GROUPS.map(([name, line, ids]) =>
+        h(
+          'section',
+          { class: 'tool-group' },
+          h('h2', {}, name),
+          h('p', {}, line),
+          h(
+            'div',
+            { class: 'tool-list' },
+            ids.map((id) => card(TOOLS.find((t) => t[0] === id))),
+          ),
+        ),
+      ),
     ),
   );
 }

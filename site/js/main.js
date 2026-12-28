@@ -214,8 +214,8 @@ async function showHome(part, y) {
   const { mountHome } = await import('./ui/home.js');
   mountHome(part);
   if (part === 'home') scrollTo(0, y);
-  else
-    requestAnimationFrame(() => document.getElementById(part.replace(/^track-.*/, 'road'))?.scrollIntoView());
+  else if (!part.startsWith('track-'))
+    requestAnimationFrame(() => document.getElementById(part)?.scrollIntoView());
 }
 
 /**

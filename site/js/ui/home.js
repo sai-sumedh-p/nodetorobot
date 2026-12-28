@@ -115,7 +115,7 @@ export function mountHome(part = 'home') {
     });
     road();
   }
-  if (part.startsWith('track-')) choose(part.slice(6), true);
+  if (part.startsWith('track-')) requestAnimationFrame(() => visit(part.slice(6)));
 }
 
 // ---- hero: a real simulated computer with the robot running ----
@@ -291,10 +291,11 @@ function what() {
 
 // ---- the road: twelve tracks, and a robot that grows with them ----
 
-/** One track: a line that opens when somebody chooses it. */
+/** One track: a line in the list, and what it says about itself, which has its place above the list. */
 function stop(r) {
   const id = r.id;
   const done = r.parts.filter((_, i) => store.fitted().has(`${id}${i + 1}`)).length;
+  const all = r.parts.length;
   return h(
     'li',
     { id: `track-${id}`, 'data-track': id },
@@ -304,19 +305,21 @@ function stop(r) {
         type: 'button',
         'aria-expanded': 'false',
         'aria-controls': `road-${id}`,
-        onclick: () => choose(id, true),
+        onclick: () => visit(id),
       },
       h('i', {}, String(trackNo(r))),
       h('b', {}, r.name),
-      h(
-        'span',
-        {},
-        done ? `${done} of ${r.parts.length} done` : `${r.parts.length} levels, ${hours(hoursOf(r))}`,
-      ),
+      done === all && h('span', { class: 'road-done', title: 'Done' }, icon('check', 15)),
     ),
     h(
       'div',
       { class: 'road-more', id: `road-${id}`, hidden: true },
+      h('h3', {}, h('i', {}, `${trackNo(r)} `), r.name),
+      h(
+        'p',
+        { class: 'road-size' },
+        `${done ? `${done} of ${all}` : all} levels${done ? ' done' : ''}, ${hours(hoursOf(r))}`,
+      ),
       h('p', {}, h('strong', {}, 'After this: '), r.can),
       h(
         'p',
@@ -333,103 +336,99 @@ function stop(r) {
 
 let chosen = null;
 let robot = null; // moves the 3D robot to a track, when it has loaded
-let touched = false; // somebody has chosen a track, so the section does not follow the scrolling
-/** Shows the details of this track, and closes those of the others. 'all' and '' do it for every track. */
+/** Shows the details of this track, and hides those of the others. */
 function unfold(id) {
   for (const li of $$('#road-list > li')) {
-    const on = id === 'all' || li.dataset.track === id;
+    const on = li.dataset.track === id;
     li.classList.toggle('on', on);
     li.querySelector('button').setAttribute('aria-expanded', String(on));
     li.querySelector('.road-more').hidden = !on;
   }
 }
-/** Opens one track, in its colour. byHand: somebody has clicked on it. */
-function choose(id, byHand = false) {
-  const i = TRACKS.findIndex((x) => x.id === id);
-  if (byHand) {
-    touched = true;
-    robot?.(i + 1);
-  }
+/** Opens one track, in its colour. */
+function choose(id) {
   if (chosen === id) return;
   chosen = id;
+  const { color, ink } = TRACKS.find((x) => x.id === id);
   const section = $('#road');
-  section.style.setProperty('--run', TRACKS[i].color);
-  section.style.setProperty('--run-ink', TRACKS[i].ink);
+  section.style.setProperty('--run', color);
+  section.style.setProperty('--run-ink', ink);
   unfold(id);
 }
 
-const small = matchMedia('(max-width: 860px)');
+const BAR = 64; // the height of the bar at the top of the page
+const READY = 0.6; // the part of its way after which a track has all its parts, and only waits to be read
 /**
- * How far somebody has come through the section: 0 when the robot is in the window, 1 when the end of the
- * section is there. On a phone, the robot stands above the list, so it can begin earlier.
+ * The section stands still in the window while somebody scrolls through it, and every track gets the same
+ * piece of that way. step: this piece in pixels, or 0 in a window that is too low for it.
  */
-function travelled() {
-  const { top, height } = $('#road').getBoundingClientRect();
-  const [begin, end] = small.matches ? [0.5, 1] : [0.2, 1.1]; // in heights of the window
-  const [from, to] = [innerHeight * begin, innerHeight * end - height];
-  return height ? Math.min(1, Math.max(0, (from - top) / (from - to))) : 0;
+function way() {
+  const section = $('#road');
+  const { top, height } = section.getBoundingClientRect();
+  const step = (height - section.firstElementChild.offsetHeight) / TRACKS.length;
+  return { step: step > 50 ? step : 0, gone: BAR - top };
 }
-/** The list keeps the height of its longest state. Or the page would jump whenever a track opens. */
+/** Goes to a track: to its place on the way, so that scrolling goes on from there. */
+function visit(id) {
+  const i = TRACKS.findIndex((x) => x.id === id);
+  const { step, gone } = way();
+  if (step) scrollBy({ top: (i + READY + 0.05) * step - gone, behavior: 'instant' });
+  choose(id);
+  robot?.(i + 1);
+}
+/** The place of the details is as high as the longest of them. Or the list below would jump. */
 function reserve() {
   const list = $('#road-list');
   if (!list.offsetHeight) return;
-  // All closed and all open: two layouts are enough to know every state.
-  const [shut, open] = ['', 'all'].map((x) => {
-    unfold(x);
-    return [...list.children].map((li) => li.getBoundingClientRect().height);
+  const heights = [...list.children].map((li) => {
+    unfold(li.dataset.track);
+    return li.querySelector('.road-more').offsetHeight;
   });
   unfold(chosen);
-  const rows = shut.reduce((sum, x) => sum + x, 0);
-  const more = Math.max(...open.map((x, i) => x - shut[i]));
-  list.style.minHeight = `${Math.ceil(list.clientTop + rows + more)}px`;
-  const text = list.parentElement;
-  text.style.setProperty('--text', `${text.offsetHeight}px`);
+  list.style.setProperty('--more', `${Math.max(...heights)}px`);
 }
 /** Every part has its place on the way down. Scrolling builds the robot, and takes it apart again. */
 function road() {
   const last = TRACKS.length;
-  const section = $('#road');
   choose(TRACKS[0].id);
-  const now = () => (touched ? TRACKS.findIndex((r) => r.id === chosen) + 1 : 1 + travelled() * (last - 1));
+  /** Which track it is, and how much of the robot is there: 2.5 is the second track and half of the third. */
+  const now = () => {
+    const { step, gone } = way();
+    if (!step) return TRACKS.findIndex((r) => r.id === chosen) + 1;
+    const x = Math.min(last, Math.max(0, gone / step));
+    const i = Math.min(last - 1, Math.floor(x));
+    choose(TRACKS[i].id);
+    return Math.max(1, i + Math.min(1, (x - i) / READY));
+  };
   let asked = 0;
   const follow = () => {
     asked = 0;
-    if (touched) return;
-    const n = now();
-    choose(TRACKS[Math.ceil(n - 0.001) - 1].id);
-    robot?.(n);
+    robot?.(now());
   };
   addEventListener(
     'scroll',
     () => {
-      asked ||= requestAnimationFrame(follow);
+      asked ||= requestAnimationFrame(() => {
+        if (way().step) follow();
+        else asked = 0;
+      });
     },
     { passive: true },
   );
-  // Whoever goes through the list with the keyboard has chosen, too.
-  $('#road-list').addEventListener('focusin', () => {
-    touched = true;
-  });
-  let here = false;
-  new IntersectionObserver(([e]) => {
-    if (here && !e.isIntersecting) touched = false; // the next time, it follows again
-    here = e.isIntersecting;
-  }).observe(section);
   // Nothing loads before somebody comes near.
-  near(section, '500px').then(async () => {
+  near($('#road'), '500px').then(async () => {
     await document.fonts?.ready;
     reserve();
-    let wide = innerWidth;
+    let size = `${innerWidth}`;
     let t = 0;
     addEventListener('resize', () => {
-      if (innerWidth === wide) return; // only the address bar of a phone
-      wide = innerWidth;
+      if (`${innerWidth}` === size) return; // only the address bar of a phone
+      size = `${innerWidth}`;
       clearTimeout(t);
       t = setTimeout(reserve, 150);
     });
     robot = await growingRobot($('#road-canvas'));
     robot?.(now(), true);
-    follow(); // a page that was loaded again begins in the middle
   });
 }
 
@@ -617,15 +616,28 @@ const PICTURED = {
     'Read a recording of a robot without ROS: messages, plots, laser scans and logs from .mcap and .db3 files.',
   ],
 };
+const LABS = {
+  blocks: ['blocks', 'Connect blocks with lines, and watch the robot do it. It is a real ROS 2 program.'],
+  route: ['route', 'A robot looks for its way. Put a box in front of it, and it finds another one.'],
+  grip: ['grip', 'Slippery floor, heavy load, weak battery: see why a robot does not stop in time.'],
+};
 function shelf() {
   const name = (id) => TOOLS.find((t) => t[0] === id)[1];
+  const pic = (file) =>
+    h('img', { src: `/pics/home/${file}.webp`, alt: '', loading: 'lazy', width: 1200, height: 750 });
+  fill(
+    $('#lab-list'),
+    Object.entries(LABS).map(([id, [file, text]]) =>
+      h('a', { href: `#tools/${id}` }, pic(file), h('b', {}, name(id)), h('span', {}, text)),
+    ),
+  );
   fill(
     $('#tool-list'),
-    Object.entries(PICTURED).map(([id, [pic, text]]) =>
+    Object.entries(PICTURED).map(([id, [file, text]]) =>
       h(
         'a',
         { class: `shelf-big ${id}`, href: `#tools/${id}` },
-        h('img', { src: `/pics/home/${pic}.webp`, alt: '', loading: 'lazy', width: 1200, height: 750 }),
+        pic(file),
         h('b', {}, name(id)),
         h('span', {}, text),
       ),
@@ -633,7 +645,7 @@ function shelf() {
     h(
       'div',
       { class: 'shelf-small' },
-      TOOLS.filter(([id]) => !PICTURED[id]).map(([id, n, line]) =>
+      TOOLS.filter(([id]) => !PICTURED[id] && !LABS[id]).map(([id, n, line]) =>
         h('a', { class: 'tool-row', href: `#tools/${id}` }, h('b', {}, n), h('span', {}, line)),
       ),
     ),

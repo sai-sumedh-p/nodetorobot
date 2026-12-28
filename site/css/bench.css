@@ -370,6 +370,39 @@
 .touch-keys {
   display: none;
 }
+/* driving without a keyboard: only where fingers are */
+.drive-keys {
+  display: none;
+}
+@media (max-width: 860px), (pointer: coarse) {
+  .drive-keys:not([hidden]) {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    justify-content: center;
+    padding: 9px 10px;
+    background: #202226;
+  }
+  .drive-keys button {
+    display: grid;
+    place-items: center;
+    flex: 0 1 76px;
+    height: 54px;
+    border: 0;
+    border-radius: 12px;
+    background: #ffc21a;
+    color: #17181a;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .drive-keys button:last-child {
+    background: #f3f2ee;
+  }
+  .drive-keys button:active {
+    transform: scale(0.95);
+  }
+}
 .xterm .xterm-viewport {
   background-color: transparent !important;
 }

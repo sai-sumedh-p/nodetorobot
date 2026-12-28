@@ -756,6 +756,8 @@ if __name__ == '__main__':
 - **Two senders of `odom` → `base_link`.** The driver sends it, and the sensor fusion too. Switch it off in the driver.
 - **Resetting it to zero while driving.** Everything that remembers old positions gets confused. Let it run.
 
+What happens when the tyres slip? The [dynamics lab](#tools/grip) shows where the robot is, and where its wheels think that it is.
+
 @deep covariance, better sources, and testing with a square
 Every step has an uncertainty, and it grows with the distance. The message has a `covariance` for the pose and the speed, 36 numbers each. Leave them at zero, and [sensor fusion](#concepts/fusion) believes that you are never wrong. Give at least the diagonal: x, y, z, roll, pitch, yaw.
 

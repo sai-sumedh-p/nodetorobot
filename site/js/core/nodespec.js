@@ -1,6 +1,7 @@
 // What somebody wants a node to do, packed into the address of a page. So it survives a reload, can be
 // sent to others, and finds its way from the page "Write your own nodes" into the simulator.
 import { HZ, KINDS } from '../content/nodemaker.js';
+import { pack, unpack } from './pack.js';
 
 const text = (x, n) => (typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, n) : '');
 /** What somebody sees first: a node that can already do something. */
@@ -37,16 +38,8 @@ export function cleanSpec(x) {
       .map((o) => ({ type: text(o.type, 120), text: text(o.text, 2000) })),
   };
 }
-export const packSpec = (spec) =>
-  btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(cleanSpec(spec)))))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+export const packSpec = (spec) => pack(cleanSpec(spec));
 export function unpackSpec(s) {
-  try {
-    const raw = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-    return cleanSpec(JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0)))));
-  } catch {
-    return null;
-  }
+  const x = unpack(s);
+  return x && cleanSpec(x);
 }
