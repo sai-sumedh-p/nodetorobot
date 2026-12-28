@@ -121,6 +121,7 @@ function panels() {
     $(`#tab-${to}`).focus();
   };
   openPanel(PANELS[0]);
+  document.documentElement.classList.add('panels'); // from here on, the attribute "hidden" says it
 }
 
 let started = false;

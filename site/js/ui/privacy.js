@@ -141,7 +141,7 @@ export async function privacy(root) {
         h(
           'p',
           { class: 'fine' },
-          `This page describes the website ${new URL(home).hostname}. Last changed on 26 December 2026.`,
+          `This page describes the website ${new URL(home).hostname}. Last changed on 29 December 2026.`,
         ),
     ),
   );

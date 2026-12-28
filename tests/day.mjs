@@ -51,7 +51,7 @@ const jobs = {
   async first() {
     const p = await visitor(null);
     await p.goto(home);
-    await p.waitForSelector('#inside-tabs button');
+    await p.waitForSelector('html.panels', { state: 'attached' });
     check('first visit: the page says what it is', /Learn ROS/.test(await p.locator('.hero h1').innerText()));
     check('first visit: five entries in the menu', (await p.locator('.top nav a').count()) === 5);
     const open = () =>
@@ -66,7 +66,7 @@ const jobs = {
     await p.locator('#tab-broken').press('ArrowRight');
     check('first visit: also with the keys', (await open()) === 'measured', await open());
     await p.goto(`${home}/#broken`);
-    await p.waitForFunction(() => !document.getElementById('broken').hidden);
+    await p.waitForFunction(() => document.getElementById('proof').hidden);
     check('an old link to a panel opens it', (await open()) === 'broken', await open());
     check('first visit: no error', !p.errors.length, p.errors.join(' | '));
   },
@@ -170,6 +170,8 @@ const jobs = {
     const p = await visitor(null);
     await p.goto(`${home}/teachers#lecture`);
     await p.waitForSelector('.teach-lecture li');
+    await p.waitForSelector('.tb-found li', { state: 'attached' }); // filled in when the page has started
+    await p.waitForTimeout(1000);
     const links = await p.locator('.teach-lecture a.btn').evaluateAll((l) => l.map((a) => a.href));
     check('teachers: five things for a lecture', links.length === 5);
     check('teachers: the builder is closed', !(await p.locator('#builder').evaluate((e) => e.open)));

@@ -8330,6 +8330,10 @@ html.js #view[data-bench] > .page {
 .inside h2 {
   margin-bottom: 20px;
 }
+/* before the page has started, so that nothing jumps */
+.js:not(.panels) :is(#own, #build, #broken, #measured) {
+  display: none;
+}
 .inside-tabs {
   display: flex;
   flex-wrap: wrap;
