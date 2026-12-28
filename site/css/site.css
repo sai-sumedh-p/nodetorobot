@@ -8141,6 +8141,51 @@ html.js #view[data-bench] > .page {
 .hero-copy.again {
   gap: clamp(12px, 1.1vw, 18px);
 }
+/* The frame is tall, because of the robot next to it. So the words begin at the top and end at the bottom. */
+.hero-copy.again {
+  justify-content: space-between;
+}
+.day-track p {
+  margin: 0 0 9px;
+}
+.day-track .pips a {
+  background: #ffffff8c;
+  color: #17181a;
+  box-shadow: none;
+}
+.day-track .pips a.ok {
+  background: #17181a;
+  color: #ffffff;
+}
+.day-track .pips a.next {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 3px #17181a;
+}
+.day-weeks .cal {
+  max-width: 400px;
+  margin-bottom: 9px;
+}
+.day-weeks .cal i {
+  background: #17181a1f;
+}
+.day-weeks .cal i[data-n="1"] {
+  background: #17181a80;
+}
+.day-weeks .cal i[data-n="2"] {
+  background: #17181ab8;
+}
+.day-weeks .cal i[data-n="3"] {
+  background: #17181a;
+}
+/* Three things for today fill the frame without the weeks, and a phone has no room for them. */
+.again:has(.day-list li:nth-child(3)) .day-weeks {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .day-weeks {
+    display: none;
+  }
+}
 .day-list {
   list-style: none;
   margin: 0;

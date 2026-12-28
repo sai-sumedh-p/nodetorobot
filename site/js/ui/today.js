@@ -2,6 +2,7 @@
 // which repairs come back, and the last weeks as squares.
 import { fill, h, icon, inline } from './dom.js';
 import { LEVELS, code, titleOf } from '../content/levels.js';
+import { skin, trackNo, trackOf } from '../content/tracks.js';
 import { store } from '../core/store.js';
 import { dayOf, dueOn, weeks } from '../core/again.js';
 
@@ -95,6 +96,36 @@ export function todayList() {
   return el;
 }
 
+/** The track that somebody is in, level by level. */
+function track() {
+  const next = store.next();
+  if (!next) return '';
+  const r = trackOf(next);
+  const ids = r.parts.map((_, i) => `${r.id}${i + 1}`);
+  const done = ids.filter((id) => store.isDone(id)).length;
+  return h(
+    'div',
+    { class: 'day-track', style: skin(r) },
+    h('p', {}, h('b', {}, `Track ${trackNo(r)}: ${r.name}`), ` ${done} of ${ids.length} levels done`),
+    h(
+      'div',
+      { class: 'pips' },
+      ids.map((id) =>
+        h(
+          'a',
+          {
+            href: `#${id}`,
+            class: store.isDone(id) ? 'ok' : id === next ? 'next' : '',
+            title: titleOf(id),
+            'aria-label': `${code(id)} ${titleOf(id)}${store.isDone(id) ? ', done' : ', open'}`,
+          },
+          code(id),
+        ),
+      ),
+    ),
+  );
+}
+
 /** The front page for somebody who has begun: what to do now, in place of what this site is. */
 export function welcome(copy) {
   const n = store.streak();
@@ -104,6 +135,8 @@ export function welcome(copy) {
     h('h1', {}, 'Welcome back'),
     n > 1 ? h('p', { class: 'lede' }, `${n} days in a row.`) : '',
     todayList(),
+    track(),
+    h('div', { class: 'day-weeks' }, calendar()),
     h('p', { class: 'fine' }, h('a', { href: '#progress' }, 'Your progress and your robot')),
   );
 }
