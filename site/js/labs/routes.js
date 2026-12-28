@@ -53,6 +53,37 @@ export const SCENES = {
   open: { name: 'Empty floor', w: 10, h: 7, start: [-4, 0, 0], boxes: [], goals: [[4, 0]] },
 };
 /** Half of the robot, which has to fit everywhere. */
+/** Floors for several robots. mates: the others, each with a start and its stops. The first one goes first. */
+export const FLEETS = {
+  crossing: {
+    name: 'Crossing',
+    w: 10,
+    h: 7,
+    start: [-4, -2.2, 0],
+    boxes: [],
+    goals: [[4, 2.2]],
+    mates: [
+      { start: [-4, 0, 0], goals: [[4, 0]] },
+      { start: [-4, 2.2, 0], goals: [[4, -2.2]] },
+    ],
+  },
+  aisle: {
+    name: 'One aisle',
+    w: 10,
+    h: 7,
+    start: [-4, -1.6, 0],
+    boxes: [
+      [0, 2.15, 2.4, 2.5, 1.3],
+      [0, -2.15, 2.4, 2.5, 1.3],
+    ],
+    goals: [[4, 1.6]],
+    mates: [
+      { start: [-4, 1.6, 0], goals: [[4, -1.6]] },
+      { start: [-2.6, 0, 0], goals: [[2.8, 0]] },
+    ],
+  },
+};
+export const NAMES = ['Kit', 'Bolt', 'Pip'];
 export const ROBOT = 0.335;
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -166,14 +197,141 @@ export class Tour {
   }
 }
 
+const NEAR = 0.62; // two robots this near to each other have crashed
+const ROOM = 0.95; // and a way of another robot needs this much room
+/** Points on a way from here on, one every 15 cm, up to a length. */
+function ahead(tour, most = 99) {
+  const { robot: s, paths, i } = tour;
+  const out = [];
+  let from = [s.x, s.y];
+  let left = most;
+  for (const [k, path] of paths.entries())
+    for (const to of path.slice(k ? 1 : i)) {
+      const d = dist(from, to);
+      const n = Math.max(1, Math.ceil(d / 0.15));
+      for (let j = 0; j <= n; j++) {
+        if ((d * j) / n > left) return out;
+        out.push([from[0] + ((to[0] - from[0]) * j) / n, from[1] + ((to[1] - from[1]) * j) / n]);
+      }
+      left -= d;
+      from = to;
+    }
+  return out;
+}
+/**
+ * One robot or several on one floor. To the page, it looks like the tour of the first one. With the rule, a
+ * robot stops before the way of every robot that comes earlier in the list, until that way is free: the
+ * simplest right of way. Real fleets do it with software such as Open-RMF. The idea is from ChatGPT's draft.
+ */
+export class Fleet {
+  constructor(map, margin = 0.1, rule = true) {
+    this.rule = rule;
+    this.waited = 0;
+    this.crash = null; // the two that hit each other
+    const { mates = [], ...first } = map;
+    this.mates = mates;
+    this.tours = [new Tour(first, margin), ...mates.map((x) => new Tour({ ...first, ...x }, margin))];
+    // All of them see the same boxes, also after a change.
+    for (const t of this.tours) t.map.boxes = this.map.boxes;
+    this.detours = 0;
+    this.state = 'ready';
+    this.settle();
+  }
+  get robot() {
+    return this.tours[0].robot;
+  }
+  get map() {
+    return this.tours[0].map;
+  }
+  get leg() {
+    return this.tours[0].leg;
+  }
+  get paths() {
+    return this.tours[0].paths;
+  }
+  get seen() {
+    return this.tours[0].seen;
+  }
+  get length() {
+    return this.tours[0].length;
+  }
+  get margin() {
+    return this.tours[0].margin;
+  }
+  set margin(v) {
+    for (const t of this.tours) t.margin = v;
+  }
+  get home() {
+    return this.tours.filter((t) => t.state === 'done').length;
+  }
+  /** The time and the pictures of the robot that needed longest. */
+  get time() {
+    return Math.max(...this.tours.map((t) => t.robot.time));
+  }
+  get frames() {
+    return Math.max(...this.tours.map((t) => t.robot.frames.length));
+  }
+  /** Everything about the floor, to save it or to send it. */
+  get whole() {
+    return { ...this.map, mates: this.mates };
+  }
+  settle() {
+    if (this.tours.some((t) => t.state === 'blocked')) this.state = 'blocked';
+    else if (this.state === 'blocked') this.state = this.time ? 'paused' : 'ready';
+  }
+  replan() {
+    for (const t of this.tours) if (t.state !== 'done') t.replan();
+    this.settle();
+  }
+  /** The robot that this one has to wait for, or null. */
+  before(k) {
+    if (!this.rule || !k) return null;
+    const next = ahead(this.tours[k], ROOM);
+    const here = [this.tours[k].robot.x, this.tours[k].robot.y];
+    for (let j = 0; j < k; j++) {
+      const other = this.tours[j];
+      if (other.state === 'done') continue;
+      const way = ahead(other);
+      // Whoever stands in the way already has to get out of it, not to wait there.
+      if (way.some((p) => dist(p, here) < NEAR + 0.08)) continue;
+      if (next.some((q) => way.some((p) => dist(p, q) < ROOM))) return j;
+    }
+    return null;
+  }
+  tick(speed = 1) {
+    if (this.state !== 'driving') return;
+    const waits = this.tours.map((t, k) => (t.state === 'done' ? null : this.before(k)));
+    this.tours.forEach((t, k) => {
+      t.waits = waits[k];
+      if (t.state === 'done') return;
+      if (waits[k] !== null) {
+        t.robot.stop();
+        t.robot.tick();
+        this.waited += 0.02;
+        return;
+      }
+      t.state = 'driving';
+      t.tick(speed);
+    });
+    for (let a = 0; a < this.tours.length; a++)
+      for (let b = 0; b < a; b++) {
+        const [p, q] = [this.tours[a].robot, this.tours[b].robot];
+        if (dist([p.x, p.y], [q.x, q.y]) < NEAR) this.crash = [b, a];
+      }
+    if (this.crash || this.tours.some((t) => t.state === 'bump')) this.state = 'bump';
+    else if (this.home === this.tours.length) this.state = 'done';
+    else this.settle();
+  }
+}
+
 /** Can a box of 70 cm, or a stop, go here? Says why not. */
 export function fits(tour, what, x, y) {
   const m = tour.map;
-  const s = tour.robot;
+  const all = tour.tours || [tour];
   if (what === 'box') {
     if (m.boxes.length > 40) return 'There are enough boxes now.';
-    if (Math.hypot(x - s.x, y - s.y) < 1) return 'Too near to the robot.';
-    if ([m.start, ...m.goals].some((p) => Math.hypot(p[0] - x, p[1] - y) < 0.96))
+    if (all.some(({ robot: s }) => Math.hypot(x - s.x, y - s.y) < 1)) return 'Too near to a robot.';
+    if (all.flatMap((t) => [t.map.start, ...t.map.goals]).some((p) => Math.hypot(p[0] - x, p[1] - y) < 0.96))
       return 'Too near to a stop.';
     return collision(m, x, y, 0.35) ? 'Something is there already.' : '';
   }
@@ -201,12 +359,21 @@ export function readMap(data) {
     check(nums(p, 2) && !collision(m, ...p, ROBOT));
     m.goals.push([...p]);
   }
+  if (data.mates !== undefined) {
+    check(Array.isArray(data.mates) && data.mates.length <= 2);
+    m.mates = data.mates.map((x) => {
+      check(nums(x?.start, 3) && Array.isArray(x.goals) && x.goals.length === 1 && nums(x.goals[0], 2));
+      check(!collision(m, x.start[0], x.start[1], ROBOT) && !collision(m, ...x.goals[0], ROBOT));
+      return { start: [...x.start], goals: [[...x.goals[0]]] };
+    });
+  }
   return m;
 }
-export const mapOf = ({ w, h, start, boxes, goals }) => ({
+export const mapOf = ({ w, h, start, boxes, goals, mates }) => ({
   w,
   h,
   start,
   boxes: boxes.map((b) => b.slice(0, 5).map((v) => fix(v))),
   goals,
+  ...(mates?.length ? { mates } : {}),
 });

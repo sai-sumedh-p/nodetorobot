@@ -2,7 +2,7 @@
 // own, and answers to what a school asks.
 import { CODES, TASK_IDS } from '../content/examlist.js';
 import { EXERCISE_IDS } from '../content/exerciselist.js';
-import { copy, h, icon, toast } from './dom.js';
+import { copy, h, icon, md, toast } from './dom.js';
 import { ALL_IDS } from '../content/tracks.js';
 import { CONCEPT_IDS, CONCEPTS } from '../content/concepts.js';
 import { TOOLS } from '../content/tools.js';
@@ -17,6 +17,73 @@ import { describe, look, span } from './course.js';
 import { pickFiles, bytesOf } from './tools.js';
 
 const DRAFT = 'nodetorobot.draft';
+/** The courses that most teachers look for. The others are one click away. */
+const MAIN = ['One lesson', 'A semester', 'Before a lab exam', 'Before you touch the robot'];
+/** Something to show in a lecture: what it is about, what to ask, what to do, and where. */
+const LECTURE = [
+  [
+    'Right alone, wrong together',
+    'Every robot has a correct way. Why do they crash?',
+    'Switch the right of way off and press Drive. Then switch it on.',
+    '#tools/route/crossing',
+  ],
+  [
+    'Nobody listens',
+    'Both programs run without an error. Why does the robot stand still?',
+    'Let the class say which command to type next. The terminal answers.',
+    '#drill-names-1',
+  ],
+  [
+    'Same name, no message',
+    'The topic is the same on both sides. Why does nothing arrive?',
+    'Change one QoS setting after the other until the two sides fit.',
+    '#tools/qos',
+  ],
+  [
+    'Too late to brake',
+    'The program is right. Why does the robot hit the wall?',
+    'Make the floor slippery, or the load heavy, and compare.',
+    '#tools/grip',
+  ],
+  [
+    'A program without typing',
+    'Which line can we take away before the robot hits the wall?',
+    'Take lines away and run it. Then show the ROS 2 program behind the blocks.',
+    '#tools/blocks',
+  ],
+];
+const ASKED = [
+  [
+    'What does it cost?',
+    'Nothing, for students and for colleges. There is no paid version, and no advertising.',
+  ],
+  [
+    'What do we have to install?',
+    'Nothing, and nobody needs administrator rights. An up-to-date Chrome, Edge, Firefox or Safari is enough. Laptops are much better than phones. The levels with C++ need at least Chrome or Edge 137, Firefox 153 or Safari 27.',
+  ],
+  [
+    'Is our Wi-Fi good enough?',
+    'The first Python level loads about 10 MB, the first C++ level about 40 MB. After that, the browser keeps them. Without internet, the whole site also runs from one computer in the room. Ask us for the files.',
+  ],
+  [
+    'What happens to the data of our students?',
+    available
+      ? 'Progress stays in the browser of the student. An account is optional, and only takes the progress to a second computer. For a class it is easier to do without. More on the page [Privacy](#privacy).'
+      : 'There are no accounts, and no data of your students leaves their browser.',
+  ],
+  [
+    'Can somebody cheat?',
+    'A report shows which commands were typed and how long it took, and you can let the programs in it run again. It cannot show who sat at the keyboard. For marks, use it in the room, or ask one question about the program. [What a report proves](#verify)',
+  ],
+  [
+    'Is it the real ROS 2?',
+    'It is a simulation that is compared with the real ROS 2, command by command, and [the differences are listed](#about/checked). Python and C++ programs can be taken home as packages for a real computer. It prepares for the robot in your lab and does not replace it.',
+  ],
+  [
+    'May we print it and put it into our course?',
+    'Yes. Use it in every class, link to it, and print its pages for your students. What is not allowed is to copy the site and make another one from it. [What is allowed](#about/copy)',
+  ],
+];
 const blank = () => ({ title: '', by: '', text: '', parts: [{ title: 'Part 1', text: '', items: [] }] });
 const fileName = (title) =>
   title
@@ -30,7 +97,7 @@ const load = () => {
     return null;
   }
 };
-export async function teach(root) {
+export async function teach(root, part) {
   let c = load() || blank();
   let at = 0;
   let kind = 'all';
@@ -387,7 +454,9 @@ export async function teach(root) {
     at = 0;
     redraw();
     say.textContent = note;
-    document.getElementById('builder').scrollIntoView();
+    const box = document.getElementById('builder');
+    box.open = true;
+    box.scrollIntoView();
   };
   const file = pickFiles(
     'Load a file',
@@ -423,6 +492,39 @@ export async function teach(root) {
     await f(cleanCourse(c));
   };
 
+  const card = (x) =>
+    h(
+      'li',
+      {},
+      h('div', {}, h('h3', {}, x.name), h('p', { class: 'teach-time' }, x.time)),
+      h('p', {}, x.who),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn',
+            onclick: async () => {
+              location.href = await link(x.course);
+            },
+          },
+          'Look at it',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn ghost',
+            onclick: () => take(x.course, `"${x.course.title}" is here now. Change whatever you like.`),
+          },
+          'Change it',
+        ),
+      ),
+    );
+  const main = MAIN.map((n) => COURSES.find((x) => x.name === n));
+  const more = COURSES.filter((x) => !MAIN.includes(x.name));
   root.append(
     h(
       'div',
@@ -430,62 +532,131 @@ export async function teach(root) {
       h(
         'header',
         { class: 'wrap pr-head' },
-        h('h1', {}, 'For teachers and clubs'),
+        h('h1', {}, 'Teach ROS 2 without the installation day'),
         h(
           'p',
           { class: 'lede' },
-          'Choose from levels, explanations, broken robots and challenges, put them in your order, and give your students one link. They need a browser, and nothing else.',
+          'Your students open one link and work on a robot in the browser. You see what each of them can do. It is free, for as many students as you like.',
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          h('a', { class: 'btn big', href: '#teach/ready' }, 'Choose a course'),
+          h('a', { class: 'btn big ghost', href: '#teach/lecture' }, 'Show it in a lecture'),
         ),
       ),
       h(
         'section',
-        { class: 'wrap teach-ready', 'aria-labelledby': 'tr-t' },
-        h('h2', { id: 'tr-t' }, 'Ready-made courses'),
+        { class: 'wrap teach-how', 'aria-label': 'How it works' },
         h(
-          'ul',
+          'ol',
           {},
-          COURSES.map((x) =>
+          h(
+            'li',
+            {},
+            h('h2', {}, 'Choose'),
+            h('p', {}, 'Take a finished course, from one lesson to a semester. Or put your own together.'),
+          ),
+          h(
+            'li',
+            {},
+            h('h2', {}, 'Send one link'),
+            h('p', {}, 'It opens on any laptop, without accounts. It also goes into Moodle or Canvas.'),
+          ),
+          h(
+            'li',
+            {},
+            h('h2', {}, 'See the results'),
             h(
-              'li',
+              'p',
               {},
-              h('div', {}, h('h3', {}, x.name), h('p', { class: 'teach-time' }, x.time)),
-              h('p', {}, x.who),
+              'Every student hands in one file. Open all of them together, and they become this table:',
+            ),
+          ),
+        ),
+        h(
+          'figure',
+          { class: 'teach-table' },
+          h(
+            'table',
+            {},
+            h(
+              'tr',
+              {},
+              ['Student', 'Levels', 'Broken robots', 'Without hints'].map((t) => h('th', {}, t)),
+            ),
+            [
+              ['Asha', '12', '3', '10'],
+              ['Ravi', '12', '3', '7'],
+              ['Meera', '9', '1', '4'],
+            ].map((l) =>
               h(
-                'div',
-                { class: 'row' },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    class: 'btn',
-                    onclick: async () => {
-                      location.href = await link(x.course);
-                    },
-                  },
-                  'Look at it',
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    class: 'btn ghost',
-                    onclick: () =>
-                      take(x.course, `"${x.course.title}" is here now. Change whatever you like.`),
-                  },
-                  'Change it',
-                ),
+                'tr',
+                {},
+                l.map((t) => h('td', {}, t)),
+              ),
+            ),
+          ),
+          h(
+            'figcaption',
+            {},
+            'An example with made-up names. The real one also has times and scores, and can be saved for a spreadsheet. ',
+            h('a', { href: '#verify' }, 'Open reports'),
+          ),
+        ),
+      ),
+      h(
+        'section',
+        { class: 'wrap teach-ready', id: 'ready', 'aria-labelledby': 'tr-t' },
+        h('h2', { id: 'tr-t' }, 'Ready-made courses'),
+        h('ul', {}, main.map(card)),
+        h(
+          'details',
+          { class: 'fold' },
+          h('summary', {}, `${more.length} more: a workshop, tests, interviews, research`),
+          h('ul', {}, more.map(card)),
+        ),
+      ),
+      h(
+        'section',
+        { class: 'teach-lecture', id: 'lecture', 'aria-labelledby': 'tl-t' },
+        h(
+          'div',
+          { class: 'wrap' },
+          h('h2', { id: 'tl-t' }, 'Five minutes for your next lecture'),
+          h(
+            'p',
+            { class: 'lede' },
+            'Open one of these on the projector, ask the question, and let the robot answer.',
+          ),
+          h(
+            'ul',
+            {},
+            LECTURE.map(([title, ask, act, href]) =>
+              h(
+                'li',
+                {},
+                h('h3', {}, title),
+                h('p', { class: 'ask' }, `“${ask}”`),
+                h('p', {}, act),
+                h('a', { class: 'btn', href }, 'Open it'),
               ),
             ),
           ),
         ),
       ),
       h(
-        'section',
-        { class: 'teach-build', id: 'builder', 'aria-labelledby': 'tb-t' },
+        'details',
+        { class: 'teach-build', id: 'builder' },
+        h(
+          'summary',
+          { class: 'wrap' },
+          h('h2', {}, 'Put together your own'),
+          h('span', {}, 'Levels, broken robots, challenges and pages of your own, in your order.'),
+        ),
         h(
           'div',
           { class: 'wrap' },
-          h('h2', { id: 'tb-t' }, 'Put together your own'),
           top,
           h(
             'div',
@@ -646,43 +817,26 @@ export async function teach(root) {
             'Make a new test',
           ),
         ),
-        h('h2', {}, 'At school'),
+        h('h2', {}, 'What a college asks'),
+        ASKED.map(([q, a]) =>
+          h('details', { class: 'fold' }, h('summary', {}, q), h('div', { html: md(a) })),
+        ),
         h(
-          'ul',
+          'p',
           {},
-          h(
-            'li',
-            {},
-            'Nothing to install, and no administrator rights needed. An up-to-date Chrome, Edge, Firefox or Safari is enough. Laptops are much better than phones. The levels with C++ need at least Chrome or Edge 137, Firefox 153 or Safari 27.',
-          ),
-          h(
-            'li',
-            {},
-            'The first Python level loads about 10 MB, the first C++ level about 40 MB. After that, the browser keeps them.',
-          ),
-          h(
-            'li',
-            {},
-            available
-              ? 'Accounts are optional. For young students it is easier to do without: progress stays in the browser, and can be saved to a file.'
-              : 'There are no accounts, and no data of your students leaves their browser.',
-          ),
-          h(
-            'li',
-            {},
-            'No internet in the classroom? The whole site also runs from one computer in the room. Ask us for the files.',
-          ),
-          h(
-            'li',
-            {},
-            'You may use the site in every class, as often as you like, and print its pages for your students. ',
-            h('a', { href: '#about/copy' }, 'What is allowed, and what is not'),
-          ),
+          'Something else? ',
+          h('a', { href: '#about', 'data-feedback': '' }, 'Ask us'),
+          '. We also like to hear what is missing for your course.',
         ),
       ),
     ),
   );
   redraw();
   drawFound();
+  if (['ready', 'lecture', 'builder'].includes(part)) {
+    const el = document.getElementById(part);
+    if (part === 'builder') el.open = true;
+    requestAnimationFrame(() => el.scrollIntoView());
+  }
   return null;
 }

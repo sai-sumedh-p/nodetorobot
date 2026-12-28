@@ -10,6 +10,7 @@ import { medal } from './medal.js';
 import { accountBox, fileBox } from './account.js';
 import { makeReport, reportPage } from '../core/report.js';
 import { go } from '../core/go.js';
+import { began, dayPart } from './today.js';
 
 export async function progress(root, where) {
   const acc = accountBox();
@@ -82,6 +83,7 @@ export async function progress(root, where) {
             : h('a', { class: 'btn big', href: '#practice' }, 'Go on with the challenges'),
         ),
       ),
+      began() ? dayPart() : null,
       h(
         'section',
         { class: 'prog-tracks' },

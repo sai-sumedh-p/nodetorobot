@@ -6,7 +6,7 @@ import { Lab } from './lab.mjs';
 import { attachCpp } from './cpphost.mjs';
 import * as B from '../site/js/labs/blocks.js';
 import { madeOf } from '../site/js/labs/blockswork.js';
-import { SCENES, Tour, fits, mapOf, readMap } from '../site/js/labs/routes.js';
+import { FLEETS, Fleet, SCENES, Tour, fits, mapOf, readMap } from '../site/js/labs/routes.js';
 import { manyTrials, trial } from '../site/js/labs/trials.js';
 import { pack, unpack } from '../site/js/core/pack.js';
 
@@ -97,6 +97,28 @@ for (const id of Object.keys(B.EXAMPLES)) {
 }
 
 // ---- the route planner ----
+for (const [id, m] of Object.entries(FLEETS))
+  for (const rule of [true, false])
+    for (const speed of [0.5, 1, 1.2]) {
+      const f = new Fleet(structuredClone(m), 0.1, rule);
+      f.state = 'driving';
+      for (let i = 0; i < 6000 && f.state === 'driving'; i++) f.tick(speed);
+      const what = `fleet "${id}", ${rule ? 'with' : 'without'} the right of way, ${speed} m/s`;
+      check(what, f.state === (rule ? 'done' : 'bump'), `${f.state} ${f.crash}`);
+      const film = f.tours.every((t) => t.robot.frames.length <= f.frames);
+      check(`${what}: can be seen again`, film && f.frames > 10);
+    }
+{
+  const sent = unpack(pack({ ...mapOf(new Fleet(structuredClone(FLEETS.aisle)).whole), rule: 0 }));
+  check('a floor with three robots can be sent', readMap(sent).mates.length === 2 && sent.rule === 0);
+  for (const mates of [{}, [1], [{ start: [0, 0, 0], goals: [] }], Array(3).fill(FLEETS.crossing.mates[0])])
+    try {
+      readMap({ ...mapOf(FLEETS.crossing), mates });
+      check('wrong robots are refused', false, JSON.stringify(mates));
+    } catch {
+      check('wrong robots are refused', true);
+    }
+}
 for (const [id, m] of Object.entries(SCENES)) {
   const t = new Tour(structuredClone(m));
   t.state = 'driving';

@@ -62,6 +62,15 @@ const LABEL =
   'Four programs on a robot. The laser and camera programs send what they see to a program that decides where to go, and that one tells the wheels what to do.';
 const part = (title, lede, ...kids) =>
   h('section', { class: 'con-map' }, h('h2', {}, title), lede && h('p', { class: 'lede' }, lede), ...kids);
+/** The same, closed: for later. */
+const later = (title, lede, ...kids) =>
+  h(
+    'details',
+    { class: 'fold con-fold' },
+    h('summary', {}, h('h2', {}, title)),
+    h('p', { class: 'lede' }, lede),
+    ...kids,
+  );
 
 export function start(root) {
   const rows = BEGIN.map(([t, who, then, href, label]) => {
@@ -121,6 +130,13 @@ export function start(root) {
           h('a', { class: 'btn', href: '#check' }, 'I am not sure. Ask me 12 questions'),
           ' Three minutes, and you know where to begin.',
         ),
+        h(
+          'p',
+          {},
+          'Do you teach a class or lead a club? ',
+          h('a', { href: '#teach' }, 'This page is for you'),
+          '.',
+        ),
       ),
       part(
         'How a level works',
@@ -135,12 +151,12 @@ export function start(root) {
           ),
         ),
       ),
-      part(
+      later(
         'The whole road',
         'Take the tracks in this order. The times are for people who have done something similar before. Plan twice as long if everything is new.',
         h('div', { class: 'con-rows' }, road),
       ),
-      part(
+      later(
         'The nine words to know',
         'You do not have to learn them by heart. Come back when a level uses one that you have forgotten.',
         h('div', { class: 'con-rows' }, words),

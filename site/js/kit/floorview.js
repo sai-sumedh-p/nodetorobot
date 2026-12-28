@@ -72,7 +72,7 @@ const drop = (g) => {
 };
 
 /** Kit without its workbench. Its wheels can turn. */
-function robot(ghost) {
+function robot(ghost, paint) {
   const bench = /^[lp]/;
   const have = TRACKS.flatMap((r) => r.parts.map((_, i) => `${r.id}${i + 1}`)).filter(
     (id) => !bench.test(id),
@@ -85,6 +85,8 @@ function robot(ghost) {
       m.material = plastic('#9ff0dc', { ghost: true });
       m.castShadow = false;
     }
+  // Other robots on the same floor get a coat of one colour, only the wheels stay as they are.
+  if (paint) for (const m of kit.parts.values()) if (!wheels.includes(m)) m.material = plastic(paint);
   fuse(kit, wheels);
   kit.scale.setScalar(0.173);
   const g = new T.Group();
@@ -125,6 +127,7 @@ export async function floorView(canvas) {
   const beams = thread(scene, 72, '#9ff0dc', true);
   const trail = thread(scene, 660, '#ffd23c');
   const trail2 = thread(scene, 660, '#9ff0dc');
+  const fleet = []; // more robots on the same floor, made when they are needed
   let floor = null;
   let m = null;
   let [turn, tilt] = [0.42, 0.72];
@@ -159,13 +162,26 @@ export async function floorView(canvas) {
       ground(floor, m);
       scene.add(floor);
     },
-    draw(s, { trace = [], rays = false, second = null } = {}) {
-      again = () => view.draw(s, { trace, rays, second });
+    draw(s, { trace = [], rays = false, second = null, mates = [] } = {}) {
+      again = () => view.draw(s, { trace, rays, second, mates });
       const { clientWidth: w, clientHeight: h } = canvas;
       if (!w || !h || painting()) return;
       put(kit, s);
       other.g.visible = !!second;
       if (second) put(other, second.s);
+      mates.forEach((o, i) => {
+        if (!fleet[i]) {
+          const color = ['#2f6bff', '#ff6a1f'][i % 2];
+          fleet[i] = { ...robot(false, color), line: thread(scene, 660, color) };
+          scene.add(fleet[i].g);
+        }
+        put(fleet[i], o.s);
+        fleet[i].line(flat(o.trace));
+      });
+      fleet.forEach((x, i) => {
+        x.g.visible = i < mates.length;
+        if (i >= mates.length) x.line([]);
+      });
       trail(flat(trace));
       trail2(second ? flat(second.trace) : []);
       const pts = [];

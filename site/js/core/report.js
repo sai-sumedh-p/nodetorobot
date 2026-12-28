@@ -152,6 +152,8 @@ export async function makeReport(name, data, box = globalThis.localStorage) {
     work: cleanWork(data.proof),
   };
   r.progress.course = null;
+  delete r.progress.miss; // what somebody has to look at again is nobody else's business
+  delete r.progress.log;
   const said = cleanSurvey(data.survey);
   if (said) r.survey = said;
   const k = await keys(box);

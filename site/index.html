@@ -28,7 +28,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top" id="top">
   <a class="logo" href="/" aria-label="NodeToRobot, home"><svg viewBox="0 0 40 34" width="36" height="31" aria-hidden="true"><path d="M8 26L17 17" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/><circle cx="7" cy="27" r="5.4" fill="currentColor"/><path d="M26.5 6.5V2.6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><rect x="14.5" y="6.5" width="24" height="18" rx="6.5" fill="currentColor"/><circle cx="22" cy="15.5" r="2.7" class="logo-hole"/><circle cx="31" cy="15.5" r="2.7" class="logo-hole"/></svg><span>NodeToRobot</span></a>
-  <nav aria-label="Main"><a href="/start">Start here</a><a href="/levels">Levels</a><a href="/learn">Concepts</a><a href="/write">Write nodes</a><a href="/practice">Practice</a><a href="/tools">Tools</a><a href="/reference">Reference</a></nav>
+  <nav aria-label="Main"><a href="/levels">Levels</a><a href="/learn">Concepts</a><a href="/practice">Practice</a><a href="/tools">Tools</a><a href="/teachers">Teachers</a></nav>
   <div class="top-end"><button class="top-find" id="find-btn" type="button" aria-label="Search the site" title="Search (press /)"></button><button class="top-acc" type="button" data-account hidden>Sign in</button><a class="chip" href="/progress" id="top-progress" hidden></a><a class="btn small" href="/start" id="top-cta">Start here</a><button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu"></button></div>
 </header>
 <div id="menu" hidden><nav aria-label="Menu">
@@ -84,18 +84,16 @@
         <h2>The whole road, one part at a time</h2>
         <p class="lede" id="path-lede"></p>
         <ol class="road-list" id="road-list"></ol>
-        <a class="road-skip" href="/#home-tools">Skip this part</a>
+        <a class="road-skip" href="/#inside">Skip this part</a>
       </div></div>
       <div class="road-stage"><div class="road-hold"><canvas id="road-canvas" aria-hidden="true"></canvas></div></div>
     </div>
   </section>
 
-  <section class="kitbox" id="home-tools">
+  <section class="inside" id="inside">
     <div class="wrap">
-      <h2>Labs and tools</h2>
-      <p class="lede">Try something with a robot, or look into your own one. Everything runs in your browser, and your files stay on your computer.</p>
-      <div class="shelf-labs" id="lab-list"></div>
-      <div class="shelf" id="tool-list"></div>
+      <h2>What you do here</h2>
+      <div class="inside-tabs" id="inside-tabs" role="tablist" aria-label="What you do here"><button type="button" role="tab" id="tab-proof" aria-controls="proof" aria-selected="true">See the messages</button><button type="button" role="tab" id="tab-own" aria-controls="own" aria-selected="false">Write nodes</button><button type="button" role="tab" id="tab-build" aria-controls="build" aria-selected="false">Build packages</button><button type="button" role="tab" id="tab-broken" aria-controls="broken" aria-selected="false">Repair robots</button><button type="button" role="tab" id="tab-measured" aria-controls="measured" aria-selected="false">Is it real?</button></div>
     </div>
   </section>
 
@@ -127,6 +125,15 @@
     </div>
   </section>
 
+  <section class="broken" id="broken">
+    <div class="wrap">
+      <h2>Already good at this? Try to keep up</h2>
+      <p class="lede">Real work is finding out why a robot does not move. Here you get broken robots and no steps to follow, a new fault every day, and challenges that measure your code.</p>
+      <div class="ticket-row" id="tickets"></div>
+      <div class="row"><a class="btn big" href="/drills">Fix today's fault</a><a class="btn big ghost" href="/practice">See the challenges</a></div>
+    </div>
+  </section>
+
   <section class="measured" id="measured">
     <div class="wrap">
       <h2>Does it answer like the real ROS&nbsp;2?</h2>
@@ -135,12 +142,12 @@
     </div>
   </section>
 
-  <section class="broken" id="broken">
+  <section class="kitbox" id="home-tools">
     <div class="wrap">
-      <h2>Already good at this? Try to keep up</h2>
-      <p class="lede">Real work is finding out why a robot does not move. Here you get broken robots and no steps to follow, a new fault every day, and challenges that measure your code.</p>
-      <div class="ticket-row" id="tickets"></div>
-      <div class="row"><a class="btn big" href="/drills">Fix today's fault</a><a class="btn big ghost" href="/practice">See the challenges</a></div>
+      <h2>Labs and tools</h2>
+      <p class="lede">Try something with a robot, or look into your own one. Everything runs in your browser, and your files stay on your computer.</p>
+      <div class="shelf-labs" id="lab-list"></div>
+      <details class="fold"><summary>For your own robot: models, recordings, serial port, QoS and more</summary><div class="shelf" id="tool-list"></div></details>
     </div>
   </section>
 

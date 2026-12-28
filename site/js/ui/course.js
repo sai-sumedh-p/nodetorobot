@@ -216,6 +216,7 @@ export async function course(root, packed, title) {
             },
             mine ? 'Remove it from my levels page' : 'Keep it on my levels page',
           ),
+          h('button', { type: 'button', class: 'btn big ghost', onclick: () => print() }, 'Print the plan'),
         ),
       ),
       h(

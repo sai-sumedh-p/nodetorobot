@@ -26,6 +26,8 @@ import { TrialPane } from './trialpane.js';
 import { sheet, table } from './worksheet.js';
 import { CONCEPTS, conceptsOf } from '../content/concepts.js';
 import { go } from '../core/go.js';
+import { pathOf } from '../core/routes.js';
+import { dare } from './today.js';
 
 const VIEWS = {
   robot: ['Robot', 'robot'],
@@ -140,6 +142,24 @@ const stays = (c) =>
   /\bros2 (run|launch|bag (record|play)|topic (echo|hz|bw|delay|pub)|component standalone)\b|\b(python3?|rviz2|rqt\w*|top|less|nano|vim?|ssh|sleep|watch)\b|\b(tail|journalctl)\b.* -f|(^|&& *)\.\//.test(
     c,
   );
+
+/**
+ * The fix of a broken robot as somebody does it by hand: also what to stop first, and which key to press.
+ * Without that, the command waits in front of a terminal that is busy.
+ */
+function order(seq) {
+  const out = [];
+  const say = (why) => out.at(-1)?.why !== why && out.push({ only: true, why });
+  for (const x of seq) {
+    if (x.c || x.put || x.add) out.push(x);
+    else if (x.stop) say(`Stop the program in terminal ${x.stop}: click into it and press \`Ctrl+C\`.`);
+    else if (x.keys?.every((k) => /^[a-z,.]$/i.test(k)))
+      say(
+        `Then press ${[...new Set(x.keys)].map((k) => `\`${k}\``).join(' and ')} in terminal ${x.t} a few times.`,
+      );
+  }
+  return out;
+}
 
 class Bench {
   constructor(root, id, mode, def) {
@@ -1454,10 +1474,12 @@ class Bench {
                 h(
                   'div',
                   { class: 'cmds' },
-                  (this.mode === 'exercise' ? explain(hidden) : hidden).flatMap((x) => [
-                    x.why ? h('p', { class: 'why', html: inline(x.why) }) : null,
-                    x.c ? this.cmd(x) : x.add ? this.insert(x) : this.file(x),
-                  ]),
+                  (this.mode === 'exercise' ? explain(hidden) : this.boss ? order(s.seq) : hidden).flatMap(
+                    (x) => [
+                      x.why ? h('p', { class: 'why', html: inline(x.why) }) : null,
+                      x.only ? null : x.c ? this.cmd(x) : x.add ? this.insert(x) : this.file(x),
+                    ],
+                  ),
                 ),
               );
               showBtn.remove();
@@ -1828,6 +1850,13 @@ class Bench {
           : mode === 'drill'
             ? store.drill(def.kind, S.ms, clean)
             : store.finish(id, { clean, ms: S.ms, xp: def.boss ? 250 : 100 });
+    // A repair with help comes back tomorrow, one without help says that it is learned.
+    const back =
+      mode === 'drill'
+        ? store.look(`drill-${def.kind}`, clean)
+        : mode === 'level' && def.boss
+          ? store.look(id, clean)
+          : null;
     this.timer.textContent = this.boss ? clock(S.ms) : '';
     await new Promise((r) => {
       setTimeout(r, mode === 'drill' ? 400 : 650);
@@ -1879,6 +1908,16 @@ class Bench {
           gain ? `+${gain} XP` : first || this.task ? '' : 'You had done this level before.',
         ),
         clean && h('p', { class: 'fine' }, 'You did it without hints.'),
+        back &&
+          h(
+            'p',
+            { class: 'fine' },
+            !clean
+              ? 'It comes back tomorrow, so that you can do it without help.'
+              : back.due
+                ? 'It comes back once more, in three days.'
+                : 'You can do this one now. It does not come back.',
+          ),
         text &&
           h('div', {
             class: 'prose',
@@ -1931,6 +1970,21 @@ class Bench {
                 onclick: () => d.close(),
               },
               AFTER_WORDS[EXERCISE_AFTER[id]] || 'Write one from an empty folder',
+            ),
+          mode === 'drill' &&
+            h(
+              'button',
+              {
+                class: 'btn big ghost',
+                type: 'button',
+                onclick: async () => {
+                  const { todays } = await import('../content/drills.js');
+                  const the = id === 'drill-today' ? `drill-${todays()}` : id;
+                  copy(dare(the, S.ms, clean, new URL(pathOf(`#${the}`), location.origin).href));
+                },
+              },
+              icon('link', 18),
+              'Send it to a friend',
             ),
           h('button', { class: 'btn big ghost', type: 'button', onclick: () => d.close() }, 'Stay here'),
         ),

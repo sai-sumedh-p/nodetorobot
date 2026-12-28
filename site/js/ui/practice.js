@@ -137,11 +137,16 @@ export async function practice(root) {
               : `${list.length} challenges. Each has at least one solution that wins gold.`,
           ),
         ),
-        areas.map((a) =>
+        areas.map((a, i) =>
           h(
-            'section',
-            { class: 'ch-area' },
-            h('h3', {}, AREAS[a]),
+            'details',
+            { class: 'fold ch-fold', open: i === 0 },
+            h(
+              'summary',
+              {},
+              h('h3', {}, AREAS[a]),
+              h('span', {}, String(list.filter((c) => c.area === a).length)),
+            ),
             h(
               'ul',
               {},

@@ -281,10 +281,12 @@ document.addEventListener('click', (e) => {
 
 /** Which entry of the main menu a page belongs to. */
 const BELONGS = {
-  check: 'start',
+  check: 'levels',
+  start: 'levels',
+  reference: 'concepts',
   exam: 'practice',
   exercises: 'practice',
-  write: 'write',
+  write: 'practice',
   drills: 'practice',
   sandbox: 'practice',
   verify: 'progress',

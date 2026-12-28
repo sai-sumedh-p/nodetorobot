@@ -75,7 +75,13 @@ Yes. It is a complete package for the real ROS 2, with the settings that a lidar
 
 For nodes that do something else, use [the node maker](#write).`,
 
-  route: `## What you see
+  route: `## Several robots on one floor
+
+Choose **Crossing** or **One aisle**. Now three robots share the floor, and every one of them has a way that is right for a robot alone. With the right of way, a robot stops in front of the way of another one until it is free. Switch that off, and they crash. That is why a warehouse needs more than a good route planner: something has to decide who goes first. Free software such as [Open-RMF](https://www.open-rmf.org) lets several fleets share one building.
+
+**Copy a link** puts the whole floor into an address, with your boxes and stops. Whoever opens it sees the same floor. Nothing is stored anywhere.
+
+## What you see
 
 - The **dots** are the places that the search has looked at, every 20 cm.
 - The **yellow line** is the way to the next stop.

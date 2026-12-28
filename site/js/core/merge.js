@@ -64,6 +64,23 @@ export function clean(x) {
       };
   for (const [k, v] of Object.entries(obj(d.read)).slice(0, 500)) if (KEY.test(k) && date(v)) out.read[k] = v;
   out.days = [...new Set((Array.isArray(d.days) ? d.days : []).filter(date))].sort().slice(-400);
+  // Repairs that come back, and how much was done on each day.
+  const miss = {};
+  for (const [k, v] of Object.entries(obj(d.miss)).slice(0, 200))
+    if (KEY.test(k) && date(v?.at))
+      miss[k] = {
+        n: Math.round(num(v.n, 1, 1e6, 1)),
+        stage: Math.round(num(v.stage, 0, 2, 0)),
+        due: date(v.due),
+        at: v.at,
+      };
+  if (Object.keys(miss).length) out.miss = miss;
+  const log = Object.entries(obj(d.log))
+    .filter(([k, v]) => date(k) && num(v, 0, 1e6, 0) >= 1)
+    .sort(([p], [q]) => (p < q ? -1 : 1))
+    .slice(-400)
+    .map(([k, v]) => [k, Math.round(num(v, 1, 999, 1))]);
+  if (log.length) out.log = Object.fromEntries(log);
   const e = cleanExam(d.exam);
   if (!emptyExam(e)) out.exam = e;
   return out;
@@ -106,6 +123,18 @@ export function merge(x, y) {
     course: a.course ?? b.course,
     xp: 0,
   };
+  if (a.miss || b.miss) {
+    // The later look counts, also when it said: this one is learned.
+    out.miss = { ...a.miss };
+    for (const [k, v] of Object.entries(b.miss || {})) {
+      const w = out.miss[k];
+      if (!w || v.at > w.at || (v.at === w.at && (v.stage > w.stage || v.n > w.n))) out.miss[k] = v;
+    }
+  }
+  if (a.log || b.log) {
+    out.log = { ...a.log };
+    for (const [k, v] of Object.entries(b.log || {})) out.log[k] = Math.max(v, out.log[k] || 0);
+  }
   if (a.exam || b.exam) out.exam = mergeExam(a.exam, b.exam);
   if (a.exercises || b.exercises) {
     out.exercises = { ...a.exercises };

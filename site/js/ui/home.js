@@ -11,6 +11,7 @@ import { BOSSES, TOTAL_HOURS, code, hoursOf, titleOf } from '../content/levels.j
 import { ways } from '../core/account.js';
 import { drive, type, watch } from '../core/drive.js';
 import { store } from '../core/store.js';
+import { began, welcome } from './today.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 /** The part of each track that stands for it in the bar at the top. */
@@ -94,12 +95,42 @@ const near = (el, rootMargin) =>
     io.observe(el);
   });
 
+/** The five panels under "What you do here". One can be seen at a time. */
+const PANELS = ['proof', 'own', 'build', 'broken', 'measured'];
+function openPanel(id) {
+  for (const p of PANELS) {
+    const on = p === id;
+    $(`#${p}`).hidden = !on;
+    const tab = $(`#tab-${p}`);
+    tab.setAttribute('aria-selected', String(on));
+    tab.tabIndex = on ? 0 : -1;
+  }
+}
+function panels() {
+  for (const p of PANELS) {
+    $(`#${p}`).setAttribute('role', 'tabpanel');
+    $(`#${p}`).setAttribute('aria-labelledby', `tab-${p}`);
+    $(`#tab-${p}`).onclick = () => openPanel(p);
+  }
+  $('#inside-tabs').onkeydown = (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    const i = PANELS.findIndex((p) => !$(`#${p}`).hidden);
+    const to = PANELS[(i + step + PANELS.length) % PANELS.length];
+    openPanel(to);
+    $(`#tab-${to}`).focus();
+  };
+  openPanel(PANELS[0]);
+}
+
 let started = false;
 /** Shows the front page. part: the place to scroll to, such as "faq" or "track-c". */
 export function mountHome(part = 'home') {
+  if (began()) welcome($('.hero-copy'));
   if (!started) {
     started = true;
     draw();
+    panels();
     requestAnimationFrame(async () => {
       const [{ Runner }, { studio }] = await Promise.all([
         import('../kit/runner.js'),
@@ -115,6 +146,7 @@ export function mountHome(part = 'home') {
     });
     road();
   }
+  if (PANELS.includes(part)) openPanel(part);
   if (part.startsWith('track-')) requestAnimationFrame(() => visit(part.slice(6)));
 }
 
@@ -586,6 +618,17 @@ function doors() {
         h('strong', {}, label),
       );
     }),
+    h(
+      'a',
+      { class: 'door-wide', href: '#teach' },
+      h('b', {}, 'Do you teach?'),
+      h(
+        'span',
+        {},
+        'A lesson or a whole semester is ready. One link for your students, and nothing to install.',
+      ),
+      h('strong', {}, 'For teachers'),
+    ),
     h(
       'p',
       { class: 'fine' },

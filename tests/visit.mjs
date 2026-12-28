@@ -298,11 +298,12 @@ const PARTS = {
     check('route: a box is in the way', (await p.locator('.fp-box').count()) === 1, await p.say('.bl-say'));
     await p.press('4×');
     await p
-      .waitForFunction(() => /Arrived/.test(document.querySelector('.bl-say').textContent), null, {
-        timeout: WAIT,
+      // The words of the button "Put a box" stay until it is switched off, so the numbers have to say it.
+      .waitForFunction(() => /1 of 1/.test(document.querySelector('.lab-read').innerText), null, {
+        timeout: 20000,
+        polling: 200,
       })
       .catch(() => {});
-    // The words of the button "Put a box" stay until it is switched off.
     await p.press('See it in 3D').catch(() => {});
     await sleep(1500);
     const read = await p.say('.lab-read');

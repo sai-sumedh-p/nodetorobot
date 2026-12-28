@@ -8133,3 +8133,367 @@ html.js #view[data-bench] > .page {
     transform: translate(-50%, -175%);
   }
 }
+
+/* what to do today: for people who come back */
+.been .hero-copy:not(.again) > * {
+  visibility: hidden;
+}
+.hero-copy.again {
+  gap: clamp(12px, 1.1vw, 18px);
+}
+.day-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.day-list a {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 20px;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--raise);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.day-list a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.day-list a > span:nth-child(2) {
+  display: grid;
+  gap: 1px;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+.day-list small {
+  font-size: 14px;
+  color: var(--mute);
+}
+.day-list b {
+  font-size: 18px;
+  line-height: 1.3;
+}
+.day-list b + span {
+  color: var(--mute);
+}
+.day-tick {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2.5px var(--ink);
+}
+.done > .day-tick {
+  background: var(--ok);
+  color: var(--paper);
+  box-shadow: none;
+}
+.day-over {
+  margin: 12px 0 0;
+  font-weight: 700;
+}
+.prog-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 34px clamp(30px, 5vw, 80px);
+  padding-top: 60px;
+}
+.prog-day > div {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.prog-day h2 {
+  margin: 0;
+}
+.prog-day > div > div:not(:empty) + div:not(:empty) {
+  margin-top: 26px;
+}
+.day-know {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.day-know li {
+  display: grid;
+  gap: 2px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.45;
+}
+.day-know a {
+  font-weight: 700;
+}
+.day-know span {
+  color: var(--mute);
+}
+.cal {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 470px;
+  margin-bottom: 12px;
+}
+.cal i {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--line);
+}
+.cal i[data-n="1"] {
+  background: color-mix(in srgb, #a9d62f 55%, var(--paper));
+}
+.cal i[data-n="2"] {
+  background: #a9d62f;
+}
+.cal i[data-n="3"] {
+  background: light-dark(#4f7d00, #d6ff5c);
+}
+@media (max-width: 860px) {
+  .prog-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* more robots on the floor of the route planner */
+.fp-mate {
+  --mate: #6f9bff;
+}
+.fp-mate.m1 {
+  --mate: #ff8a4d;
+}
+.fp-mate .fp-way,
+.fp-mate .fp-trail {
+  stroke: var(--mate);
+}
+.fp-mate .body {
+  fill: var(--mate);
+}
+.fp-dock {
+  fill: none;
+  stroke: var(--mate);
+  stroke-width: 5;
+}
+
+/* things that open when somebody wants them */
+.fold {
+  border-top: 2px solid var(--line);
+  padding-block: 4px;
+}
+.fold > summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 700;
+  font-size: 18px;
+}
+.fold > summary h2,
+.fold > summary h3 {
+  display: inline;
+  margin: 0;
+}
+.fold[open] > :last-child {
+  padding-bottom: 18px;
+}
+.con-fold {
+  margin-top: 30px;
+}
+.con-fold > summary h2 {
+  font-size: clamp(22px, 2.2vw, 30px);
+}
+.ch-fold > summary h3 {
+  font-size: 20px;
+}
+.ch-fold > summary span {
+  margin-left: 10px;
+  color: var(--mute);
+}
+.ch-fold > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kitbox .fold {
+  margin-top: 34px;
+}
+
+/* the front page: one panel at a time */
+.inside {
+  padding-top: clamp(56px, 7vw, 104px);
+}
+.inside h2 {
+  margin-bottom: 20px;
+}
+.inside-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 26px;
+}
+.inside-tabs button {
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: 700 16.5px/1.3 var(--body);
+  cursor: pointer;
+}
+.inside-tabs button:hover {
+  background: var(--line);
+}
+.inside-tabs button[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.door-wide {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  align-items: center;
+  padding: 18px 22px;
+  border-radius: 18px;
+  background: var(--raise);
+  box-shadow: inset 0 0 0 2px var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.door-wide b {
+  font-size: 20px;
+}
+.door-wide span {
+  flex: 1 1 320px;
+}
+.door-wide strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* for teachers */
+.teach .pr-head .row {
+  margin-top: 24px;
+}
+.teach-how {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px clamp(24px, 3vw, 48px);
+  padding-block: 10px clamp(44px, 5vw, 72px);
+}
+.teach-how ol {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  list-style: none;
+  counter-reset: n;
+  margin: 0;
+  padding: 0;
+}
+.teach-how li {
+  counter-increment: n;
+  border-top: 3px solid var(--ink);
+  padding-top: 16px;
+}
+.teach-how li h2 {
+  font-size: 25px;
+  margin: 0 0 8px;
+}
+.teach-how li h2::before {
+  content: counter(n) " ";
+  color: var(--run-deep);
+}
+.teach-how li p {
+  margin: 0;
+}
+.teach-table {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 20px 24px;
+  border-radius: 18px;
+  background: var(--sheet);
+}
+.teach-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.teach-table :is(th, td) {
+  text-align: left;
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.teach-table figcaption {
+  margin-top: 12px;
+  color: var(--mute);
+  font-size: 15.5px;
+}
+.teach-lecture {
+  background: #26282c;
+  color: #f3f2ee;
+  padding-block: clamp(44px, 5vw, 80px);
+  margin-top: clamp(40px, 5vw, 72px);
+}
+.teach-lecture h2 {
+  margin-bottom: 10px;
+}
+.teach-lecture ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 34px clamp(24px, 3vw, 48px);
+  list-style: none;
+  margin: 34px 0 0;
+  padding: 0;
+}
+.teach-lecture li {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-items: flex-start;
+}
+.teach-lecture li h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.teach-lecture li p {
+  margin: 0;
+  color: #cfd0d3;
+}
+.teach-lecture li .ask {
+  color: #ffc21a;
+  font-weight: 700;
+}
+.teach-lecture li .btn {
+  margin-top: auto;
+  background: #ffc21a;
+  color: #17181a;
+}
+.teach-build > summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  align-items: baseline;
+  cursor: pointer;
+}
+.teach-build > summary::before {
+  content: "+";
+  font: 400 30px/1 var(--display);
+}
+.teach-build[open] > summary::before {
+  content: "–";
+}
+.teach-build > summary h2 {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .teach-how {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teach-how ol {
+    row-gap: 24px;
+  }
+}

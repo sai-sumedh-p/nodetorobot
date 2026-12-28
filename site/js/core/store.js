@@ -2,6 +2,7 @@
 import { ALL_IDS } from '../content/tracks.js';
 import { clean, merge, stable } from './merge.js';
 import { cleanExam } from './exam.js';
+import { after, dayOf } from './again.js';
 
 const KEY = 'nodetorobot.v1';
 const OLD = 'sprue.v1'; // the name of the site before 24 December 2026
@@ -21,6 +22,8 @@ const blank = () => ({
   course: null,
   solved: [],
   proof: {},
+  miss: {},
+  log: {},
 });
 let mem = null;
 
@@ -32,6 +35,8 @@ function load() {
     mem = blank();
   }
   mem.set = { ...blank().set, ...mem.set };
+  mem.miss ||= {};
+  mem.log ||= {};
   return mem;
 }
 // Another tab changed something: take it over, so that tabs do not undo each other.
@@ -50,10 +55,7 @@ function save() {
   listeners.forEach((f) => f(mem));
 }
 const listeners = new Set();
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const today = () => dayOf();
 
 export const RANKS = [
   [0, 'Newcomer'],
@@ -96,7 +98,7 @@ export const store = {
     d.done[id] = { at: today(), clean: clean || !!old?.clean, ms: Math.min(ms, old?.ms ?? Infinity) };
     d.xp += gain;
     d.at = id;
-    mark(d);
+    mark(d, 1);
     save();
     return gain;
   },
@@ -125,6 +127,7 @@ export const store = {
     const old = cleanExam(d.exam).tasks[id];
     const gain = old ? (clean && !old.clean ? 50 : 0) : 150 + (clean ? 50 : 0);
     d.xp += gain;
+    mark(d, 1);
     this.setExam({
       tasks: {
         [id]: { at: old?.at || today(), ms: Math.min(ms, old?.ms ?? Infinity), clean: clean || !!old?.clean },
@@ -144,6 +147,15 @@ export const store = {
     load().proof[id] = x;
     save();
   },
+  // A repair is over. If it needed help, it comes back in the next days.
+  look(id, clean) {
+    const d = load();
+    const e = after(d.miss[id], clean, today());
+    if (!e || e === d.miss[id]) return null;
+    d.miss[id] = e;
+    save();
+    return e;
+  },
   drill(id, ms, clean) {
     const d = load();
     const e = d.drills[id] || { n: 0, best: null };
@@ -152,7 +164,7 @@ export const store = {
     d.drills[id] = e;
     const gain = clean ? 60 : 40;
     d.xp += gain;
-    mark(d);
+    mark(d, 1);
     save();
     return gain;
   },
@@ -165,7 +177,7 @@ export const store = {
     d.exercises[id] = e;
     const gain = (e.n === 1 ? 200 : 100) + (clean ? 50 : 0);
     d.xp += gain;
-    mark(d);
+    mark(d, 1);
     save();
     return gain;
   },
@@ -195,7 +207,7 @@ export const store = {
       less: !!less,
     };
     d.xp += gain;
-    mark(d);
+    mark(d, gain ? 1 : 0);
     save();
     return gain;
   },
@@ -299,8 +311,10 @@ export const store = {
     save();
   },
 };
-function mark(d) {
+// Today was a day of learning. done: how many things were finished just now.
+function mark(d, done = 0) {
   const t = today();
+  if (done) d.log[t] = (d.log[t] || 0) + done;
   if (!d.days.includes(t)) d.days.push(t);
   if (d.days.length > 400) d.days.shift();
 }

@@ -2,6 +2,13 @@
 // weak Wi-Fi, the page would stand still. So it loads again, and then says so.
 (function () {
   document.documentElement.classList.add('js');
+  // Whoever has begun gets another front page. Until it is there, the first one shall not flash up.
+  try {
+    if (/"(done|drills)":\{"/.test(localStorage.getItem('nodetorobot.v1') || ''))
+      document.documentElement.classList.add('been');
+  } catch (e) {
+    /* no storage */
+  }
   var KEY = 'n2r-again';
   var shown = false;
   function times() {

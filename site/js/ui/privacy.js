@@ -28,7 +28,7 @@ function accounts() {
     list(
       'the user name that you choose. We do not ask for your real name or your email address',
       'your password and your rescue key, but only as a hash: a fingerprint from which nobody can read them, not even us',
-      'your progress: which levels you have finished and when, your best times, medals, points, and which pages you have read',
+      'your progress: which levels you have finished and when, your best times, medals, points, how much you did on which day, which repairs you will do again, and which pages you have read',
       'when you made the account and when you last signed in',
     ),
     p(

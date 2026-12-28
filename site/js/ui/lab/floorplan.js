@@ -27,6 +27,7 @@ export function floorplan(label) {
   const beams = h('path', { class: 'fp-beams' });
   const trail = h('polyline', { class: 'fp-trail' });
   const other = h('g', { hidden: true }, h('polyline', { class: 'fp-trail other' }), kit('other'));
+  const mates = h('g');
   const stops = h('g');
   const robot = kit();
   const svg = h(
@@ -40,6 +41,7 @@ export function floorplan(label) {
     other,
     ways,
     trail,
+    mates,
     stops,
     robot,
   );
@@ -91,10 +93,42 @@ export function floorplan(label) {
     /**
      * s: the robot, or one of its frames. trace: where it was. paths: the way that it wants to go. goals, done:
      * the stops, and how many were reached. seen: the cells that the search looked at. rays: show the lidar.
-     * second: { s, trace } of a robot to compare with.
+     * second: { s, trace } of a robot to compare with. others: { s, trace, paths, goal } of robots on the same floor.
      */
-    draw(s, { trace = [], paths = [], goals = [], done = 0, seen = [], rays = false, second = null } = {}) {
+    draw(
+      s,
+      {
+        trace = [],
+        paths = [],
+        goals = [],
+        done = 0,
+        seen = [],
+        rays = false,
+        second = null,
+        mates: others = [],
+      } = {},
+    ) {
       put(robot, s);
+      if (mates.childElementCount !== others.length)
+        mates.replaceChildren(
+          ...others.map((_, i) =>
+            h(
+              'g',
+              { class: `fp-mate m${i}` },
+              h('polyline', { class: 'fp-way' }),
+              h('polyline', { class: 'fp-trail' }),
+              h('circle', { r: 17, class: 'fp-dock' }),
+              kit(),
+            ),
+          ),
+        );
+      others.forEach((o, i) => {
+        const [way, been, dock, body] = mates.children[i].children;
+        way.setAttribute('points', o.paths.map(dots).join(' '));
+        been.setAttribute('points', dots(o.trace));
+        dock.setAttribute('transform', `translate(${at(...o.goal)})`);
+        put(body, o.s);
+      });
       trail.setAttribute('points', dots(trace));
       ways.replaceChildren(
         ...paths.map((p, i) => h('polyline', { class: `fp-way${i ? ' later' : ''}`, points: dots(p) })),
