@@ -119,6 +119,11 @@ const jobs = {
         'back: nothing sticks out',
         (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0,
       );
+      const sim = p.locator('.hero-copy').getByRole('link', { name: 'Open the simulator' });
+      check(
+        'back: the simulator is one click away',
+        (await sim.isVisible()) && /\/simulator$/.test(await sim.evaluate((x) => x.href)),
+      );
       await p.goto(`${home}/progress`);
       await p.waitForSelector('.cal i[data-n="3"]');
       check(

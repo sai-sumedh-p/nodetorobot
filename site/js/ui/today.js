@@ -137,7 +137,12 @@ export function welcome(copy) {
     todayList(),
     track(),
     h('div', { class: 'day-weeks' }, calendar()),
-    h('p', { class: 'fine' }, h('a', { href: '#progress' }, 'Your progress and your robot')),
+    h(
+      'div',
+      { class: 'row' },
+      h('a', { class: 'btn', href: '#sandbox' }, 'Open the simulator'),
+      h('a', { class: 'btn ghost', href: '#progress' }, 'Your progress'),
+    ),
   );
 }
 
