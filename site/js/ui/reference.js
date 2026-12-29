@@ -196,6 +196,7 @@ export function reference(root, wanted) {
             { class: 'lede' },
             'Every command from the levels, the messages that stop people, and what the words mean.',
           ),
+          h('p', {}, h('a', { class: 'btn', href: '#cheatsheet' }, 'Cheat sheet to print')),
           h('div', { class: 'find' }, icon('search'), find),
           h(
             'nav',

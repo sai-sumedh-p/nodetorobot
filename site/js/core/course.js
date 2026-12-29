@@ -17,6 +17,7 @@ const PLACES = new Set([
   'practice',
   'start',
   'reference',
+  'cheatsheet',
   'progress',
   'survey',
   'exam',

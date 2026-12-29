@@ -28,6 +28,7 @@ const fail = (t) => {
 const list = await index();
 const pages = new Set([
   'exam',
+  'cheatsheet',
   'start',
   'teach',
   'progress',

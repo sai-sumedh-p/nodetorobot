@@ -125,6 +125,7 @@ export async function teach(root, part) {
     ...TOOLS.map((t) => ['tool', `tools/${t[0]}`]),
     ['tool', 'sandbox'],
     ['tool', 'write'],
+    ['tool', 'cheatsheet'],
   ];
   const stock = [];
   for (const [k, id] of all) {
@@ -543,6 +544,7 @@ export async function teach(root, part) {
           { class: 'row' },
           h('a', { class: 'btn big', href: '#teach/ready' }, 'Choose a course'),
           h('a', { class: 'btn big ghost', href: '#teach/lecture' }, 'Show it in a lecture'),
+          h('a', { class: 'btn big ghost', href: '#cheatsheet' }, 'Cheat sheet for students'),
         ),
       ),
       h(

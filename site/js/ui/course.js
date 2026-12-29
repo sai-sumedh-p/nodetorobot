@@ -26,6 +26,7 @@ const PLACE = {
   practice: ['Practice', 0],
   start: ['Start here', 5],
   reference: ['Reference', 0],
+  cheatsheet: ['Cheat sheet: the commands for every day', 5],
   progress: ['Your progress', 0],
   survey: ['How was it? A few questions', 5],
 };

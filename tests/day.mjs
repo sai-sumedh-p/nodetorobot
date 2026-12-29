@@ -201,6 +201,29 @@ const jobs = {
     }
     check('teachers: no error', !p.errors.length, p.errors.join(' | '));
   },
+  async sheet() {
+    for (const o of [{}, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]) {
+      const p = await visitor(null, o);
+      await p.goto(`${home}/reference`);
+      await p.waitForFunction(() => !document.getElementById('view').dataset.ready);
+      await p.getByRole('link', { name: 'Cheat sheet to print' }).click();
+      await p.waitForSelector('.cs-part li');
+      check('cheat sheet: found from the reference', /\/cheat-sheet$/.test(p.url()), p.url());
+      check(
+        'cheat sheet: nothing sticks out',
+        (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0,
+      );
+      await p.getByRole('button', { name: 'Copy: ros2 node list', exact: true }).click();
+      await p.waitForTimeout(400);
+      const got = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+      check('cheat sheet: a command can be copied', got === 'ros2 node list', got);
+      const wait = p.waitForEvent('download');
+      await p.getByRole('link', { name: 'Download the PDF' }).click();
+      const { size } = await (await import('node:fs/promises')).stat(await (await wait).path());
+      check('cheat sheet: the PDF arrives', size > 50000, String(size));
+      check('cheat sheet: no error', !p.errors.length, p.errors.join(' | '));
+    }
+  },
   async fleet() {
     const p = await visitor(null);
     const ends = () =>

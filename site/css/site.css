@@ -8546,3 +8546,102 @@ html.js #view[data-bench] > .page {
     row-gap: 24px;
   }
 }
+
+/* the cheat sheet */
+.cs {
+  padding-block: clamp(34px, 5vw, 72px) 80px;
+}
+.cs-top {
+  display: grid;
+  gap: 16px;
+  max-width: 800px;
+}
+.cs-top h1 {
+  font-size: clamp(38px, 5.2vw, 80px);
+}
+.ref-top p:has(> .btn) {
+  margin: 14px 0;
+}
+.cs-top .fine {
+  margin: 0;
+}
+.cs-page > h2 {
+  margin: clamp(44px, 5vw, 68px) 0 20px;
+  font-size: clamp(27px, 3vw, 40px);
+}
+.cs-cols {
+  columns: 2 400px;
+  column-gap: clamp(28px, 4vw, 60px);
+}
+.cs-part {
+  margin-bottom: 34px;
+}
+.cs-part h3 {
+  border-top: 3px solid var(--ink);
+  padding-top: 12px;
+  margin: 0 0 4px;
+  font-size: 20px;
+  break-after: avoid;
+}
+.cs-part ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cs-part li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  break-inside: avoid;
+}
+.cs-part li code {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.cs-part li span {
+  font-size: 16px;
+  color: var(--mute);
+  line-height: 1.4;
+}
+.cs-note {
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--sheet);
+  white-space: pre-line;
+}
+.cs-code {
+  position: relative;
+}
+.cs-code pre {
+  margin: 10px 0 0;
+  padding: 16px 18px;
+  border-radius: 12px;
+  overflow-x: auto;
+  background: var(--sheet);
+  font: 500 14.5px/1.5 var(--mono);
+}
+.cs-code .icon-btn {
+  position: absolute;
+  top: 18px;
+  right: 8px;
+}
+.cs-part dl {
+  margin: 0;
+}
+.cs-part dl > div {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  break-inside: avoid;
+}
+.cs-part dt {
+  font-weight: 700;
+}
+.cs-part dd {
+  margin: 0;
+}

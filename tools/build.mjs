@@ -132,6 +132,7 @@ for (const f of [
   'fonts',
   'vendor',
   'pics',
+  'files',
   'badges',
   'icon.svg',
   'favicon.ico',
@@ -193,7 +194,10 @@ await writeFile(
     section('Tools', (p) => p.path.startsWith('/tools/')),
     section('Tutorials', (p) => p.path.startsWith('/learn/')),
     section('Example programs', (p) => p.path.startsWith('/programs')),
-    section('Reference', (p) => p.path === '/reference' || p.path.startsWith('/errors')),
+    section(
+      'Reference',
+      (p) => ['/reference', '/cheat-sheet'].includes(p.path) || p.path.startsWith('/errors'),
+    ),
   ].join('\n'),
 );
 

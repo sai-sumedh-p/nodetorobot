@@ -40,8 +40,12 @@ const FIXED = {
     'URDF viewer, rosbag2 viewer, MuJoCo physics lab, QoS checker, quaternion converter and more. They run in your browser, and your files stay on your computer.',
   ],
   reference: [
-    'ROS 2 cheat sheet: commands, errors and words',
+    'ROS 2 commands: a reference with errors and words',
     'All important ros2 and colcon commands with examples, message types, error messages with what helps, and a glossary in plain English.',
+  ],
+  cheatsheet: [
+    'ROS 2 cheat sheet: commands on one page, with a PDF',
+    'The ros2, colcon and Linux commands that you need every day, each with an example to copy. Read it here or download the PDF: one sheet of A4, two sides, free.',
   ],
   write: [
     'ROS 2 node generator: write your own nodes',

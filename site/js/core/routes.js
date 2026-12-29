@@ -29,6 +29,7 @@ const FIXED = {
   write: '/write',
   tools: '/tools',
   reference: '/reference',
+  cheatsheet: '/cheat-sheet',
   exam: '/lab-exam',
   exercises: '/exercises',
   progress: '/progress',

@@ -43,6 +43,7 @@ const ALL = [
   T('tools', 'tools'),
   T('labs', 'labs'),
   T('again', 'again'),
+  T('cheat sheet', 'cheatsheet'),
   T('search', 'search'),
   T('site', 'site'),
   { name: 'error pages', file: 'tools/error-sessions.mjs', args: ['--check'] },

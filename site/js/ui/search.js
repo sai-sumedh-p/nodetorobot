@@ -56,6 +56,12 @@ const PAGES = [
     'exam',
     'exam practical viva oral questions answers college university plan preparation cheat sheet interview',
   ],
+  [
+    'Cheat sheet',
+    'The commands for every day on one sheet, to read or as a PDF',
+    'cheatsheet',
+    'cheat sheet cheatsheet commands list pdf print download handout paper summary',
+  ],
   ['Find your level', 'Twelve questions that show where to begin', 'check', 'test quiz placement'],
   ['Privacy', 'What is stored about you', 'privacy', 'data cookies'],
   [

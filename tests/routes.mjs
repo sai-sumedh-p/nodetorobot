@@ -22,7 +22,7 @@ const back = (path) => {
 };
 
 const fixed =
-  'start check levels concepts practice drills sandbox write exercises tools reference exam progress course teach verify survey reports about privacy film'.split(
+  'start check levels concepts practice drills sandbox write exercises tools reference cheatsheet exam progress course teach verify survey reports about privacy film'.split(
     ' ',
   );
 const names = [
