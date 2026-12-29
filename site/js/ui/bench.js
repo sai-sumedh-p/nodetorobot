@@ -9,11 +9,15 @@ import { handoff } from '../core/notes.js';
 import { Session } from '../core/session.js';
 import { drive } from '../core/drive.js';
 import { store } from '../core/store.js';
+import { divide, separator, enlarge } from './panes.js';
+import { available, windows, simulatorButton, receiveDemo } from './terminal-actions.js';
 import { mountTerminal } from './terminal.js';
 import { FramesView, Graph, LogView, PlotView, RobotView } from './views.js';
+import { diagnostic, quoted, runFile } from '../core/file-run.js';
+import { sheet as fileSheet, button as fileButton } from './file-actions.js';
 import { Files } from './editor.js';
 import { StepView } from './stepview.js';
-import { GitView, ProcView, TreeView } from './sysviews.js';
+import { GitView, ProcView } from './sysviews.js';
 import { SIM_FAQ } from '../content/simfaq.js';
 import { ALL_IDS, TRACKS, partName, trackOf, skin } from '../content/tracks.js';
 import { code, goalOf, minutesOf, nickOf, titleOf } from '../content/levels.js';
@@ -35,16 +39,15 @@ const VIEWS = {
   frames: ['Frames', 'frames'],
   plot: ['Plot', 'plot'],
   log: ['Log', 'log'],
-  files: ['Code', 'code'],
-  tree: ['Folders', 'folder'],
+  files: ['Files', 'folder'],
   procs: ['Programs', 'bars'],
   git: ['History', 'branch'],
   steps: ['Step by step', 'play'],
 };
-const MORE = { tree: TreeView, procs: ProcView, git: GitView, steps: StepView };
+const MORE = { procs: ProcView, git: GitView, steps: StepView };
 const ROS = ['robot', 'graph', 'plot', 'log', 'files', 'frames'];
 const TABS = {
-  l: ['tree', 'files'],
+  l: ['files'],
   p: ['files', 'steps'],
   a: ['robot', 'graph'],
   b: ['robot', 'graph', 'plot', 'log'],
@@ -105,7 +108,7 @@ async function sandbox(rest) {
     made,
     back: `#write/${packed}`,
     title: `Your node: ${made.node}`,
-    goal: 'Go from step to step, or let all of them run, and read the explanations afterwards. Then change the program in the Code view.',
+    goal: 'Go from step to step, or let all of them run, and read the explanations afterwards. Then change the program in Files.',
     views: ['files', 'graph'],
     cpp: made.lang === 'cpp',
   };
@@ -126,7 +129,7 @@ async function fromBlocks(def, packed, way) {
     made: madeOf(chain, way),
     back: `#tools/blocks/${packed}`,
     title: 'Your blocks as a program',
-    goal: 'Let all steps run, or go from one to the next. Then the robot does what your blocks say, and you can change the program in the Code view.',
+    goal: 'Let all steps run, or go from one to the next. Then the robot does what your blocks say, and you can change the program in Files.',
     terms: 3,
     views: ['robot', 'graph'],
     cpp: way === 'cpp',
@@ -187,7 +190,9 @@ class Bench {
   // ---- layout ----
   async open() {
     const { color } = this;
-    this.tabs = (this.def.tabs || tabsFor(this.id)).filter((t) => this.may(t));
+    this.tabs = [
+      ...new Set([...(this.def.tabs || tabsFor(this.id)), 'files'].map((t) => (t === 'tree' ? 'files' : t))),
+    ].filter((t) => this.may(t));
     const saved = store.files(this.id);
     this.el = h('div', {
       class: `bench${this.boss ? ' is-boss' : ''}`,
@@ -196,6 +201,19 @@ class Bench {
     });
     this.el.bench = this;
     this.lesson = h('section', { class: 'lesson', 'aria-label': 'Lesson', tabindex: -1 });
+    this.sandbox = this.mode === 'sandbox';
+    this.lesson.id = 'side-text';
+    this.fold = h(
+      'button',
+      {
+        type: 'button',
+        class: 'mini side-toggle',
+        'aria-controls': 'side-text',
+        onclick: () => this.panel(!this.panelOpen),
+      },
+      icon('layers', 17),
+      this.sandbox ? 'Samples' : 'Lesson',
+    );
     this.zone = h('div', { class: 'view-zone' });
     this.viewTabs = h('div', { class: 'strip', role: 'toolbar', 'aria-label': 'Views' });
     this.panes = h('div', { class: 'view-panes' });
@@ -211,6 +229,30 @@ class Bench {
       this.mobileNav(),
     );
     this.root.append(this.el);
+    this.panel(!this.sandbox || !!this.def.made || !!store.data.set.samples, false);
+    if (this.sandbox && !store.data.set.benchHint && !this.def.made) {
+      const tip = h(
+        'div',
+        { class: 'bench-hint' },
+        icon('bulb', 18),
+        h(
+          'span',
+          {},
+          'Open ',
+          h('b', {}, 'Samples'),
+          ' for commands. Write code in ',
+          h('b', {}, 'Files'),
+          '.',
+        ),
+        h(
+          'button',
+          { type: 'button', class: 'icon-btn', 'aria-label': 'Dismiss tip', onclick: () => tip.remove() },
+          icon('x', 16),
+        ),
+      );
+      this.el.querySelector('.bench-bar').after(tip);
+      store.set('benchHint', true);
+    }
     link.onState = (s, x) => this.loading('py', s, x);
     cpp.onState = (s, x) => this.loading('cpp', s, x);
     this.ro = new ResizeObserver(() => this.fitViews());
@@ -219,6 +261,12 @@ class Bench {
     this.key = (e) => this.shortcut(e);
     addEventListener('keydown', this.key);
     this.beat = setInterval(() => this.tick(), 160);
+    this.flush = () => {
+      const view = this.views.get('files')?.view;
+      if (view) for (const m of view.models.values()) m.flush();
+      this.persist();
+    };
+    addEventListener('pagehide', this.flush);
     this.saver = setInterval(() => this.persist(), 4000);
   }
 
@@ -255,6 +303,25 @@ class Bench {
     });
     const { sys } = S;
     this.sys = sys;
+    this.drafts = saved?.drafts;
+    for (const { fs } of Object.values(sys.hosts))
+      fs.onChange((path, e) => {
+        if (
+          e?.kind !== 'create' ||
+          !path.startsWith(fs.home + '/') ||
+          /\/(build|install|log|\.git|\.ros)\//.test(path)
+        )
+          return;
+        this.touched = true;
+        if (
+          S.ttys.some((t) => t.busy) ||
+          !this.shown.includes('files') ||
+          (innerWidth <= 900 && this.el.dataset.pane !== 'files')
+        ) {
+          this.el.classList.add('new-files');
+          this.fileNotice.textContent = 'New file ' + path.split('/').pop() + '. Open Files to edit.';
+        }
+      });
     if (this.def.made)
       S.places = foldersOf(
         this.def.made.steps.map((s) => ({ seq: s.items })),
@@ -264,25 +331,39 @@ class Bench {
     if (this.def.py || this.def.made?.lang === 'py') link.start().catch(() => {});
     if (this.def.cpp && cpp.can) cpp.start().catch(() => {});
     sys.on('done', (e) => this.coach(e));
-    sys.on('window', (w) => {
-      const v = {
-        rviz: 'robot',
-        graph: 'graph',
-        plot: 'plot',
-        log: 'log',
-        frames: 'frames',
-        joints: 'robot',
-      }[w.kind];
-      if (v) this.show(v, true);
+    sys.on('command', ({ tty }) => this.terms.get(tty)?.note.replaceChildren());
+    sys.on('mapsaved', ({ tty, path, fs }) => {
+      this.terms.get(tty)?.note.replaceChildren(
+        fileButton(
+          'See the map',
+          () => {
+            if (!fs.isFile(path + '.pgm')) return toast('The map moved. Look for the .pgm file in Files.');
+            this.active = tty;
+            this.show('files', true);
+            this.pane('files');
+            this.views.get('files').view.show(path + '.pgm', null, tty.shell.fs);
+          },
+          'mini go',
+        ),
+      );
     });
-    sys.on('edit', () => this.show('files', true));
+    this.offWindows = windows(sys, (name) => {
+      this.show(name, true);
+      if (this.may(name) && innerWidth <= 900) this.pane('views');
+    });
+    sys.on('edit', (e) => {
+      const first = !this.views.has('files');
+      this.show('files', true);
+      if (first) this.views.get('files').view.show(e.path, null, e.fs);
+    });
     sys.on('bag', (b) => this.offerBag(b));
     sys.on('ttyclose', () => {});
     S.on('terms', () => this.drawTerms());
     this.drawTabs();
     const want = S.step?.views || this.def.views || ['robot'];
     for (const v of want) this.show(v, true, true);
-    if (this.def.open)
+    if (this.drafts?.length) this.show('files', true);
+    else if (this.def.open)
       (this.views.get('files')?.view || this.make('files')).show(this.def.open.replace('~', sys.fs.home));
     if (S.at && S.step) this.openFor(S.step);
     this.d = drive(sys, {
@@ -292,19 +373,20 @@ class Bench {
       },
     });
     this.t0 = performance.now();
-    // More than two terminals do not stand side by side. Work begins in the first one.
-    if (S.ttys.length > 2) {
+    // The phone shows one terminal at a time. Start with the first one.
+    if (S.ttys.length > 1) {
       [this.active] = S.ttys;
       this.drawTerms();
     }
     this.renderLesson();
     this.takeRecording();
+    receiveDemo(this);
     if (this.mode === 'level' && saved?.at)
       this.note(
         `Welcome back. Your files are here, and you are at step ${S.at + 1}. Programs that were running have stopped, so start them again.`,
       );
     setTimeout(() => {
-      this.terms.get(S.ttys[0])?.ui?.focus();
+      if (document.activeElement === document.body) this.terms.get(S.ttys[0])?.ui?.focus();
     }, 300);
   }
 
@@ -399,7 +481,9 @@ class Bench {
 
   close() {
     this.closed = true;
-    this.persist();
+    this.offWindows?.();
+    removeEventListener('pagehide', this.flush);
+    this.flush?.();
     clearInterval(this.beat);
     clearInterval(this.saver);
     removeEventListener('keydown', this.key);
@@ -419,8 +503,12 @@ class Bench {
       v.view.destroy?.();
       v.el.remove();
     }
+    this.offWindows?.();
     this.views.clear();
     this.shown = [];
+    this.lastSave = null;
+    this.large = null;
+    this.el.dataset.zoom = '';
     for (const t of this.terms.values()) {
       t.ui?.dispose();
       t.el.remove();
@@ -444,17 +532,29 @@ class Bench {
       if (
         /\/(build|log|\.ros)\//.test(k) ||
         k.endsWith('.mcap') ||
-        k.endsWith('.pgm') ||
         (this.mode === 'level' && k.includes('/install/'))
       )
         delete files[k];
-    const key = JSON.stringify(files);
+    const drafts = this.views.get('files')?.view.models.get(this.sys.fs)?.recovery() || [];
+    const key = JSON.stringify([files, drafts]);
     const at = this.strict ? 'exam' : this.S.at;
-    if (key.length > 900000 || (key === this.lastSave && this.lastAt === at)) return;
+    if (key === this.lastSave && this.lastAt === at) return;
+    if (!(this.S.at || this.sandbox || this.touched || this.paper || drafts.length)) return;
+    if (
+      key.length > 900000 ||
+      !store.saveFiles(this.id, {
+        at,
+        files,
+        ...(drafts.length && { drafts }),
+        ...(this.paper && { paper: this.paper }),
+      })
+    ) {
+      this.storageWarning.hidden = false;
+      return;
+    }
+    this.storageWarning.hidden = true;
     this.lastSave = key;
     this.lastAt = at;
-    if (this.S.at || this.mode === 'sandbox' || this.touched || this.paper)
-      store.saveFiles(this.id, { at: this.S.at, files, ...(this.paper && { paper: this.paper }) });
   }
 
   bar() {
@@ -464,6 +564,12 @@ class Bench {
         { type: 'button', class: 'icon-btn', title: label, 'aria-label': label, onclick: on, ...extra },
         icon(ic),
       );
+    this.fileNotice = h('span', { class: 'file-notice', role: 'status' });
+    this.storageWarning = h(
+      'span',
+      { class: 'save-warning', hidden: true, role: 'alert' },
+      'Browser storage is full or unavailable. Download your files before leaving.',
+    );
     this.dots = h('ol', { class: 'dots', 'aria-hidden': 'true' });
     this.timer = h('span', { class: 'timer' });
     this.pyChip = h('span', { class: 'py-chip', hidden: true, role: 'status' });
@@ -550,6 +656,9 @@ class Bench {
           }[this.mode] || 'Levels',
         ),
       ),
+      this.fold,
+      this.fileNotice,
+      this.storageWarning,
       h('div', { class: 'bench-title' }, t),
       this.dots,
       this.pyChip,
@@ -676,49 +785,37 @@ class Bench {
     if (this.pyChip.textContent !== text) this.pyChip.textContent = text;
   }
 
+  panel(open, remember = true) {
+    if (this.large) this.zoom(null);
+    this.panelOpen = open;
+    this.el.classList.toggle('panel-closed', !open);
+    this.fold.setAttribute('aria-expanded', String(open));
+    this.lesson.setAttribute('aria-label', this.sandbox ? 'Samples' : 'Lesson');
+    if (this.sandbox && remember) store.set('samples', open);
+    if (!remember || matchMedia('(max-width:900px)').matches) this.pane(open ? 'lesson' : 'term');
+    if (open && remember) this.lesson.querySelector('input[type=search]')?.focus();
+  }
   splitter(dir) {
     const v = dir === 'v';
-    const s = h('div', {
-      class: `split ${dir}`,
-      role: 'separator',
-      tabindex: 0,
-      'aria-orientation': v ? 'vertical' : 'horizontal',
-      'aria-label': v ? 'Resize the lesson' : 'Resize the terminals',
-      'aria-valuemin': v ? 22 : 16,
-      'aria-valuemax': v ? 62 : 82,
-      'aria-valuenow': v ? 36 : 57,
-    });
-    const set = (x) => {
-      const k = v ? '--lesson' : '--views';
-      const n = Math.min(v ? 62 : 82, Math.max(v ? 22 : 16, x));
-      this.el.style.setProperty(k, `${n}%`);
-      s.val = n;
-      s.setAttribute('aria-valuenow', String(Math.round(n)));
-    };
-    s.addEventListener('pointerdown', (e) => {
-      s.setPointerCapture(e.pointerId);
-      s.on = true;
-      document.body.classList.add('dragging');
-    });
-    s.addEventListener('pointermove', (e) => {
-      if (!s.on) return;
-      const b = (v ? this.el.querySelector('.bench-main') : this.right).getBoundingClientRect();
-      set(v ? ((e.clientX - b.left) / b.width) * 100 : ((e.clientY - b.top) / b.height) * 100);
-    });
-    const up = () => {
-      s.on = false;
-      document.body.classList.remove('dragging');
-    };
-    s.addEventListener('pointerup', up);
-    s.addEventListener('pointercancel', up);
-    s.addEventListener('keydown', (e) => {
-      const d = { ArrowLeft: -3, ArrowUp: -3, ArrowRight: 3, ArrowDown: 3 }[e.key];
-      if (d) {
-        e.preventDefault();
-        set((s.val ?? (v ? 35 : 56)) + d);
-      }
-    });
-    return s;
+    let value = v ? 36 : 57;
+    return separator(
+      v ? (this.sandbox ? 'Resize Samples' : 'Resize the lesson') : 'Resize the terminals',
+      v,
+      () => value,
+      (n) => {
+        value = n;
+        this.el.style.setProperty(v ? '--lesson' : '--views', n + '%');
+      },
+      () => (v ? this.el.querySelector('.bench-main') : this.right).getBoundingClientRect(),
+      v ? 22 : 16,
+      v ? 62 : 82,
+    );
+  }
+  zoom(item) {
+    this.large = this.large === item ? null : item;
+    this.el.dataset.zoom = this.large ? (typeof this.large === 'string' ? 'view' : 'term') : '';
+    this.layoutViews();
+    this.drawTerms();
   }
 
   // ---- views ----
@@ -748,7 +845,14 @@ class Bench {
                       path: () => this.views.get('files')?.view.open,
                     })
                   : new Files(el, sys, {
-                      all: this.def.family === 'workspace',
+                      drafts: this.drafts,
+                      onPick: () => this.el.classList.remove('new-files'),
+                      tty: () => this.active || this.S.ttys[0],
+                      terminal: async (path, fs) => {
+                        const t = await this.newTerminal(fs);
+                        this.runIn(this.S.ttys.indexOf(t) + 1, 'cd ' + quoted(path));
+                      },
+                      run: (path, fs) => this.runSource(path, fs),
                       onSave: () => {
                         this.touched = true;
                       },
@@ -756,14 +860,51 @@ class Bench {
     this.views.set(name, { el, view });
     return view;
   }
+  newTerminal(fs) {
+    const host = Object.keys(this.sys.hosts).find((k) => this.sys.hosts[k].fs.root === fs.root);
+    return this.S.addTerm({ host, fs });
+  }
+  async runSource(path, fs) {
+    if (this.large) this.zoom(null);
+    const same = (t) => t?.shell.fs.root === fs.root;
+    const here = same(this.active) ? this.active : this.S.ttys.find(same) || (await this.newTerminal(fs));
+    const tty = await available(here, 'Run ' + path, () => this.newTerminal(fs));
+    if (!tty || this.closed) return;
+    this.active = tty;
+    this.pane('term');
+    this.drawTerms();
+    try {
+      await runFile(
+        tty,
+        fs,
+        path,
+        (targets) =>
+          new Promise((resolve) => {
+            const d = fileSheet(
+              'Choose a program',
+              ...targets.map((cmd) => fileButton(cmd, () => d.close(cmd))),
+            );
+            d.onclose = () => {
+              resolve(d.returnValue);
+              d.remove();
+            };
+          }),
+      );
+    } catch (e) {
+      this.views.get('files')?.view.error(e.message);
+    }
+  }
   get room() {
-    return this.panes.clientWidth >= 720 ? 2 : 1;
+    return innerWidth > 900 && this.panes.clientWidth >= 720 ? 2 : 1;
   }
   /** Some exercises do without the picture of the messages (see drill() in drills.js). */
   may(name) {
     return name !== 'graph' || !this.def.plain;
   }
   show(name, keep = false, quiet = false) {
+    if (name === 'tree') name = 'files';
+    if (name === 'files') this.el.classList.remove('new-files');
+    if (this.large && this.large !== name) this.zoom(null);
     if (!this.may(name)) {
       if (!quiet) toast('This robot has to be repaired without the picture of the messages.');
       return;
@@ -784,32 +925,42 @@ class Bench {
     if (this.shown.includes('files')) this.shown.sort((a, b) => (b === 'files') - (a === 'files'));
     for (const [n, v] of this.views) {
       v.el.hidden = !this.shown.includes(n);
-      v.el.style.order = this.shown.indexOf(n);
+      v.el.classList.toggle('expanded-pane', this.large === n);
     }
     this.panes.dataset.n = this.shown.length;
+    divide(
+      this.panes,
+      this.shown.map((n) => this.views.get(n).el),
+      'views',
+      this.shown.includes('files') ? 62 : 50,
+    );
     this.drawTabs();
   }
   fitViews() {
-    if (this.shown.length > this.room) {
+    if (!this.large && this.shown.length > this.room) {
       this.shown = this.shown.slice(0, this.room);
       this.layoutViews();
     }
   }
   drawTabs() {
     this.viewTabs.replaceChildren(
-      ...this.tabs.map((n) =>
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'tab',
-            'aria-pressed': String(this.shown.includes(n)),
-            onclick: () => this.show(n),
-          },
-          icon(VIEWS[n][1], 17),
-          VIEWS[n][0],
-        ),
-      ),
+      ...this.tabs
+        .flatMap((n) => [
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'tab',
+              'data-view': n,
+              'aria-pressed': String(this.shown.includes(n)),
+              onclick: () => this.show(n),
+            },
+            icon(VIEWS[n][1], 17),
+            VIEWS[n][0],
+          ),
+          this.shown.includes(n) && enlarge(VIEWS[n][0], this.large === n, () => this.zoom(n)),
+        ])
+        .filter(Boolean),
     );
   }
   inspect(v) {
@@ -824,14 +975,21 @@ class Bench {
   addTerm(t) {
     const el = h('div', { class: 'term' });
     const host = h('div', { class: 'term-host' });
-    el.append(host);
+    const note = h('div', { class: 'term-note', role: 'status' });
+    el.append(host, note);
     this.termBox.append(el);
-    const e = { el, t };
+    const e = { el, t, note };
     this.terms.set(t, e);
     this.active = t;
     mountTerminal(host, t, {
       size: innerWidth < 500 ? 12.5 : 14,
       label: `Terminal ${this.S.ttys.length}`,
+      findLink: (text) => diagnostic(text, t.shell),
+      openLink: ({ path, line }) => {
+        this.active = t;
+        this.show('files', true);
+        this.views.get('files').view.show(path, line, t.shell.fs);
+      },
     }).then((ui) => {
       e.ui = ui;
       if (this.active === t && this.S?.at) ui.focus();
@@ -848,6 +1006,7 @@ class Bench {
     this.drawTerms();
   }
   closeTerm(t) {
+    if (this.large === t) this.zoom(null);
     const e = this.terms.get(t);
     e.ui?.dispose();
     e.el.remove();
@@ -858,7 +1017,10 @@ class Bench {
   }
   title(t) {
     if (!t.busy) return t.shell.host === 'robot' ? 'robot' : 'ready';
-    const w = t.title.split(/\s+/);
+    const w = t.title
+      .split(/\s*&&\s*/)
+      .at(-1)
+      .split(/\s+/);
     return w[0] === 'ros2'
       ? (w[1] === 'run' ? w[3] : w[1] === 'launch' ? w.at(2).split('/').pop() : `${w[1]} ${w[2] || ''}`) ||
           w[1]
@@ -867,12 +1029,19 @@ class Bench {
   drawTerms(light) {
     const list = this.S?.ttys || [];
     const split =
+      innerWidth > 900 &&
       this.termBox.clientWidth >= 620 &&
       list.length > 1 &&
       list.length <= Math.floor(this.termBox.clientWidth / 330);
     this.termBox.dataset.split = String(split);
     this.termBox.style.setProperty('--n', split ? list.length : 1);
     for (const t of list) this.terms.get(t)?.el.classList.toggle('on', split || t === this.active);
+    for (const [t, e] of this.terms) e.el.classList.toggle('expanded-pane', this.large === t);
+    divide(
+      this.termBox,
+      (split ? list : [this.active]).map((t) => this.terms.get(t)?.el).filter(Boolean),
+      'terminals',
+    );
     const key = list.map((t) => `${this.title(t)}${t.busy}${t === this.active}`).join('|') + split;
     if (light && key === this.termKey) return;
     this.termKey = key;
@@ -889,6 +1058,7 @@ class Bench {
               'aria-pressed': String(t === this.active),
               title: `Terminal ${i + 1} (Alt+${i + 1})`,
               onclick: () => {
+                if (this.large) this.zoom(null);
                 this.active = t;
                 this.drawTerms();
                 this.terms.get(t).ui?.focus();
@@ -898,6 +1068,10 @@ class Bench {
             `${i + 1}`,
             h('span', {}, this.title(t)),
           ),
+          enlarge('terminal ' + (i + 1), this.large === t, () => {
+            this.active = t;
+            this.zoom(t);
+          }),
           list.length > 1 &&
             h(
               'button',
@@ -911,6 +1085,13 @@ class Bench {
             ),
         ),
       ),
+      ...(this.sandbox
+        ? []
+        : [
+            simulatorButton(() =>
+              [this.active, ...this.S.ttys.filter((t) => t !== this.active)].filter(Boolean),
+            ),
+          ]),
       h(
         'button',
         {
@@ -923,6 +1104,8 @@ class Bench {
         icon('plus', 17),
       ),
     );
+    if (this.termTabs.scrollWidth > this.termTabs.clientWidth)
+      this.termTabs.querySelector('.term-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   /**
    * Waits until a terminal is free. A build or a list ends by itself, and what was pressed meanwhile
@@ -946,11 +1129,8 @@ class Bench {
       return true;
     };
     for (let i = 0; (t.busy || others()) && !this.closed; i++) {
-      if (i > 5 && t.busy && stays(t.title)) {
-        toast(
-          `Terminal ${n} is busy with ${this.title(t)}. Press Ctrl+C there first, or use another terminal.`,
-        );
-        return false;
+      if (t.busy && (i >= 15 || (i > 2 && stays(t.title)))) {
+        return available(t, cmd, () => this.newTerminal(t.shell.fs));
       }
       if (i === 15)
         toast(
@@ -961,10 +1141,11 @@ class Bench {
       await pause(100);
     }
     if (late) await pause(1500); // a program needs a moment to start
-    return !this.closed;
+    return this.closed ? null : t;
   }
   /** Types a command into terminal n. x: the entry of the lesson, to find the folder it belongs in. */
   async runIn(n, cmd, x = null) {
+    if (this.large) this.zoom(null);
     while (this.S.ttys.length < n) await this.S.addTerm();
     const t = this.S.ttys[n - 1];
     this.active = t;
@@ -975,18 +1156,26 @@ class Bench {
     if (/\bcolcon build\b|\bros2 (run|launch)\b/.test(cmd)) this.pressed.push(me);
     const turn = (this.turns.get(t) || Promise.resolve()).then(async () => {
       try {
-        if (await this.free(t, n, cmd, before)) await this.typeIn(t, cmd, x);
+        const chosen = await this.free(t, n, cmd, before);
+        if (!chosen || this.closed) return;
+        if (chosen !== t) {
+          this.active = chosen;
+          this.drawTerms();
+        }
+        await this.typeIn(chosen, cmd, x);
+        return chosen;
       } finally {
         me.done = true;
         this.pressed = this.pressed.filter((e) => !e.done);
       }
-      this.terms.get(t)?.ui?.focus();
     });
     this.turns.set(
       t,
       turn.catch(() => {}),
     );
-    await turn;
+    const chosen = await turn;
+    this.terms.get(chosen)?.ui?.focus();
+    return chosen;
   }
   async typeIn(t, cmd, x) {
     const way = x && this.S.wayTo(x, t);
@@ -1109,7 +1298,9 @@ class Bench {
               this.shown = [];
               this.show(look, true, true);
             }
-            this.pane(p);
+            if (this.large) this.zoom(null);
+            if (p === 'lesson') this.panel(this.el.dataset.pane !== 'lesson');
+            else this.pane(p);
           },
         },
         icon(ic),
@@ -1118,14 +1309,15 @@ class Bench {
     return (this.nav = h(
       'nav',
       { class: 'bench-nav', 'aria-label': 'Workbench' },
-      b('lesson', 'Lesson', 'log'),
+      b('lesson', this.sandbox ? 'Samples' : 'Lesson', 'layers'),
       b('term', 'Terminal', 'term'),
       look && b('views', ...VIEWS[look]),
-      this.tabs.includes('files') && b('files', 'Code', 'code'),
+      this.tabs.includes('files') && b('files', 'Files', 'folder'),
     ));
   }
   pane(p) {
     this.el.dataset.pane = p;
+    if (p === 'files') this.el.classList.remove('new-files');
     for (const x of this.nav.querySelectorAll('button'))
       x.setAttribute('aria-pressed', String(x.dataset.to === p));
     if (p === 'term') this.terms.get(this.active)?.ui?.refit();
@@ -1187,7 +1379,58 @@ class Bench {
     if (def.note) L.append(h('p', { class: 'fine' }, def.note));
     if (def.md) L.append(h('div', { class: 'prose', html: md(def.md) }));
     if (mode === 'sandbox') {
-      L.append(def.made ? this.made(def.made) : this.offerMaker(), this.recipes());
+      const recipes = this.recipes();
+      const search = h('input', {
+        type: 'search',
+        class: 'sample-search',
+        placeholder: 'Search samples and commands',
+        'aria-label': 'Search samples',
+      });
+      const none = h(
+        'p',
+        { class: 'fine', hidden: true, role: 'status' },
+        'No samples match. Try a command like ros2 run.',
+      );
+      const maker = def.made ? this.made(def.made) : this.offerMaker();
+      if (!def.made) head.replaceChildren(h('h1', {}, 'Samples'));
+      L.append(search, none, ...(def.made ? [maker, recipes] : [recipes, maker]));
+      search.oninput = () => {
+        const q = search.value.toLowerCase().trim();
+        let group,
+          any = false;
+        for (const el of recipes.children) {
+          if (el.tagName === 'H2') {
+            group = el;
+            group.hidden = true;
+            continue;
+          }
+          if (!q && el.wasOpen !== undefined) {
+            el.open = el.wasOpen;
+            delete el.wasOpen;
+          }
+          el.hidden =
+            !!q &&
+            ![
+              group.textContent,
+              el.textContent,
+              ...Array.from(el.querySelectorAll('[title]'), (b) => b.title),
+            ]
+              .join(' ')
+              .toLowerCase()
+              .includes(q);
+          if (!el.hidden) {
+            group.hidden = false;
+            any = true;
+            if (q) {
+              el.wasOpen ??= el.open;
+              el.open = true;
+            }
+          }
+        }
+        maker.hidden = !!q;
+        if (L.lastChild !== maker) L.lastChild.hidden = !!q;
+        none.hidden = any;
+      };
       if (!def.made)
         L.append(
           h(
@@ -1329,7 +1572,7 @@ class Bench {
       ),
     );
   }
-  cmd(x) {
+  cmd(x, sample = false) {
     return h(
       'div',
       { class: 'cmd' },
@@ -1342,7 +1585,11 @@ class Bench {
       ),
       h(
         'button',
-        { type: 'button', class: 'mini go', onclick: () => this.runIn(x.t, x.c, x) },
+        {
+          type: 'button',
+          class: 'mini go',
+          onclick: () => (sample ? this.sample(x) : this.runIn(x.t, x.c, x)),
+        },
         icon('play', 14),
         'Run',
       ),
@@ -1714,6 +1961,23 @@ class Bench {
     this.judged = now;
     S.tick();
   }
+  explainInput(e) {
+    const note = this.terms.get(e.tty)?.note;
+    if (!note || e.code === 130) return;
+    let help = '';
+    if (e.out.includes('Failed to spin map subscription'))
+      help = 'No map arrived. Start the robot and mapping in Draw a map, then save again.';
+    if (e.code === null && this.sys.sched.now - e.t > 3000) {
+      const sending = (name) => [...(this.sys.graph.topics.get(name)?.pubs || [])].some((p) => p.count);
+      if (/\b(nav2_bringup|kit_navigation)\b/.test(e.line) && !sending('/scan'))
+        help = 'Navigation needs laser scans. Start Kit in the depot first.';
+      if (/\brviz2\b/.test(e.line) && !['/scan', '/map', '/robot_description', '/tf'].some(sending))
+        help = 'RViz has no robot data to show. Start Kit in the depot first.';
+      if (/\btf2_echo\b/.test(e.line) && !e.out.includes('Translation'))
+        help = 'No transform connects those frames yet. Start the robot and check the frame names.';
+    }
+    if ((help || note.firstChild?.nodeType === 3) && note.textContent !== help) note.textContent = help;
+  }
   tick() {
     const { S } = this;
     if (!S?.sys) return;
@@ -1724,6 +1988,7 @@ class Bench {
     if (this.strict) this.examTick();
     for (const t of S.ttys) {
       const e = t.log.at(-1);
+      if (this.sandbox && e?.code === null) this.explainInput(e);
       if (e && e.code === null && e.out.length !== e.seen) {
         e.seen = e.out.length;
         this.coach(e);
@@ -1731,6 +1996,7 @@ class Bench {
     }
   }
   coach(e) {
+    if (this.sandbox) this.explainInput(e);
     if (!this.coachBox || !this.S.ttys.includes(e.tty) || e.told || !e.out) return;
     if (e.code === 130) return;
     // The drill typed this command itself. Its message is the riddle.
@@ -2182,6 +2448,86 @@ class Bench {
     );
     button.disabled = false;
   }
+  // Serialize quick presses, including requests made while a launch is starting.
+  sample(x) {
+    const session = this.S;
+    const run = async () => {
+      if (this.closed || this.S !== session) return;
+      const terms = session.ttys;
+      const ready = (step) => step.ready?.(this.sys, terms[step.t - 1]);
+      const active = (step) => terms.find((t) => t.busy && t.title === step.c);
+      const ask = (question, action, detail) =>
+        new Promise((resolve) => {
+          const d = fileSheet(
+            question,
+            h('p', {}, detail),
+            h(
+              'div',
+              { class: 'row' },
+              fileButton(action, () => d.close('yes'), 'btn'),
+              fileButton('Cancel', () => d.close()),
+            ),
+          );
+          d.addEventListener('close', () => resolve(d.returnValue === 'yes'), { once: true });
+        });
+      if (x.record) {
+        const rec = active(x.record);
+        if (rec) {
+          if (
+            !(await ask(
+              'Stop recording?',
+              'Stop and show info',
+              'The recording needs to finish before you can read it.',
+            ))
+          )
+            return;
+          rec.interrupt();
+        } else if (
+          !this.sys.fs.isFile(this.sys.fs.abs('my_drive/metadata.yaml', terms[x.t - 1]?.shell.cwd))
+        ) {
+          if (
+            await ask(
+              'This needs a recording. Start it for you?',
+              'Start recording',
+              'Run this step again when you want to stop.',
+            )
+          )
+            this.sample(x.record);
+          return;
+        }
+      }
+      const missing = this.def.missingSteps(x, this.sys, terms);
+      const start = missing.filter((dep) => !active(dep));
+      if (
+        start.length &&
+        !(await ask(
+          'This needs ' + start[0].label + '. Start it for you?',
+          'Start it',
+          start.map((dep) => 'Terminal ' + dep.t + ' · ' + dep.c).join('\n'),
+        ))
+      )
+        return;
+      for (const dep of missing) {
+        if (this.closed || this.S !== session) return;
+        if (ready(dep)) continue;
+        if (!active(dep) && !(await this.runIn(dep.t, dep.c))) return;
+        const t = active(dep) || terms[dep.t - 1];
+        if (t?.busy && t.title !== dep.c) return;
+        const until = performance.now() + 120000;
+        while (!ready(dep) && t?.busy && performance.now() < until) {
+          if (this.closed || this.S !== session) return;
+          await new Promise((resolve) => setTimeout(resolve, 80));
+        }
+        if (!ready(dep)) {
+          toast('Still waiting for ' + dep.label + '. Check terminal ' + dep.t + ' and try again.');
+          return;
+        }
+      }
+      if (this.closed || this.S !== session) return;
+      await this.runIn(x.t, x.c, x);
+    };
+    this.sampleQueue = (this.sampleQueue || Promise.resolve()).then(run).catch((e) => toast(e.message));
+  }
   recipes() {
     const one = (r) =>
       h(
@@ -2192,7 +2538,7 @@ class Bench {
         h(
           'div',
           { class: 'cmds' },
-          r.cmds.map((x) => this.cmd(x)),
+          r.cmds.map((x, i) => [r.labels && h('b', {}, i + 1 + '. ' + r.labels[i]), this.cmd(x, true)]),
         ),
       );
     // What is installed is asked from the computer itself, when somebody looks.

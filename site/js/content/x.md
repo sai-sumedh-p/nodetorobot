@@ -21,7 +21,7 @@ The first time, this page loads a real C++ compiler, about 40 MB. Your browser k
 
 ## Read your first C++ program
 
-Look at `hello.cpp` in the **Code** view. Most of it has a twin in Python:
+Look at `hello.cpp` in Files. Most of it has a twin in Python:
 
 | Python | C++ |
 |---|---|

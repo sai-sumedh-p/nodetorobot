@@ -52,7 +52,7 @@ Build the package, run both nodes, and show that they are connected.
 
 ## Do it
 
-You begin with an empty home folder: there is no workspace yet. Write the programs in the **Code** view.
+You begin with an empty home folder: there is no workspace yet. Write the programs in Files.
 
 @goal The package lab1 is built, with the programs talker and listener
 @goal The talker sends a new text on /chatter, twice a second

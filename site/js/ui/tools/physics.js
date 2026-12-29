@@ -5,7 +5,8 @@ import { drop, gallery, openDialog, pickFolder, tabs } from '../tools.js';
 import { Curves, mini, slider } from '../lab/parts.js';
 import { SCENES, driver, motion } from '../lab/scenes.js';
 import { Files } from '../editor.js';
-import { mountTerminal } from '../terminal.js';
+import { smallTerminals } from '../terminal.js';
+import { available, inlineWindows } from '../terminal-actions.js';
 import { Graph, RobotView } from '../views.js';
 import { OWN, moveProgram, pushes } from '../../content/physics.js';
 import { flyProgram, walkProgram } from '../../content/robotprograms.js';
@@ -310,6 +311,8 @@ class Lab {
     this.running = null;
     this.off?.();
     this.unwatch?.();
+    this.tools?.destroy();
+    this.tools = null;
     this.files?.destroy();
     this.term?.dispose();
     this.graph?.destroy();
@@ -474,6 +477,7 @@ class Lab {
       this.burst();
     }
     this.view?.frame(dt);
+    this.tools?.frame(dt);
     this.graph && this.side.now === 'graph' && this.graph.frame();
     if (!ph || !this.running) return;
     if (this.view?.stage?.phys?.items?.length) this.wait.hidden = true;
@@ -497,7 +501,8 @@ class Lab {
     const { gravity } = this.set;
     this.read.textContent = `${ph.time.toFixed(1)} s   ${ph.d.ncon} ${ph.d.ncon === 1 ? 'contact' : 'contacts'}${Math.abs(gravity - this.normal.gravity) > 0.01 ? `   gravity ${gravity.toFixed(2)}` : ''}`;
     if (this.tty && this.runButton) {
-      const label = this.tty.busy ? 'Stop the program' : 'Run the program';
+      const label =
+        this.tty.busy && this.tty.title === 'python3 ~/' + this.file ? 'Stop the program' : 'Run the program';
       if (this.runButton.lastChild.textContent !== label)
         fill(this.runButton, icon(this.tty.busy ? 'stop' : 'play', 14), h('span', {}, label));
     }
@@ -510,7 +515,7 @@ class Lab {
     const { file, code } = scene.program(this);
     this.file = file;
     const editor = h('div', { class: 'view' });
-    const box = h('div', { class: 'term-host' });
+    const box = h('div', { class: 'small-shell' });
     const state = h(
       'span',
       { class: 'fine', role: 'status' },
@@ -540,14 +545,22 @@ class Lab {
     await this.tty.boot();
     if (sys !== this.sys) return;
     await this.files.show(inHome(file));
-    const term = await mountTerminal(box, this.tty, { size: 13, label: 'Terminal' });
+    this.tools = inlineWindows(sys, this.see, { existing: (name) => name === 'robot' });
+    const term = await smallTerminals(box, this.tty, this.code.querySelector('.side-bar'), {
+      size: 13,
+      label: 'Terminal',
+    });
     if (sys === this.sys) this.term = term;
     else term.dispose();
   }
-  runProgram() {
-    if (!this.tty) return;
-    if (this.tty.busy) this.tty.interrupt();
-    else this.tty.submit(`python3 ~/${this.file}`);
+  async runProgram() {
+    if (!this.term) return;
+    const line = 'python3 ~/' + this.file;
+    if (this.tty.busy && this.tty.title === line) return this.tty.interrupt();
+    const tty = await available(this.term.tty, line, () => this.term.add());
+    if (!tty || tty.sys !== this.sys) return;
+    this.tty = tty;
+    tty.submit(line);
   }
   /** Puts a new program into the editor and shows it. */
   async program(file, code) {

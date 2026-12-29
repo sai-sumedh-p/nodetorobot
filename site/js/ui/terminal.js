@@ -1,5 +1,6 @@
 // Puts an engine terminal on screen with xterm.js.
-import { toClipboard } from './dom.js';
+import { h, toClipboard } from './dom.js';
+import { unsupported, simulatorButton } from './terminal-actions.js';
 let lib = null;
 export function loadXterm() {
   lib ??= (async () => {
@@ -45,7 +46,7 @@ export const TERM_THEME = {
   brightWhite: '#ffffff',
 };
 
-export async function mountTerminal(el, tty, { size = 14.5, label = 'Terminal' } = {}) {
+export async function mountTerminal(el, tty, { size = 14.5, label = 'Terminal', findLink, openLink } = {}) {
   const { Terminal, FitAddon } = await loadXterm();
   if (document.fonts)
     await Promise.race([
@@ -70,6 +71,53 @@ export async function mountTerminal(el, tty, { size = 14.5, label = 'Terminal' }
   t.loadAddon(fit);
   t.open(el);
   t.textarea?.setAttribute('aria-label', label);
+  const clear = () => el.querySelector('.terminal-advice')?.remove();
+  const offStart = tty.sys.on('command', (e) => {
+    if (e.tty === tty) clear();
+  });
+  const offDone = tty.sys.on('done', (e) => {
+    if (e.tty !== tty) return;
+    const text = unsupported(e);
+    if (text) el.append(h('div', { class: 'terminal-advice', role: 'status' }, text));
+  });
+  let off;
+  if (findLink) {
+    t.registerLinkProvider({
+      provideLinks(row, callback) {
+        const buffer = t.buffer.active;
+        let start = row - 1;
+        while (start > 0 && buffer.getLine(start)?.isWrapped) start--;
+        let text = buffer.getLine(start)?.translateToString(true) || '';
+        for (let i = start + 1; buffer.getLine(i)?.isWrapped; i++)
+          text += buffer.getLine(i).translateToString(true);
+        const match = findLink(text);
+        if (!match) return callback([]);
+        const at = (i) => ({ x: 1 + (i % t.cols), y: 1 + start + Math.floor(i / t.cols) });
+        callback([
+          {
+            text: match.text,
+            range: { start: at(match.index), end: at(match.index + match.text.length - 1) },
+            activate: () => openLink(match),
+          },
+        ]);
+      },
+    });
+    // A focusable alternative to the mouse links, also for narrow touch screens.
+    off = tty.sys.on('done', (entry) => {
+      if (entry.tty !== tty) return;
+      el.querySelector('.term-location')?.remove();
+      if (!entry.code) return;
+      const link = entry.out.split('\n').reverse().map(findLink).find(Boolean);
+      if (link)
+        el.append(
+          h(
+            'button',
+            { type: 'button', class: 'mini term-location', onclick: () => openLink(link) },
+            'Open ' + link.path.split('/').pop() + ' · line ' + link.line,
+          ),
+        );
+    });
+  }
   // Stay at the last line unless the reader has scrolled up on purpose.
   let follow = true;
   let dead = false;
@@ -93,6 +141,7 @@ export async function mountTerminal(el, tty, { size = 14.5, label = 'Terminal' }
   if (tty.transcript) t.write(tty.transcript, end);
   tty.onData = (s) => t.write(s, end);
   t.onData((d) => {
+    clear();
     follow = true;
     tty.input(d);
   });
@@ -118,9 +167,72 @@ export async function mountTerminal(el, tty, { size = 14.5, label = 'Terminal' }
     focus: () => t.focus(), // xterm still finishes work it has queued, so it is taken apart a little later.
     dispose() {
       dead = true;
+      off?.();
+      offStart();
+      offDone();
       ro.disconnect();
       tty.onData = null;
       setTimeout(() => t.dispose(), 600);
+    },
+  };
+}
+
+// The home and physics demos normally need only one shell. Add a switcher
+// only after the learner chooses to leave a running program alone.
+export async function smallTerminals(box, first, bar, options) {
+  const terms = [];
+  let current,
+    disposed = false;
+  const tabs = h('span', { class: 'small-tabs' });
+  const choose = (row) => {
+    current = row;
+    for (const r of terms) {
+      r.host.hidden = r !== row;
+      r.button.setAttribute('aria-pressed', String(r === row));
+    }
+    row.ui?.refit();
+  };
+  const add = async (tty) => {
+    if (!tty) {
+      tty = first.sys.newTty();
+      await tty.boot();
+    }
+    const row = { tty, host: h('div', { class: 'term-host' }) };
+    row.button = h(
+      'button',
+      {
+        type: 'button',
+        class: 'mini',
+        onclick: () => {
+          choose(row);
+          row.ui.focus();
+        },
+      },
+      'T' + (terms.length + 1),
+    );
+    terms.push(row);
+    tabs.append(row.button);
+    tabs.hidden = terms.length === 1;
+    box.append(row.host);
+    choose(row);
+    row.ui = await mountTerminal(row.host, tty, options);
+    if (disposed) row.ui.dispose();
+    return tty;
+  };
+  bar.append(
+    tabs,
+    simulatorButton(() => terms.map((row) => row.tty)),
+  );
+  await add(first);
+  return {
+    add,
+    get tty() {
+      return current.tty;
+    },
+    focus: () => current.ui.focus(),
+    dispose() {
+      disposed = true;
+      for (const r of terms) r.ui?.dispose();
     },
   };
 }

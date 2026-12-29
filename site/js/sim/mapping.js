@@ -345,7 +345,7 @@ async function mapSaver(p) {
   n.log('info', 'Map saved');
   n.log('info', 'Map saved successfully');
   n.log('info', 'Destroying');
-  sys.emit('mapsaved', { path, grid: Grid.from(msg) });
+  sys.emit('mapsaved', { path, grid: Grid.from(msg), tty: p.tty, fs: p.fs });
   return 0;
 }
 

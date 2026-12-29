@@ -87,8 +87,7 @@ export class StepView {
   frame() {
     const p = this.path();
     if (!p?.endsWith('.py')) {
-      if (!this.cur)
-        this.say('Open a Python file in the Code view. Then you can go through it here, line by line.');
+      if (!this.cur) this.say('Open a Python file in Files. Then you can go through it here, line by line.');
       return;
     }
     if (p !== this.cur || (this.old && performance.now() - this.old > 700)) {

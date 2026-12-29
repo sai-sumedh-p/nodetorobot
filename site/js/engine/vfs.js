@@ -103,8 +103,8 @@ export class Vfs {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
-  touch(p) {
-    for (const fn of this.listeners) fn(p);
+  touch(p, change) {
+    for (const fn of this.listeners) fn(p, change);
   }
 
   abs(path, cwd = this.home) {
@@ -188,7 +188,7 @@ export class Vfs {
     f.t = this.sched.wallMs;
     if (exec !== undefined) f.x = exec;
     if (!n) parent.c.set(name, f);
-    this.touch(p);
+    this.touch(p, { kind: n ? 'write' : 'create' });
   }
 
   link(target, p) {
@@ -237,7 +237,16 @@ export class Vfs {
     if (p === '/' || p === this.home || !this.can(parent, 'w')) throw new FsError('EACCES', p);
     if (n.c && !recursive) throw new FsError('EISDIR', p);
     parent.c.delete(basename(p));
-    this.touch(p);
+    this.touch(p, { kind: 'remove' });
+  }
+
+  restore(path, node) {
+    const parent = this.node(dirname(path));
+    if (!parent?.c) throw new FsError('ENOENT', path);
+    if (!this.can(parent, 'w')) throw new FsError('EACCES', path);
+    if (parent.c.has(basename(path))) throw new FsError('EEXIST', path);
+    parent.c.set(basename(path), node);
+    this.touch(path);
   }
 
   move(from, to) {
@@ -249,8 +258,8 @@ export class Vfs {
     if (!this.can(a, 'w') || !this.can(b, 'w')) throw new FsError('EACCES', to);
     a.c.delete(basename(from));
     b.c.set(basename(to), n);
-    this.touch(from);
-    this.touch(to);
+    this.touch(from, { kind: 'move', from, to });
+    this.touch(to, { kind: 'moved', from, to });
   }
 
   copy(from, to) {

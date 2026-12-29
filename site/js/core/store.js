@@ -47,12 +47,14 @@ globalThis.addEventListener?.('storage', (e) => {
   listeners.forEach((f) => f(mem));
 });
 function save() {
+  let saved = true;
   try {
     localStorage.setItem(KEY, JSON.stringify(mem));
   } catch {
-    /* private windows may refuse; the session still works */
+    saved = false; // The session still works. Let the editor warn before a reload.
   }
   listeners.forEach((f) => f(mem));
+  return saved;
 }
 const listeners = new Set();
 const today = () => dayOf();
@@ -255,7 +257,7 @@ export const store = {
     if (f) d.files[id] = f;
     else delete d.files[id];
     d.last = id;
-    save();
+    return save();
   },
   // Progress without files and settings: what a file or an account keeps.
   progress: () => clean(load()),

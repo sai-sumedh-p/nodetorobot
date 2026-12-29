@@ -187,6 +187,9 @@ export class RobotView {
         if (w.kind === 'rviz') this.rviz(false);
       }),
     ];
+    // A view may have been mounted by the very event it needs to show.
+    if (sys.windows.has('rviz')) this.rviz(true);
+    if (sys.jointWindow) this.joints(sys.jointWindow);
     this.dirty = true;
   }
   async sync() {
@@ -206,6 +209,7 @@ export class RobotView {
       }
     this.grid.dataset.n = this.panes.size;
     const need = !!(
+      this.asRviz ||
       sys.physics ||
       sys.recording ||
       sys.robot ||
@@ -359,6 +363,7 @@ export class RobotView {
    * frames. The real RViz prints a line that worries many beginners.
    */
   rviz(on) {
+    this.dirty = true;
     this.asRviz = on;
     this.rvizBar?.remove();
     this.layer('tf', on);
@@ -452,6 +457,8 @@ export class RobotView {
     });
   }
   joints(n) {
+    if (this.jointNode === n && this.sliders?.isConnected) return;
+    this.jointNode = n;
     this.sliders?.remove();
     this.sliders = h('div', { class: 'joints' });
     const fill = () =>

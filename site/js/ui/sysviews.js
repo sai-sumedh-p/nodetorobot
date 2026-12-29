@@ -14,90 +14,120 @@ const every = (ms, fn) => {
   };
 };
 
-// The folders below home. The marker is the folder the active terminal is in.
+// Use the active terminal's host and cwd, including a shell on the robot.
 export class TreeView {
-  constructor(el, sys, { tty }) {
-    this.el = el;
-    this.sys = sys;
-    this.tty = tty;
-    this.box = h('div', { class: 'tree', role: 'group', 'aria-label': 'Your folders' });
-    el.classList.add('v-scroll');
-    el.append(this.box);
+  constructor(el, sys, { tty, select, action, menu }) {
+    Object.assign(this, { el, sys, tty, select, action, menu });
+    this.collapsed = new Map();
     this.seen = new Map();
-    this.first = true;
-    this.frame = every(120, () => this.draw());
-    this.draw();
+    this.box = h('div', { class: 'file-rows', role: 'tree', 'aria-label': 'Files and folders' });
+    el.append(this.box);
   }
-  draw() {
-    const t = this.tty();
-    if (!t) return;
-    const { shell } = t;
-    const { fs, cwd, host } = shell;
-    const home = '/home/kit';
-    const rows = [];
-    const now = performance.now();
-    const add = (p, n, d) => {
-      rows.push([p, n, d]);
-      return true;
-    };
-    const here = cwd;
-    fs.as('root').walk(home, (p, n, d) => {
-      if (/\/(\.git|\.ros|build|install|log)$/.test(p) && d) {
-        add(p, n, d);
-        return false;
-      }
-      return rows.length < 260 && add(p, n, d);
-    });
-    if (!`${here}/`.startsWith(`${home}/`)) {
-      rows.length = 0;
-      const parts = here.split('/').filter(Boolean);
-      add('/', fs.node('/'), 0);
-      let q = '';
-      parts.forEach((x, i) => {
-        q += `/${x}`;
-        add(q, fs.node(q), i + 1);
-      });
-      if (fs.isDir(here))
-        for (const k of fs.as('root').ls(here).slice(0, 60))
-          add(`${here === '/' ? '' : here}/${k}`, fs.node(`${here}/${k}`), parts.length + 1);
+  reveal(path) {
+    let p = path;
+    while (p.includes('/')) {
+      p = p.slice(0, p.lastIndexOf('/'));
+      this.collapsed.set(p, false);
     }
-    const key = host + here + rows.map(([p, n]) => `${p}${n?.m}${n?.t}${n?.size}`).join('|');
-    if (key === this.key) return;
-    this.key = key;
-    const live = new Set();
-    this.box.replaceChildren(
-      h(
-        'p',
-        { class: 'tree-host' },
-        icon(host === 'robot' ? 'robot' : 'term', 17),
-        host === 'robot' ? 'The robot’s computer' : 'Your computer',
-      ),
-      ...rows.map(([p, n, d]) => {
-        live.add(`${host}${p}`);
-        const old = this.seen.get(`${host}${p}`);
-        const stamp = `${n.t}${n.size}${n.m}`;
-        const fresh = !this.first && old !== stamp && (old === undefined || !n.c);
-        if (fresh || old === undefined) this.seen.set(`${host}${p}`, stamp);
-        const on = p === here;
-        const name = p === '/' ? '/' : p === home ? '~' : basename(p);
-        return h(
-          'div',
-          {
-            class: `tree-row${n.c ? ' dir' : ''}${on ? ' here' : ''}${name.startsWith('.') ? ' dim' : ''}${fresh ? ' fresh' : ''}${n.x && !n.c ? ' run' : ''}`,
-            style: { '--d': d },
-          },
-          icon(n.c ? 'folder' : 'file', 17),
-          h('span', {}, name + (n.c && name !== '/' ? '/' : '')),
-          on && h('b', {}, 'you are here'),
-        );
-      }),
-    );
-    for (const k of this.seen.keys()) if (!live.has(k) && k.startsWith(host)) this.seen.delete(k);
-    this.first = false;
-    this.at = now;
-    this.box.querySelector('.here')?.scrollIntoView?.({ block: 'nearest' });
+    this.selected = path;
   }
-  destroy() {}
+  draw(fs, open) {
+    const { cwd = fs.home, host = 'laptop' } = this.tty?.()?.shell || {};
+    const rows = [];
+    const home = fs.home;
+    const focus = this.box.contains(document.activeElement);
+    const original = document.activeElement?.dataset.path;
+    const add = (p, n, d) => {
+      const folder = !!n.c;
+      const muted = /\/(build|install|log|\.git|\.ros)(\/|$)/.test(p);
+      const closed = folder && (this.collapsed.get(p) ?? muted);
+      const name = p === home ? '~' : basename(p) || '/';
+      const here = cwd === p;
+      const stamp = n.t + '|' + n.size + '|' + n.m;
+      const fresh = this.seen.has(host + p) && stamp !== this.seen.get(host + p);
+      this.seen.set(host + p, stamp);
+      let timer,
+        held = false;
+      const clear = () => clearTimeout(timer);
+      const item = h(
+        'button',
+        {
+          type: 'button',
+          role: 'treeitem',
+          'data-path': p,
+          'aria-level': d + 1,
+          'aria-selected': String(p === this.selected),
+          'aria-expanded': folder ? String(!closed) : undefined,
+          class: ['file-row', muted ? 'muted' : '', p === open ? 'on' : '', fresh ? 'fresh' : ''].join(' '),
+          title: p,
+          style: { '--d': d },
+          onclick: () => {
+            if (held) {
+              held = false;
+              return;
+            }
+            this.selected = p;
+            if (folder) this.collapsed.set(p, !closed);
+            this.select(p, folder);
+          },
+          oncontextmenu: (e) => {
+            e.preventDefault();
+            clear();
+            if (!held) this.menu(p);
+          },
+          onpointerdown: (e) => {
+            held = false;
+            if (e.pointerType === 'touch')
+              timer = setTimeout(() => {
+                held = true;
+                this.menu(p);
+              }, 550);
+          },
+          onpointerup: clear,
+          onpointercancel: clear,
+          onpointermove: (e) => {
+            if (Math.abs(e.movementX) + Math.abs(e.movementY) > 4) clear();
+          },
+          onkeydown: (e) => {
+            const k = e.key;
+            const i = rows.indexOf(item);
+            if (k === 'F2' || k === 'Delete') this.action(k === 'F2' ? 'Rename' : 'Delete', p);
+            else if (k === 'ContextMenu' || (e.shiftKey && k === 'F10')) this.menu(p);
+            else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(k)) {
+              const next = rows[{ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1 }[k]];
+              next?.focus();
+            } else if (folder && ((k === 'ArrowRight' && closed) || (k === 'ArrowLeft' && !closed)))
+              item.click();
+            else return;
+            e.preventDefault();
+          },
+        },
+        folder ? icon(closed ? 'right' : 'down', 12) : h('span', { class: 'file-indent' }),
+        icon(folder ? 'folder' : 'file', 15),
+        h('span', { class: 'file-label' }, name),
+        here && h('span', { class: 'here-tag' }, 'here'),
+      );
+      rows.push(item);
+      return !closed && (!folder || fs.can(n, 'r'));
+    };
+    fs.walk(home, add);
+    if (!cwd.startsWith(home + '/') && cwd !== home) {
+      if (cwd === '/') add('/', fs.node('/'), 0);
+      const parts = cwd.split('/').filter(Boolean);
+      let p = '';
+      for (const [i, name] of parts.entries()) {
+        p += '/' + name;
+        if (fs.node(p)) add(p, fs.node(p), i);
+      }
+      if (fs.isDir(cwd) && fs.can(fs.node(cwd), 'r'))
+        for (const name of fs.ls(cwd)) {
+          const path = fs.abs(name, cwd);
+          if (fs.node(path)) add(path, fs.node(path), parts.length);
+        }
+    }
+    this.box.replaceChildren(...rows);
+    if (focus) (rows.find((r) => r.dataset.path === original) || rows[0])?.focus({ preventScroll: true });
+  }
 }
 
 // Programs with the share of the processor each of them takes.

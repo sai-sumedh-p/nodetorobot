@@ -477,10 +477,23 @@ export class Tty {
       this.next();
       return;
     }
-    const h = this.shell.history;
-    if (h.at(-1) !== text) h.push(text);
     this.mode = 'run';
     this.title = text.split('\n')[0];
+    // Typed lines, Run buttons and pasted commands all enter here.
+    if (this.sys.beforeCommand) {
+      const ready = this.sys.beforeCommand();
+      if (!(ready === true || (await ready))) {
+        this.raw('Command paused. Check your edits in Files, then try again.\r\n');
+        this.queue = [];
+        this.ahead = [];
+        this.typed = '';
+        this.showPrompt();
+        this.insert(line);
+        return;
+      }
+    }
+    const h = this.shell.history;
+    if (h.at(-1) !== text) h.push(text);
     const entry = { line: text, out: '', code: null, t: this.sys.sched.now, tty: this };
     this.log.push(entry);
     this.current = entry;

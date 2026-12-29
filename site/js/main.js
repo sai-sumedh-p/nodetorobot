@@ -290,7 +290,6 @@ const BELONGS = {
   exercises: 'practice',
   write: 'practice',
   drills: 'practice',
-  sandbox: 'practice',
   verify: 'progress',
   course: 'levels',
 };

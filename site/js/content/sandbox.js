@@ -1,12 +1,16 @@
 // The sandbox: a computer without a task, and recipes to begin with. The test
 // tests/sandbox.mjs runs all of them.
 const R = (t, c) => ({ t, c });
-export default {
+const turtle = R(1, 'ros2 run turtlesim turtlesim_node');
+const robot = R(1, 'ros2 launch kit_sim world.launch.py');
+const drive = R(2, 'ros2 run teleop_twist_keyboard teleop_twist_keyboard');
+const map = R(3, 'ros2 launch slam_toolbox online_async_launch.py');
+const samples = {
   title: 'ROS 2 simulator',
   goal: 'A whole ROS 2 computer in your browser, to try things on. No Ubuntu and no Docker needed. Your files stay here.',
   terms: 2,
   views: ['robot', 'graph'],
-  tabs: ['robot', 'graph', 'frames', 'plot', 'log', 'files', 'tree', 'procs', 'git'],
+  tabs: ['robot', 'graph', 'files', 'frames', 'plot', 'log', 'procs', 'git'],
   keep: true,
   steps: [],
   groups: [
@@ -17,23 +21,18 @@ export default {
           t: 'Turtles',
           open: true,
           md: 'The smallest robot there is. Click into terminal 2 and use the arrow keys.',
-          cmds: [R(1, 'ros2 run turtlesim turtlesim_node'), R(2, 'ros2 run turtlesim turtle_teleop_key')],
+          cmds: [turtle, R(2, 'ros2 run turtlesim turtle_teleop_key')],
         },
         {
           t: 'Kit in the depot',
           md: 'A simulated robot with a lidar. In terminal 2, press i to drive, j and l to turn, k to stop.',
-          cmds: [
-            R(1, 'ros2 launch kit_sim world.launch.py'),
-            R(2, 'ros2 run teleop_twist_keyboard teleop_twist_keyboard'),
-          ],
+          cmds: [robot, drive],
         },
         {
           t: 'Draw a map',
-          md: 'Start Kit in the depot first. Drive around with the keyboard, switch on the Map layer, then save.',
-          cmds: [
-            R(3, 'ros2 launch slam_toolbox online_async_launch.py'),
-            R(4, 'ros2 run nav2_map_server map_saver_cli -f ~/my_map'),
-          ],
+          md: 'Use i to drive, j and l to turn, k to stop. Switch on the Map layer to see what Kit has found.',
+          labels: ['Start the robot', 'Start the map', 'Drive around', 'Save the map'],
+          cmds: [robot, map, drive, R(4, 'ros2 run nav2_map_server map_saver_cli -f ~/my_map')],
         },
         {
           t: 'Navigate',
@@ -84,7 +83,7 @@ export default {
       recipes: [
         {
           t: 'A package in Python',
-          md: 'Make a workspace and a package, then open the Code view and write.',
+          md: 'Make a workspace and a package, then open Files and write.',
           cmds: [
             R(2, 'mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src'),
             R(
@@ -160,3 +159,76 @@ export default {
     },
   ],
 };
+
+// Each requirement points at the same command the learner can run by hand.
+// Use live publishers, not an old command in the terminal history.
+export const sending = (sys, name) => [...(sys.graph.topics.get(name)?.pubs || [])].some((p) => p.count > 0);
+const topic = (name) => (sys) => sending(sys, name);
+const requireStep = (step, label, ready, ...needs) => Object.assign(step, { label, ready, needs });
+requireStep(robot, 'a robot', topic('/scan'));
+requireStep(turtle, 'a turtle', topic('/turtle1/pose'));
+requireStep(map, 'a map', topic('/map'), robot);
+drive.needs = [robot];
+for (const { cmds } of samples.groups.flatMap((g) => g.recipes)) {
+  const [a, b, c, d] = cmds;
+  if (a === turtle && b.c.includes('teleop')) b.needs = [turtle];
+  if (b === map) d.needs = [robot, map];
+  if (a.c.includes('kit_navigation')) a.needs = [robot];
+  if (a.c.includes('kit_arm ')) {
+    requireStep(
+      a,
+      'the arm',
+      (s) => !!s.graph.services.get('/controller_manager/list_controllers')?.servers.size,
+    );
+    requireStep(
+      b,
+      'the arm controllers',
+      (s) => !!s.graph.actions.get('/arm_controller/follow_joint_trajectory')?.servers.size,
+      a,
+    );
+    c.needs = [a, b];
+  }
+  if (a.c.includes('kit_physics')) {
+    requireStep(a, 'the balancing robot', topic('/imu'));
+    b.needs = c.needs = [a];
+  }
+  if (a.c.includes('kit_reach ')) {
+    requireStep(a, 'the arm model', topic('/tf'));
+    b.needs = [a];
+  }
+  if (a.c.startsWith('mkdir')) {
+    const github = a.c.includes('git clone');
+    const pkg = cmds.at(-1).c.split(' ')[2];
+    const make = github ? a : b;
+    const build = github ? b : c;
+    const source = (s) =>
+      s.fs.isFile(s.fs.abs('ros2_ws/src/' + (github ? 'examples/rclpy/' : pkg + '/') + 'package.xml')) ||
+      (github && s.fs.isDir(s.fs.abs('ros2_ws/src/examples')));
+    if (!github)
+      requireStep(a, 'a workspace', (s, t) => t?.shell.cwd === s.fs.abs('ros2_ws/src') || source(s));
+    requireStep(make, github ? 'the GitHub examples' : 'a package', source, ...(github ? [] : [a]));
+    requireStep(
+      build,
+      'a built and sourced package',
+      (s, t) => !!t?.shell.env.AMENT_PREFIX_PATH?.split(':').includes(s.fs.abs('ros2_ws/install/' + pkg)),
+      make,
+    );
+    cmds.at(-1).needs = [build];
+  }
+  if (a.c.startsWith('ros2 bag record')) {
+    a.needs = [{ ...turtle, ready: (s) => sending(s, '/scan') || sending(s, '/turtle1/pose') }];
+    b.record = a;
+  }
+}
+export function missingSteps(step, sys, terms) {
+  const missing = new Set();
+  function visit(x) {
+    if (x.ready(sys, terms[x.t - 1])) return;
+    for (const dep of x.needs || []) visit(dep);
+    missing.add(x);
+  }
+  for (const dep of step.needs || []) visit(dep);
+  return [...missing];
+}
+samples.missingSteps = missingSteps;
+export default samples;

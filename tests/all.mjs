@@ -31,6 +31,7 @@ const ALL = [
   T('project', 'project'),
   T('shell', 'shell'),
   T('git', 'git'),
+  T('files', 'files'),
   T('messages', 'messages'),
   T('programs with mistakes', 'programs'),
   T('rclpy', 'rclpy'),

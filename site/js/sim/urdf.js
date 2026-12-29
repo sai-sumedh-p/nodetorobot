@@ -208,9 +208,11 @@ export const jointStatePublisher = (gui) => async (p) => {
       });
   });
   if (gui) {
+    p.sys.jointWindow = n;
     p.sys.windows.add('joints');
     p.sys.emit('window', { kind: 'joints', p, node: n });
     p.defer(() => {
+      if (p.sys.jointWindow === n) p.sys.jointWindow = null;
       p.sys.windows.delete('joints');
       p.sys.emit('windowclose', { kind: 'joints' });
     });

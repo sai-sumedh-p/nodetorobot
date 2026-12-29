@@ -599,6 +599,11 @@ async function buildPython(p, x, inst, o) {
     for (const [f, text] of Object.entries(eggInfo(x.name, s.version, entries))) put(p, `${site}/${f}`, text);
   }
   hooks(p, x, inst);
+  if (scripts === 'lib/' + x.name)
+    for (const [target, entry] of entries) {
+      const source = x.path + '/' + entry.split(':')[0].replaceAll('.', '/') + '.py';
+      p.sys.emit('installed', { tty: p.tty, source, pkg: x.name, target });
+    }
   return { stderr: r.warn };
 }
 
@@ -755,6 +760,10 @@ async function buildCmake(p, x, inst, o) {
           const dst = `${to}/${t}`;
           p.fs.mkdir(to, { parents: true });
           p.fs.copy(built.get(t), dst);
+          if (to === inst + '/lib/' + x.name)
+            for (const file of c.execs.get(t).sources) {
+              p.sys.emit('installed', { tty: p.tty, source: p.fs.abs(file, x.path), pkg: x.name, target: t });
+            }
         }
     } else if (i.kind === 'DIRECTORY') {
       for (const d of i.items) {

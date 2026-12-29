@@ -19,7 +19,7 @@ The number is how far a wheel with a radius of 3.6 cm rolls in one turn: 22.6 cm
 
 ## Write it in a file
 
-What you type at the arrows is gone afterwards. A program lives in a file. Open `wheel.py` in the **Code** view. It has two **variables**, names for values:
+What you type at the arrows is gone afterwards. A program lives in a file. Open `wheel.py` in Files. It has two **variables**, names for values:
 
 ```py
 radius = 0.036

@@ -47,7 +47,7 @@ A workspace is just a folder with a folder called `src` in it. Your packages go 
 
 ## Find your way around
 
-Open the **Code** view and look at the new package. `package.xml` says who made it and what it needs. The inner folder `kit_py` holds your code. `setup.py` says how to install it.
+Open Files and look at the new package. `package.xml` says who made it and what it needs. The inner folder `kit_py` holds your code. `setup.py` says how to install it.
 
 @ask You add a second program to the package. Which file has to know about it, so that ros2 run can find it?
 - package.xml
@@ -90,7 +90,7 @@ Sourcing the workspace puts it *on top of* the system installation. It is called
 
 # c2
 
-Time to write a node. It will be a beacon: twice a second it tells everyone that Kit is here. The file is open in the **Code** view, with two lines missing.
+Time to write a node. It will be a beacon: twice a second it tells everyone that Kit is here. The file is open in Files, with two lines missing.
 
 ## Read the skeleton
 
@@ -207,7 +207,7 @@ The terminals here are already in your workspace and source it when they open.
 @run 1 ros2 run kit_py beacon
 @hint If Python complains, read the last line of the error first. It names the problem. Then go up to the lowest line with your own file: there it happened. The lines from /opt/ros between them are not your mistake.
 @deep
-Watch the Code view while it runs. The lines of `tick` light up each time the timer fires. Between two ticks your program does nothing at all. That is normal: a good node sleeps until something happens.
+Watch Files while it runs. The lines of `tick` light up each time the timer fires. Between two ticks your program does nothing at all. That is normal: a good node sleeps until something happens.
 @end
 
 ## Check it from outside
@@ -536,7 +536,7 @@ float64 y
 bool accepted
 string message
 ```
-@hint Make the folder with mkdir, open the file with nano, then write the five lines in the Code view.
+@hint Make the folder with mkdir, open the file with nano, then write the five lines in Files.
 @hint The file name matters: DriveTo.srv, with capital D and T.
 
 ## Tell the build about it
@@ -949,7 +949,7 @@ def generate_launch_description():
 @key 1 colcon build --symlink-install
 @key 1 ros2 launch kit_py patrol.launch.py
 @solve wait 6000
-@hint In the Code view, "New file" also makes the folder: write ~/ros2_ws/src/kit_py/config/patrol.yaml.
+@hint In Files, "New file" also makes the folder: write ~/ros2_ws/src/kit_py/config/patrol.yaml.
 @hint Two imports are new: os, and get_package_share_directory from ament_index_python.packages.
 @hint Does the turtle go somewhere else? Then the first line of the file is not the name of the node. ROS ignores such a file without a word.
 @deep

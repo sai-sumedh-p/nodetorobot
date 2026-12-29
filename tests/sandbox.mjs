@@ -148,11 +148,6 @@ check(
 // ---- the recipes ----
 await loadMujoco();
 await (await pythonHost()).py.loadPackage('numpy');
-const FIRST = {
-  'Draw a map': ['ros2 launch kit_sim world.launch.py'],
-  Navigate: ['ros2 launch kit_sim world.launch.py'],
-  'Record and look at it later': ['ros2 run turtlesim turtlesim_node'],
-};
 const WANT = {
   Turtles: /Reading from keyboard/,
   'Draw a map': /Map saved successfully/,
@@ -176,11 +171,13 @@ for (const r of sandbox.groups.flatMap((x) => x.recipes)) {
     while (terms.length < i) terms.push(await l.term({ cols: 160 }));
     return terms[i - 1];
   };
-  for (const c of FIRST[r.t] || []) {
-    (await term(1)).submit(c);
-    await l.wait(600);
-  }
   for (const c of r.cmds) {
+    for (const dep of sandbox.missingSteps(c, l.sys, terms)) {
+      (await term(dep.t)).submit(dep.c);
+      await l.wait(1500);
+    }
+    const missing = sandbox.missingSteps(c, l.sys, terms);
+    check('ready for ' + c.c.slice(0, 48), missing.length === 0, missing.map((x) => x.label).join(', '));
     const x = await term(c.t);
     if (x.busy) {
       x.interrupt();

@@ -1,208 +1,324 @@
-// The code editor: a file list, a CodeMirror document, and lines that light up
-// when the running node executes them.
+// One CodeMirror view, with independent document state and history per open file.
 import { h, icon } from './dom.js';
 import { basename, dirname } from '../engine/vfs.js';
-
+import { TreeView } from './sysviews.js';
+import { picture, preview } from './picture.js';
+import { FileTabs } from './file-tabs.js';
+import { FileActions, button, compare, sheet } from './file-actions.js';
 let cm = null;
 const load = () => (cm ??= import('../../vendor/codemirror.js'));
-// Files that would only be in the way. Whoever repairs a workspace sees more of them.
-const LESS = /\/(\.ros|\.git)(\/|$)|\.(pgm|mcap)$|\/test\/test_(copyright|flake8|pep257)\.py$/;
-const SKIP =
-  /\/(build|log|\.ros|\.git)(\/|$)|\/install(\/|$)|\.(pgm|mcap)$|\/\.bashrc$|\/resource\/\w+$|\/test\/test_(copyright|flake8|pep257)\.py$/;
 
 export class Files {
-  constructor(el, sys, { onSave, onPick, all = false } = {}) {
-    this.el = el;
-    this.sys = sys;
+  constructor(el, sys, { onSave, onPick, tty, terminal, run, drafts } = {}) {
+    Object.assign(this, { el, sys, onSave, onPick, tty, terminal, run });
+    this.models = new Map();
+    this.chosen = false;
     this.fs = sys.fs;
-    this.onSave = onSave;
-    this.onPick = onPick;
-    this.all = all;
-    this.open = null;
-    this.tree = h('div', { class: 'files-tree', role: 'tree', 'aria-label': 'Files' });
+    this.actions = new FileActions(this);
+    const side = h('div', { class: 'files-tree' });
+    this.undo = button('Undo delete', () => this.actions.restore());
+    this.undo.hidden = true;
+    this.where = h('div', { class: 'file-location' });
+    const target = () => this.tree.selected || this.open || this.fs.home;
+    const create = (name) => this.actions.act(name, this.tree.selected || this.open || this.folder());
+    const tools = h(
+      'div',
+      { class: 'file-tools' },
+      button('New file', () => create('New file')),
+      button('New folder', () => create('New folder')),
+      button('Actions', () => this.actions.menu(target())),
+      this.undo,
+    );
+    side.append(tools, this.where);
+    this.tree = new TreeView(side, sys, {
+      tty,
+      select: (p, folder) => {
+        if (folder) this.draw();
+        else {
+          this.show(p).then(() => this.onPick?.(p));
+        }
+      },
+      action: (name, path) => this.actions.act(name, path),
+      menu: (path) => {
+        this.tree.selected = path;
+        this.actions.menu(path);
+      },
+    });
     this.name = h('bdi', { dir: 'ltr' });
     this.state = h('span', { class: 'files-state', role: 'status' });
-    this.host = h('div', { class: 'files-code' });
-    this.none = h('p', { class: 'files-none' }, 'Pick a file on the left, or press New file.');
-    el.classList.add('files');
+    this.host = h('div', { class: 'files-code', hidden: true });
+    this.preview = h('div', { class: 'files-picture', hidden: true });
+    this.none = h(
+      'div',
+      { class: 'files-none' },
+      h('p', {}, 'Choose a file from the list or select New file to write code.'),
+    );
+    this.tabs = h('div', { class: 'file-tabs', role: 'group', 'aria-label': 'Open files' });
+    this.runBtn = button(
+      'Run',
+      async () => {
+        if (await this.prepare()) this.run?.(this.open, this.fs);
+      },
+      'mini go',
+    );
+    this.check = button('Compare', () => this.review());
+    this.check.hidden = this.runBtn.hidden = true;
+    this.toggle = h(
+      'button',
+      {
+        class: 'icon-btn',
+        type: 'button',
+        'aria-label': 'Show or hide the file list',
+        onclick: () => {
+          this.chosen = !el.classList.contains('no-tree');
+          this.fold(this.chosen);
+        },
+      },
+      icon('folder', 18),
+    );
+    el.classList.add('files', 'workspace-files');
     el.append(
-      this.tree,
+      side,
       h(
         'div',
         { class: 'files-main' },
         h(
           'div',
           { class: 'files-bar' },
+          this.toggle,
+          h('span', { class: 'files-name' }, this.name),
+          this.state,
+          this.check,
+          this.runBtn,
+        ),
+        this.tabs,
+        this.none,
+        this.host,
+        this.preview,
+      ),
+    );
+    this.ro = new ResizeObserver(() => {
+      if (!this.tab && el.clientWidth) this.fold(false);
+      else if (el.clientWidth && this.narrow !== el.clientWidth < 600) {
+        this.narrow = el.clientWidth < 600;
+        this.fold(this.narrow || this.chosen);
+      }
+      this.view?.requestMeasure();
+    });
+    this.ro.observe(el);
+    this.before = () => this.prepare();
+    sys.beforeCommand = this.before;
+    this.off = [
+      sys.on('edit', (e) => this.show(e.path, null, e.fs)),
+      sys.on('pycb', (e) => this.glow(e)),
+      sys.on('colcon', () => this.status()),
+    ];
+    this.model(this.fs).restore(drafts);
+    this.draw();
+    if (this.model(this.fs).tabs.length) {
+      this.select(this.model(this.fs).tabs[0]);
+      this.review();
+    }
+  }
+  get open() {
+    return this.tab?.path || null;
+  }
+  // Suggest the most recent package until the learner chooses a folder.
+  folder() {
+    const { fs } = this;
+    const manifest = fs.files(fs.home).findLast((p) => /\/src\/.*\/package\.xml$/.test(p));
+    if (!manifest) return fs.home;
+    const dir = dirname(manifest);
+    const inner = dir + '/' + basename(dir);
+    return fs.isDir(inner) ? inner : fs.isDir(dir + '/src') ? dir + '/src' : dir;
+  }
+  get dirty() {
+    return this.tab?.dirty;
+  }
+  model(fs) {
+    if (!this.models.has(fs)) {
+      const m = new FileTabs(fs, (t, event) => this.changed(m, t, event));
+      this.models.set(fs, m);
+      this.off.push(fs.onChange(() => this.list()));
+    }
+    return this.models.get(fs);
+  }
+  fold(hide) {
+    this.el.classList.toggle('no-tree', hide);
+    this.toggle.setAttribute('aria-expanded', String(!hide));
+  }
+  list() {
+    if (!this.t)
+      this.t = setTimeout(() => {
+        this.t = null;
+        this.draw();
+      }, 45);
+  }
+  draw() {
+    const { shell } = this.tty?.() || {};
+    this.where.textContent =
+      (shell?.host === 'robot' ? 'Robot' : 'Home') +
+      '  ' +
+      (shell?.cwd || this.fs.home).replace(this.fs.home, '~');
+    this.where.title = shell?.cwd || this.fs.home;
+    this.tree.draw(this.fs, this.open);
+    this.drawTabs();
+  }
+  frame() {
+    const shell = this.tty?.()?.shell;
+    if (!shell) return;
+    const id = shell.host + shell.cwd;
+    if (id === this.lastFolder) return;
+    this.lastFolder = id;
+    if (shell.fs.root !== this.fs.root) {
+      this.fs = shell.fs;
+      this.tree.selected = null;
+      this.select(this.model(this.fs).tabs.at(-1));
+    }
+    this.draw();
+  }
+  drawTabs() {
+    const m = this.model(this.fs);
+    this.tabs.replaceChildren(
+      ...m.tabs.map((t) => {
+        const name = basename(t.path);
+        return h(
+          'span',
+          { class: 'file-tab' + (t === this.tab ? ' current' : '') },
           h(
             'button',
             {
-              class: 'icon-btn',
               type: 'button',
-              'aria-label': 'Show or hide the file list',
-              onclick: () => {
-                this.picked = true;
-                el.classList.toggle('no-tree');
+              title: t.path,
+              'aria-pressed': String(t === this.tab),
+              onclick: () => this.select(t),
+            },
+            t.dirty && h('i', { 'aria-label': t.conflict ? 'Conflict' : 'Unsaved' }),
+            name,
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              'aria-label': 'Close ' + name,
+              onclick: async () => {
+                if (await this.prepare()) m.close(t);
               },
             },
-            icon('file', 18),
+            icon('x', 14),
           ),
-          h('span', { class: 'files-name' }, this.name),
-          this.state,
-        ),
-        this.none,
-        this.host,
-      ),
+        );
+      }),
     );
-    this.host.hidden = true;
-    this.newOne = h('div', { class: 'files-new' });
-    this.offerNew();
-    // In a narrow pane the code matters more than the list. The button brings it back.
-    this.ro = new ResizeObserver(() => {
-      const w = el.clientWidth;
-      if (w && !this.picked) el.classList.toggle('no-tree', w < 600 && !!this.open);
-    });
-    this.ro.observe(el);
-    this.off = [
-      this.fs.onChange((p) => {
-        if (p === this.open && !this.writing) this.reload();
-        this.list();
-      }),
-      sys.on('edit', (e) => {
-        if (e.fs === this.fs) this.show(e.path);
-      }),
-      sys.on('pycb', (e) => this.glow(e)),
-      sys.on('colcon', () => this.stale()),
-    ];
+    this.tabs.querySelector('.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    this.status();
+  }
+  status() {
+    const t = this.tab;
+    this.name.textContent = this.open?.replace(this.fs.home, '~') || 'Files';
+    this.check.hidden = !this.conflicted();
+    this.runBtn.hidden = !this.run || !t || !/\.(py|cpp)$/.test(this.open);
+    let s = t?.conflict ? 'Conflict' : t?.error ? 'Save failed' : t?.dirty ? 'Unsaved' : t ? 'Saved' : '';
+    if (s === 'Saved') {
+      const m = /^(.*)\/src\/(?:.*\/)?([\w]+)\/([\w]+)\/([\w./]+\.py)$/.exec(this.open);
+      if (m) {
+        const inst = m[1] + '/install/' + m[2] + '/lib/python3.14/site-packages/' + m[3] + '/' + m[4];
+        if (this.fs.isFile(inst) && this.fs.read(inst) !== t.text) s = 'Saved · rebuild needed';
+      }
+    }
+    this.state.textContent = s;
+    this.state.classList.toggle('warn', !!t?.dirty);
+  }
+  error(text) {
+    const d = sheet(
+      'Check the file',
+      h('p', {}, text),
+      button('Close', () => d.close()),
+    );
+  }
+  saved() {
+    this.onSave?.();
     this.list();
   }
-  list() {
-    if (this.t) return;
-    this.t = setTimeout(() => {
-      this.t = 0;
-      this.draw();
-    }, 80);
+  changed(m, t, event) {
+    if (event === 'reload') {
+      if (t === this.tab && (picture(t.path) || picture(t.previous || ''))) {
+        this.rendered = null;
+        t.state = null;
+        this.select(t);
+      } else if (t === this.tab && t === this.rendered && this.view) {
+        this.loading = true;
+        this.view.dispatch({ changes: { from: 0, to: this.view.state.doc.length, insert: t.text } });
+        this.loading = false;
+      } else t.state = null;
+    }
+    if (event === 'close' && t === this.tab) this.select(m.tabs.at(-1));
+    if (event === 'save') this.saved();
+    if (event === 'error') this.error(t.error + '. Check permissions or download a copy.');
+    if (event === 'conflict' && !this.reviewing)
+      queueMicrotask(() => {
+        if (!this.dead && this.conflicted()) this.review();
+      });
+    if (event !== 'edit' || this.lastDirty !== t.dirty) this.drawTabs();
+    this.lastDirty = t.dirty;
   }
-  draw() {
-    const { el } = this;
-    const rows = [];
-    this.fs.walk(this.fs.home, (p, n, d) => {
-      if (d && this.all && n.c && /\/(build|install|log)$/.test(p)) {
-        rows.push([p, true, d]); // the folder is there, but nobody edits files in it
-        return false;
-      }
-      if (d && (this.all ? LESS : SKIP).test(p)) return false;
-      if (d && basename(p) !== '.keep') rows.push([p, !!n.c, d]);
-      return true;
-    });
-    if (!rows.length) {
-      this.tree.replaceChildren(this.newOne, h('p', { class: 'files-none' }, 'No files yet.'));
+  conflicted() {
+    for (const m of this.models.values()) if (m.tabs.some((t) => t.conflict)) return true;
+    return false;
+  }
+  prepare() {
+    let ready = true;
+    for (const m of this.models.values()) if (!m.flush()) ready = false;
+    return this.conflicted() ? this.review() : ready;
+  }
+  review() {
+    if (!this.reviewing)
+      this.reviewing = (async () => {
+        for (const m of this.models.values())
+          for (const t of [...m.tabs]) {
+            if (t.conflict && !(await compare(m, t))) return false;
+            if (this.dead) return false;
+          }
+        this.draw();
+        return [...this.models.values()].every((m) => m.flush());
+      })().finally(() => (this.reviewing = null));
+    return this.reviewing;
+  }
+  save() {
+    if (this.tab?.conflict) return this.review();
+    if (this.tab) this.model(this.fs).save(this.tab);
+  }
+  async show(path, line, fs = this.fs) {
+    if (!fs.isFile(path)) return;
+    try {
+      const t = this.model(fs).open(path);
+      this.fs = fs;
+      await this.select(t, line);
+    } catch (e) {
+      this.error(e.message + '. Check file permissions and try again.');
+    }
+  }
+  async select(doc, line) {
+    if (this.tab && this.tab === this.rendered && this.view) this.tab.state = this.view.state;
+    this.tab = doc;
+    this.none.hidden = !!doc;
+    this.host.hidden = !doc || picture(doc.path);
+    this.preview.hidden = !doc || !picture(doc.path);
+    this.preview.replaceChildren();
+    if (!doc) {
+      this.fold(false);
+      this.draw();
       return;
     }
-    this.tree.replaceChildren(
-      this.newOne,
-      ...rows.map(([p, dir, d]) =>
-        dir
-          ? h('div', { class: 'dir', style: { '--d': d } }, `${basename(p)}/`)
-          : h(
-              'button',
-              {
-                type: 'button',
-                role: 'treeitem',
-                class: p === this.open ? 'on' : '',
-                style: { '--d': d },
-                title: p,
-                onclick: () => {
-                  this.show(p);
-                  this.onPick?.(p);
-                  if (el.clientWidth < 600) {
-                    this.picked = false;
-                    el.classList.add('no-tree');
-                  }
-                },
-              },
-              basename(p),
-            ),
-      ),
-    );
-  }
-  offerNew() {
-    this.newOne.replaceChildren(
-      h(
-        'button',
-        { type: 'button', class: 'mini', onclick: () => this.askNew() },
-        icon('plus', 15),
-        'New file',
-      ),
-    );
-  }
-  /** Where a new file belongs, most probably: beside the open one, or where the programs of a package are. */
-  folder() {
-    const { fs } = this;
-    if (this.open) return dirname(this.open);
-    const k = fs.files(fs.home).findLast((p) => /\/src\/.*\/package\.xml$/.test(p));
-    if (!k) return fs.home;
-    const dir = dirname(k);
-    const inner = `${dir}/${basename(dir)}`;
-    return fs.isDir(inner) ? inner : fs.isDir(`${dir}/src`) ? `${dir}/src` : dir;
-  }
-  askNew() {
-    const { fs } = this;
-    const say = h('p', { class: 'fine', role: 'alert' });
-    const box = h('input', {
-      type: 'text',
-      'aria-label': 'Folder and name of the new file',
-      value: `${this.folder().replace(fs.home, '~')}/`,
-      autocomplete: 'off',
-      autocapitalize: 'off',
-      spellcheck: false,
-      onkeydown: (e) => {
-        if (e.key === 'Escape') this.offerNew();
-      },
-    });
-    const make = (e) => {
-      e.preventDefault();
-      const name = box.value.trim();
-      const path = (
-        name.startsWith('~') ? name.replace('~', fs.home) : name.startsWith('/') ? name : `${fs.home}/${name}`
-      ).replace(/\/+/g, '/');
-      if (path.endsWith('/') || /\s/.test(path) || !path.startsWith(`${fs.home}/`))
-        say.textContent = 'Write a name at the end, without blanks.';
-      else if (fs.exists(path)) say.textContent = 'There is a file with this name already.';
-      else {
-        fs.put(path, '', { sys: false });
-        this.offerNew();
-        this.onSave?.();
-        this.show(path).then(() => this.view?.focus());
-      }
-    };
-    this.newOne.replaceChildren(
-      h(
-        'form',
-        { onsubmit: make },
-        box,
-        h(
-          'div',
-          { class: 'row' },
-          h('button', { type: 'submit', class: 'mini' }, 'Make it'),
-          h('button', { type: 'button', class: 'mini', onclick: () => this.offerNew() }, 'Cancel'),
-        ),
-        say,
-      ),
-    );
-    box.focus();
-    box.setSelectionRange(box.value.length, box.value.length);
-  }
-  async show(path, line) {
-    if (!this.fs.isFile(path)) return;
+    const path = doc.path;
+    this.tree.reveal(path);
+    this.fold((this.el.clientWidth > 0 && this.el.clientWidth < 600) || this.chosen);
+    this.draw();
+    if (picture(path)) return preview(this, doc);
     const M = await load();
-    if (this.dirty) this.save(); // the last letters in the file before
-    this.open = path;
-    if (!this.picked && this.el.clientWidth && this.el.clientWidth < 600) this.el.classList.add('no-tree');
-    this.none.hidden = true;
-    this.host.hidden = false;
-    this.name.textContent = path.replace(this.fs.home, '~');
+    if (this.dead || doc !== this.tab) return;
+    const text = doc.text;
     const ext = path.split('.').pop();
-    const text = this.fs.read(path);
     const lang = {
       py: M.python,
       xml: M.xml,
@@ -227,52 +343,52 @@ export class Files {
       { tag: [t.attributeName, t.propertyName], color: '#8be2d8' },
       { tag: t.self, color: '#ffac7d' },
     ]);
-    const state = M.EditorState.create({
-      doc: text,
-      extensions: [
-        M.lineNumbers(),
-        M.highlightActiveLine(),
-        M.highlightActiveLineGutter(),
-        M.history(),
-        M.drawSelection(),
-        M.indentOnInput(),
-        M.bracketMatching(),
-        M.closeBrackets(),
-        M.highlightSelectionMatches(),
-        M.indentUnit.of(ext === 'py' ? '    ' : '  '),
-        M.EditorState.tabSize.of(4),
-        M.syntaxHighlighting(style),
-        M.keymap.of([
-          ...M.closeBracketsKeymap,
-          ...M.defaultKeymap,
-          ...M.historyKeymap,
-          ...M.searchKeymap,
-          M.indentWithTab,
-          {
-            key: 'Mod-s',
-            run: () => {
-              this.save(true);
-              return true;
+    const state =
+      doc.state ||
+      M.EditorState.create({
+        doc: text,
+        extensions: [
+          M.lineNumbers(),
+          M.highlightActiveLine(),
+          M.highlightActiveLineGutter(),
+          M.history(),
+          M.drawSelection(),
+          M.indentOnInput(),
+          M.bracketMatching(),
+          M.closeBrackets(),
+          M.highlightSelectionMatches(),
+          M.indentUnit.of(ext === 'py' ? '    ' : '  '),
+          M.EditorState.tabSize.of(4),
+          M.syntaxHighlighting(style),
+          M.keymap.of([
+            ...M.closeBracketsKeymap,
+            ...M.defaultKeymap,
+            ...M.historyKeymap,
+            ...M.searchKeymap,
+            M.indentWithTab,
+            {
+              key: 'Mod-s',
+              run: () => {
+                this.save(true);
+                return true;
+              },
+              preventDefault: true,
             },
-            preventDefault: true,
-          },
-        ]),
-        ...(lang ? [lang()] : []),
-        field,
-        M.EditorView.updateListener.of((u) => {
-          if (u.docChanged && !this.loading) {
-            this.dirty = true;
-            this.state.textContent = 'Saving…';
-            clearTimeout(this.st);
-            this.st = setTimeout(() => this.save(), 350);
-          }
-        }),
-        M.EditorView.contentAttributes.of({ 'aria-label': `Editor: ${basename(path)}`, tabindex: '0' }),
-        M.EditorView.theme({ '&': { height: '100%' } }, { dark: true }),
-      ],
-    });
+          ]),
+          ...(lang ? [lang()] : []),
+          field,
+          M.EditorView.updateListener.of((u) => {
+            if (u.docChanged && !this.loading) {
+              this.model(this.fs).edit(doc, u.state.doc.toString());
+            }
+          }),
+          M.EditorView.contentAttributes.of({ 'aria-label': `Editor: ${basename(path)}`, tabindex: '0' }),
+          M.EditorView.theme({ '&': { height: '100%' } }, { dark: true }),
+        ],
+      });
     if (this.view) this.view.setState(state);
     else this.view = new M.EditorView({ state, parent: this.host });
+    this.rendered = doc;
     this.M = M;
     for (const ms of [60, 700]) setTimeout(() => this.view?.requestMeasure(), ms);
     if (line)
@@ -281,44 +397,10 @@ export class Files {
         scrollIntoView: true,
       });
     this.draw();
-    this.stale();
-  }
-  reload() {
-    if (!this.view || !this.fs.isFile(this.open)) return;
-    const t = this.fs.read(this.open);
-    if (t === this.view.state.doc.toString()) return;
-    this.loading = true;
-    this.view.dispatch({ changes: { from: 0, to: this.view.state.doc.length, insert: t } });
-    this.loading = false;
-    this.stale();
-  }
-  save(now) {
-    clearTimeout(this.st);
-    this.dirty = false;
-    if (!this.view || !this.open) return;
-    const t = this.view.state.doc.toString();
-    if (!this.fs.isDir(dirname(this.open))) return;
-    this.writing = true;
-    if (!this.fs.isFile(this.open) || this.fs.read(this.open) !== t) this.fs.write(this.open, t);
-    this.writing = false;
-    this.stale(now);
-    this.onSave?.();
-  }
-  // Reminds people that a running node uses the last build, not this text.
-  stale() {
-    if (!this.open) return;
-    const m = /^(.*)\/src\/(?:.*\/)?([\w]+)\/([\w]+)\/([\w./]+\.py)$/.exec(this.open);
-    let s = 'Saved';
-    if (m) {
-      const inst = `${m[1]}/install/${m[2]}/lib/python3.14/site-packages/${m[3]}/${m[4]}`;
-      if (this.fs.isFile(inst) && this.fs.read(inst) !== this.fs.read(this.open))
-        s = 'Saved. Changed since the last build';
-    }
-    this.state.textContent = s;
-    this.state.classList.toggle('warn', s !== 'Saved');
+    this.status();
   }
   glow({ file, first, last }) {
-    if (!this.view || !this.open || this.el.offsetParent === null) return;
+    if (!this.view || !this.open || picture(this.open) || this.dirty || this.el.offsetParent === null) return;
     const same =
       file === this.open ||
       (basename(file) === basename(this.open) &&
@@ -346,10 +428,16 @@ export class Files {
     if (src) this.show(src);
   }
   destroy() {
+    this.dead = true;
+    if (this.sys.beforeCommand === this.before) delete this.sys.beforeCommand;
+    clearTimeout(this.gt);
+    clearTimeout(this.t);
+    for (const m of this.models.values()) {
+      m.flush();
+      m.destroy();
+    }
     this.ro.disconnect();
     this.off.forEach((f) => f());
-    clearTimeout(this.gt);
-    if (this.dirty) this.save();
     this.view?.destroy();
     this.view = null;
   }

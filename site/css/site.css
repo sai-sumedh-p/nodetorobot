@@ -477,6 +477,13 @@ body:not(.at-home) .top nav a:hover {
   border-radius: 18px;
   object-fit: cover;
 }
+.hero-stage.alive {
+  border-radius: 18px;
+  background: linear-gradient(#33363f, #1d1f22);
+}
+.hero-stage.alive img {
+  visibility: hidden;
+}
 .hero-stage canvas {
   position: absolute;
   inset: 0;
@@ -7507,6 +7514,44 @@ html.js #view[data-bench] > .page {
   }
   .made-piece p {
     padding: 4px 0 18px;
+  }
+}
+
+/* Keep the simulator one tap away when the rest of the menu folds. */
+@media (max-width: 1260px) {
+  #top nav {
+    display: flex;
+    margin: 0 0 0 auto;
+  }
+  #top nav a:not([href="/simulator"]) {
+    display: none;
+  }
+  #top .top-end {
+    margin: 0;
+  }
+}
+@media (max-width: 560px) {
+  #top {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+  #top .top-end {
+    gap: 2px;
+  }
+  #top nav a {
+    font-size: 14px;
+    padding-inline: 6px;
+  }
+  #top .logo {
+    gap: 4px;
+  }
+  #top .logo span {
+    font-size: 16px;
+  }
+}
+@media (max-width: 370px) {
+  #top .logo span {
+    display: none;
   }
 }
 

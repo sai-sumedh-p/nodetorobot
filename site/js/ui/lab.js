@@ -7,6 +7,7 @@ import { PyClient } from '../py/client.js';
 import { CppClient } from '../cpp/client.js';
 import { cplusplus, python } from '../core/links.js';
 import { drive, watch } from '../core/drive.js';
+import { available, inlineWindows, simulatorButton } from './terminal-actions.js';
 import { mountTerminal } from './terminal.js';
 import { FramesView, Graph, LogView, PlotView, RobotView } from './views.js';
 
@@ -42,6 +43,7 @@ export class LiveLab {
         return el;
       }),
     );
+    this.panes.hidden = !names.length;
     this.tabs = h('div', { class: 'strip dark', role: 'toolbar', 'aria-label': 'Terminals' });
     this.boxes = h('div', { class: 'lab-terms' });
     this.steps = h(
@@ -91,6 +93,10 @@ export class LiveLab {
           ),
         }),
         this.state,
+        simulatorButton(async () => {
+          await this.open();
+          return this.terms.map((t) => t.tty);
+        }),
         h(
           'button',
           { type: 'button', class: 'mini', onclick: () => this.restart() },
@@ -102,12 +108,7 @@ export class LiveLab {
         'div',
         { class: 'lab-main' },
         this.steps,
-        h(
-          'div',
-          { class: 'lab-right' },
-          names.length ? this.panes : null,
-          h('div', { class: 'term-zone' }, this.tabs, this.boxes),
-        ),
+        h('div', { class: 'lab-right' }, this.panes, h('div', { class: 'term-zone' }, this.tabs, this.boxes)),
       ),
     );
   }
@@ -168,9 +169,17 @@ export class LiveLab {
       await sys.sched.run(900);
       sys.ttys = sys.ttys.filter((x) => x !== t);
     }
+    this.tools = inlineWindows(sys, this.panes, {
+      existing: (name) => this.views.some((v) => v.name === name && !v.el.hidden),
+      visible: (on) => {
+        this.panes.hidden = !on && !this.views.length;
+        this.el.classList.toggle('no-view', this.panes.hidden);
+      },
+    });
     const d = drive(sys, {
       onFrame: (dt) => {
         for (const v of this.views) v.view.frame?.(dt);
+        this.tools.frame(dt);
         this.draw();
       },
     });
@@ -187,6 +196,7 @@ export class LiveLab {
   stop() {
     this.io?.disconnect();
     this.unwatch?.();
+    this.tools?.destroy();
     for (const t of this.terms) t.ui?.dispose();
     for (const v of this.views) v.view?.destroy?.();
     if (this.sys) {
@@ -252,7 +262,25 @@ export class LiveLab {
     this.draw();
   }
 
-  // Runs a command. Whatever is still running in that terminal is stopped first.
+  async another() {
+    const sys = this.sys;
+    const tty = sys.newTty({ cols: 80, rows: 12 });
+    await tty.boot();
+    if (sys !== this.sys) return;
+    const host = h('div', { class: 'term-host' });
+    const el = h('div', { class: 'term' }, host);
+    this.boxes.append(el);
+    const item = { tty, host, el };
+    this.terms.push(item);
+    this.pick(this.terms.length - 1, false);
+    item.ui = await mountTerminal(host, tty, { size: 13.5, label: 'Terminal of the demo' });
+    if (sys !== this.sys) {
+      item.ui.dispose();
+      return;
+    }
+    this.pick(this.terms.length - 1);
+    return tty;
+  }
   async run(n, cmd) {
     await this.open();
     const { sys } = this;
@@ -264,13 +292,7 @@ export class LiveLab {
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       });
     this.pick(n - 1);
-    const { tty } = this.terms[n - 1];
-    for (let i = 0; i < 60 && tty.busy; i++) {
-      if (i % 12 === 0) tty.interrupt();
-      await new Promise((f) => {
-        setTimeout(f, 50);
-      });
-    }
-    if (this.sys === sys && !tty.busy) tty.submit(cmd);
+    const tty = await available(this.terms[n - 1].tty, cmd, () => this.another());
+    if (tty && this.sys === sys && !tty.busy) tty.submit(cmd);
   }
 }

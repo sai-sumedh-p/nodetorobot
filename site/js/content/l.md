@@ -23,7 +23,7 @@ You are the user `kit`, on the computer `laptop`, in the folder `~`. The sign `~
 
 ## See what is here
 
-`ls` lists the things in this folder. In the **Folders** view you can see the same things as a picture, with a marker where you are.
+`ls` lists the things in this folder. In Files you can see the same things as a picture, with a marker where you are.
 
 @do List what is in your home folder.
 @run 1 ls
@@ -51,7 +51,7 @@ drwxr-xr-x 4 kit kit 4096 Dec 24 10:11 robot
 
 ## Go into a folder
 
-`cd` means *change directory*. Give it the name of a folder, and you are in it. Watch the prompt and the marker in the Folders view.
+`cd` means *change directory*. Give it the name of a folder, and you are in it. Watch the prompt and the marker in Files.
 
 @do Go into the folder robot and list what is there.
 @run 1 cd robot

@@ -153,7 +153,7 @@ export function mountHome(part = 'home') {
 
 // ---- hero: a real simulated computer with the robot running ----
 async function hero() {
-  const [{ createMachine }, , { Stage }, { mountTerminal }, { makeParts }] = await Promise.all([
+  const [{ createMachine }, , { Stage }, { smallTerminals }, { makeParts }] = await Promise.all([
     import('../engine/index.js'),
     import('../sim/index.js'),
     import('../kit/stage.js'),
@@ -164,6 +164,7 @@ async function hero() {
   // Whoever scrolls on at once shall not wait for something that is no longer in the window.
   const seen = () => near($('.hero-demo'), '60px').then(calm);
   await seen();
+  const { inlineWindows, available } = await import('./terminal-actions.js');
   const sys = createMachine();
   const bg = sys.newTty({ cols: 100 });
   await bg.boot();
@@ -177,8 +178,27 @@ async function hero() {
     camera: { yaw: 0.62, pitch: 0.42, dist: 1.5 },
   });
   stage.gentle = true;
-  watch($('.hero-stage'), drive(sys, { onFrame: (dt) => stage.render(dt) }));
-  const t = await mountTerminal($('#hero-xterm'), tty, {
+  // Beyond the floor, the living picture is transparent. So the still one behind it goes away as soon as the
+  // robot has been painted, and comes back if the graphics card gives up.
+  const area = $('.hero-stage');
+  let painted = 0;
+  $('#hero-canvas').addEventListener('webglcontextlost', () => {
+    painted = -Infinity;
+    area.classList.remove('alive');
+  });
+  const tools = inlineWindows(sys, area);
+  watch(
+    area,
+    drive(sys, {
+      onFrame: (dt) => {
+        stage.render(dt);
+        tools.frame(dt);
+        if (++painted === 3) area.classList.add('alive');
+      },
+    }),
+  );
+  const bar = $('#hero-term .term-hint');
+  const t = await smallTerminals($('#hero-xterm'), tty, bar, {
     size: innerWidth < 500 ? 12.5 : 14,
     label: 'Live ROS 2 terminal',
   });
@@ -196,29 +216,23 @@ async function hero() {
   let touched = false;
   let auto = false; // the page is typing its own example
   let turn = 0; // only the button pressed last may type
-  const clear = () => {
+  const clear = (tty) => {
     if (tty.pending || tty.search) tty.interrupt();
     tty.input('\x05\x15'); // to the end of the line, then delete all of it
   };
   // Whoever takes over the keyboard gets an empty line, not half of our example.
   const takeOver = () => {
     touched = true;
-    if (auto && !tty.busy) clear();
+    if (auto && !tty.busy) clear(tty);
     auto = false;
   };
   const run = async (cmd) => {
     const mine = ++turn;
     takeOver();
-    if (tty.busy) {
-      tty.interrupt();
-      for (let i = 0; i < 40 && tty.busy; i++)
-        await new Promise((r) => {
-          setTimeout(r, 25);
-        });
-    }
-    if (mine !== turn) return;
-    if (!tty.busy) clear();
-    type(tty, cmd, () => mine === turn, 6);
+    const target = await available(t.tty, cmd, () => t.add());
+    if (!target || mine !== turn) return;
+    if (!target.busy) clear(target);
+    type(target, cmd, () => mine === turn, 6);
     t.focus();
   };
   $('#hero-chips').append(

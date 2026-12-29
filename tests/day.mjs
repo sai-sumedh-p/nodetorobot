@@ -53,7 +53,7 @@ const jobs = {
     await p.goto(home);
     await p.waitForSelector('html.panels', { state: 'attached' });
     check('first visit: the page says what it is', /Learn ROS/.test(await p.locator('.hero h1').innerText()));
-    check('first visit: five entries in the menu', (await p.locator('.top nav a').count()) === 5);
+    check('first visit: six entries in the menu', (await p.locator('.top nav a').count()) === 6);
     const open = () =>
       p.evaluate(() =>
         ['proof', 'own', 'build', 'broken', 'measured']
@@ -69,6 +69,18 @@ const jobs = {
     await p.waitForFunction(() => document.getElementById('proof').hidden);
     check('an old link to a panel opens it', (await open()) === 'broken', await open());
     check('first visit: no error', !p.errors.length, p.errors.join(' | '));
+  },
+  /** Only one robot on the front page, also when somebody looks along the floor. */
+  async twin() {
+    for (const o of [{}, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]) {
+      const p = await visitor(null, o);
+      await p.goto(home);
+      check('front page: a picture is there at once', await p.locator('.hero-stage img').isVisible());
+      await p.locator('.hero-stage canvas').scrollIntoViewIfNeeded();
+      await p.waitForSelector('.hero-stage.alive', { timeout: 30000 });
+      check('front page: and gone when the robot lives', !(await p.locator('.hero-stage img').isVisible()));
+      check('one robot: no error', !p.errors.length, p.errors.join(' | '));
+    }
   },
   /** The robot of the road grows while somebody scrolls. */
   async road() {
