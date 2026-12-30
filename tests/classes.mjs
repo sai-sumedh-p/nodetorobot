@@ -24,6 +24,9 @@ export async function checkClasses({ db, as, server, check }) {
     }
   };
   await migrate(up);
+  await migrate(
+    await readFile(new URL('../supabase/migrations/002_open_classes.sql', import.meta.url), 'utf8'),
+  );
   await (await import('./class-storage.mjs')).measure(db, check);
   const [teacher, other, a, b, guest, duplicate] = Array.from({ length: 6 }, () => randomUUID());
   for (const id of [teacher, other, a, b, guest, duplicate])

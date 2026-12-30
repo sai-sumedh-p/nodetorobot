@@ -368,6 +368,7 @@ function make({ display, back, form }) {
           months: +months.value,
           domain_name: domain.value.trim() || null,
         });
+        await rpc('door', { cid: id, minutes: -1 });
         jump('session/' + id);
       },
       field('Class name', label),
@@ -662,9 +663,10 @@ function admission({ button, form, refresh, onStop }, d, door, roster) {
   const choice = h(
     'select',
     {},
-    option('Only students I approve', 'manual'),
-    option('Students on my list', 'list', door.listed),
+    option('Anyone with the code', 'open', door.always),
     option('Anyone with the code for a short time', 'timed', door.seconds > 0),
+    option('Students on my list', 'list', door.listed),
+    option('Only students I approve', 'manual', !door.always && !door.listed && !door.seconds),
   );
   const detail = h('div', { class: 'cl-admit' });
   const expires = performance.now() + door.seconds * 1000;
@@ -735,6 +737,16 @@ function admission({ button, form, refresh, onStop }, d, door, roster) {
           }
         }),
       );
+    } else if (choice.value === 'open') {
+      fill(
+        detail,
+        door.always
+          ? note('Students type the code, their name and roll number, and start.')
+          : button('Let everyone with the code in', async () => {
+              await rpc('door', { cid, minutes: -1 });
+              refresh();
+            }),
+      );
     } else if (choice.value === 'list') {
       const pasted = h(
         'textarea',
@@ -753,7 +765,9 @@ function admission({ button, form, refresh, onStop }, d, door, roster) {
             refresh();
           },
           field('Roll number and name, one pair per line', pasted),
-          note('Use a comma or tab between them. Unclear matches wait for review.'),
+          note(
+            'Matching students get in at once. Use a comma or tab between number and name. Others wait for you.',
+          ),
         ),
       );
     } else if (choice.value === 'timed') {
@@ -779,7 +793,16 @@ function admission({ button, form, refresh, onStop }, d, door, roster) {
             )
           : note('The class is full. Remove unused requests or students to make room.'),
       );
-    } else fill(detail, note('Each new request waits for your approval in Students.'));
+    } else
+      fill(
+        detail,
+        note('Each new request waits for your approval in Students.'),
+        door.always &&
+          button('Approve each student myself', async () => {
+            await rpc('door', { cid, minutes: 0 });
+            refresh();
+          }),
+      );
   }
   choice.onchange = paint;
   paint();
@@ -787,7 +810,6 @@ function admission({ button, form, refresh, onStop }, d, door, roster) {
     'div',
     { class: 'cl-admit' },
     field('Who may join?', choice),
-    note('A list admits matching names and roll numbers straight away, even when you are away.'),
     d.domain && note('Every option requires a verified Google account at ' + d.domain + '.'),
     detail,
   );
@@ -843,7 +865,7 @@ function share(ctx, d, door, roster) {
                   timeStyle: 'short',
                 }) +
                 '.'
-            : 'Scan the code or open the link. Sign in and request a place.',
+            : 'Scan the code or open the link, sign in, and type your name and roll number.',
         ),
         text,
         row(
@@ -1223,22 +1245,11 @@ async function student(ctx, directory) {
     const learner = input('', { required: true, value: existing?.full_name || '', autoComplete: 'name' });
     const roll = input('', { required: true, maxLength: 32, value: existing?.roll || '' });
     const msg = h('p', { role: 'alert' });
-    const preview = h('div', { class: 'cl-preview' });
-    const update = () =>
-      fill(
-        preview,
-        strong(learner.value || 'Your name'),
-        ' · ',
-        roll.value.toUpperCase() || 'Roll number',
-        note('Your teacher can also see which account you used to join.'),
-      );
-    learner.oninput = roll.oninput = update;
-    update();
     display(
       back('Today', 'today'),
       title('Join a class'),
       form(
-        'Request a place',
+        'Join',
         async () => {
           const state = await rpc('join', {
             letters: code.value,
@@ -1258,17 +1269,19 @@ async function student(ctx, directory) {
             msg.textContent = messages[state];
             return;
           }
-          toast('Request · ' + state);
+          toast(
+            state === 'approved'
+              ? 'You are in. Start with the first task.'
+              : 'Your teacher has to confirm this first.',
+          );
           jump('today');
         },
         field('Class code', code),
         h('div', { class: 'cl-duo' }, field('Full name', learner), field('Roll number', roll)),
-        h('h2', {}, 'What your teacher will see'),
-        preview,
         h(
           'p',
           {},
-          'Your request status and the tasks you open from Today. For each one, your teacher sees when work reaches the server, active minutes, hints, tries and completion. Solve tasks also share program files and terminal commands from that task. Keep private information out of them.',
+          'Your teacher sees your name, roll number and account, and your work on the class tasks: when, how long, hints and tries. For Solve tasks also your programs and commands.',
         ),
         note(
           'Only join a class you know. Teachers can download records. ',

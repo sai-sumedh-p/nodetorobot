@@ -75,7 +75,7 @@ async function gates(db, groups, n) {
 async function run(db, count, n) {
   console.log('Classes', count, 'students each', n);
   await db.exec(setup);
-  for (const path of ['schema', 'migrations/001_classes'])
+  for (const path of ['schema', 'migrations/001_classes', 'migrations/002_open_classes'])
     await db.exec(await readFile('supabase/' + path + '.sql', 'utf8'));
   await db.exec(invoke);
   const size = async () =>

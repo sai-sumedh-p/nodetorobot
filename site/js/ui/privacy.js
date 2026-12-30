@@ -133,7 +133,7 @@ export async function privacy(root) {
       CONFIG.classes && [
         h('h2', {}, 'If you join a class'),
         p(
-          'Classes require sign-in. Your teacher sees your account ID, name, roll number and request. You may join straight away if you match a saved list or your teacher has opened the class for a short time. You can correct or cancel a waiting request on Today. Some classes check your verified Google college domain. Other students cannot see your results.',
+          'Classes require sign-in. Your teacher sees your account ID, name, roll number and request. With the code you usually join straight away. Some teachers use a list or approve each request. You can correct or cancel a waiting request on Today. Some classes check your verified Google college domain. Other students cannot see your results.',
         ),
         p(
           'When you open a task from Today, your teacher sees when work reaches us, completion, active minutes, hints and tries. Solve tasks also send files and commands from that task. Never put secrets in them. Results come from your browser. Important marks need work done in the room.',

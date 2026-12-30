@@ -219,6 +219,39 @@ export async function review({ step, p, origin, login, invoke, shot, click, expe
     );
     return;
   }
+  if (step === 11) {
+    await sign(p);
+    await p.goto(origin + '/teachers#new');
+    await field(p, 'Class name').fill('Simple lab');
+    await p.locator('form.cl-form button[type=submit]').click();
+    await field(p, 'Ready-made session or course').selectOption({ label: 'Topics' });
+    await click(p, 'Save and share');
+    const link = await field(p, 'Class link').inputValue();
+    assert.equal(await field(p, 'Who may join?').inputValue(), 'open');
+    await shot(p, 'open');
+    const q = await fresh(1);
+    await q.goto(link);
+    await q.locator('.classrooms .btn.run').click();
+    await login(q);
+    await field(q, 'Full name').fill('Rover Star');
+    await field(q, 'Roll number').fill('X01');
+    await shot(q, 'join-simple');
+    await click(q, 'Join');
+    await expect(q, 'Topics · 3 left');
+    const letters = link.slice(-6);
+    assert.equal(
+      await invoke(2, 'class_join', { letters, learner: 'Same Roll', number_text: 'x01' }),
+      'waiting',
+    );
+    await field(p, 'Who may join?').selectOption('manual');
+    await click(p, 'Approve each student myself');
+    await p.waitForFunction(() => document.querySelector('.cl-admit select')?.value === 'manual');
+    await field(p, 'Who may join?').selectOption('open');
+    await click(p, 'Let everyone with the code in');
+    await expect(p, 'Students type the code, their name and roll number, and start.');
+    console.log('A new class is open: code, name, roll number, first task. A taken roll waits.');
+    return;
+  }
   if (step === 8 || step === 9) {
     if (step === 9)
       await invoke(0, 'class_session', {
@@ -232,7 +265,7 @@ export async function review({ step, p, origin, login, invoke, shot, click, expe
     await field(q, 'Class code').fill(code);
     await field(q, 'Full name').fill('Rover Star');
     await field(q, 'Roll number').fill('X01');
-    await click(q, 'Request a place');
+    await click(q, 'Join');
     const start = q.locator('.cl-priority');
     const bar = q.locator('.cl-tracking');
     const checkBar = async (n, label) => {
@@ -334,7 +367,7 @@ export async function review({ step, p, origin, login, invoke, shot, click, expe
   }
   if (step === 10) {
     await p.goto(origin + '/privacy');
-    await p.getByText(/you match a saved list/).waitFor();
+    await p.getByText(/With the code you usually join/).waitFor();
     await shot(p, 'privacy');
     const q = await fresh(1);
     await sign(q);
@@ -343,7 +376,7 @@ export async function review({ step, p, origin, login, invoke, shot, click, expe
     await field(q, 'Class code').fill(code);
     await field(q, 'Full name').fill('Test Rover');
     await field(q, 'Roll number').fill('X01');
-    await click(q, 'Request a place');
+    await click(q, 'Join');
     await q.locator('.cl-priority').click();
     await q.locator('.cl-tracking').getByText('Task 1 of 1').waitFor();
     await q.route('**/rest/v1/rpc/class_submit', (r) => r.abort());

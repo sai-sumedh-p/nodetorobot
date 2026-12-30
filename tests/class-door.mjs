@@ -119,5 +119,39 @@ export async function testAdmission({ db, check, one, denied, teacher, other, ma
     '160-member class refuses even with live timer',
     (await join(full, 135)) === 'class full' && (await state(d)).seconds === 0,
   );
-  for (const id of [a, b, c, d]) await manage(teacher, id, 'delete');
+  const [e, free] = await make();
+  for (const person of [null, users[0], other])
+    await denied(
+      'only owner can keep a class open',
+      person,
+      door,
+      [e, -1, null],
+      /permission denied|unavailable/,
+    );
+  const open = await state(e, -1);
+  check('class stays open', open.always && !open.seconds && !open.listed);
+  await burst(free, 60, 'open class');
+  check(
+    'an open class has no countdown of places',
+    (await state(e)).always && (await state(e)).available === 100,
+  );
+  check('a taken roll waits in an open class', (await join(free, 136, 'R60')) === 'waiting');
+  await paste(e, 'Z1,Orbit Finch');
+  check('a list ends the open door', !(await state(e)).always && (await join(free, 137)) === 'waiting');
+  await denied('list must go before opening', teacher, door, [e, -1, null], /Clear/);
+  await manage(teacher, e, 'clear roster');
+  check('clearing the list does not open the class', !(await state(e)).always);
+  await state(e, -1);
+  await state(e, 0);
+  check('closing the open door', !(await state(e)).always && (await join(free, 138)) === 'waiting');
+  await state(e, -1);
+  await manage(teacher, e, 'close');
+  check('a closed class is not open', (await join(free, 139)) === 'wrong code');
+  const [g, college] = await make('orbit.example.invalid');
+  await state(g, -1);
+  check(
+    'college rule holds in an open class',
+    (await join(college, 131)) === 'verified Google account required',
+  );
+  for (const id of [a, b, c, d, e, g]) await manage(teacher, id, 'delete');
 }

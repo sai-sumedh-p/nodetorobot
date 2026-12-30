@@ -21,6 +21,7 @@ create table auth.identities (user_id uuid references auth.users(id), provider t
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claims', true)::json ->> 'sub', '')::uuid $$;`);
 await db.exec(await sql('schema'));
 await db.exec(await sql('migrations/001_classes'));
+await db.exec(await sql('migrations/002_open_classes'));
 const ids = [randomUUID(), randomUUID(), randomUUID()];
 for (const id of ids) await db.query('insert into auth.users(id) values($1)', [id]);
 await db.query('insert into classroom.teachers values($1)', [ids[0]]);
@@ -243,6 +244,8 @@ try {
     await expect(p, 'Students');
     const cid = (await invoke(0, 'class_directory')).owned[0].id;
     const code = link.slice(-6);
+    assert.equal((await invoke(0, 'class_door', { cid })).always, true, 'a new class is open');
+    await invoke(0, 'class_door', { cid, minutes: 0 });
     const sid = (await invoke(0, 'class_board', { cid, sid: null, known: {} })).meta.sessions[0].id;
     const join = (who, learner, number_text) =>
       invoke(who, 'class_join', { letters: code, learner, number_text });
@@ -321,10 +324,10 @@ try {
       await field(q, 'Roll number').fill('C05');
       await shot(q, 'join');
       await field(q, 'Class code').fill(code === 'ZZZZZZ' ? 'AAAAAA' : 'ZZZZZZ');
-      await click(q, 'Request a place');
+      await click(q, 'Join');
       await q.getByText(/That code is wrong/).waitFor();
       await field(q, 'Class code').fill(code);
-      await click(q, 'Request a place');
+      await click(q, 'Join');
       await expect(q, 'Waiting for approval');
       await click(q, 'Correct or cancel request');
       await shot(q, 'waiting');
@@ -337,7 +340,7 @@ try {
       await q.goto(link);
       await field(q, 'Full name').fill('Orbit Moon');
       await field(q, 'Roll number').fill('C06');
-      await click(q, 'Request a place');
+      await click(q, 'Join');
       await expect(q, 'Waiting for approval');
       await p.goto(origin + '/teachers#people/' + cid);
       await click(p, 'Paste roll numbers and names');
