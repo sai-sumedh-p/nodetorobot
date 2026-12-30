@@ -504,7 +504,7 @@ begin
     where what in ('join','class_join') and at>now()-interval '1 hour';
   if total>=600 or local_count>=400 then return null; end if;
   if ticket is null then
-    if ordinary>=80 then return null; end if;
+    if ordinary>=300 then return null; end if;
   else
     select c.id into cid from public.classes c join classroom.signup_windows w on w.class_id=c.id
       where w.fingerprint=sha256(uuid_send(ticket)) and not c.closed and c.expires_at>clock_timestamp()

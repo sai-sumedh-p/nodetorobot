@@ -154,8 +154,8 @@ export async function signupChecks({
   for (let i = 0; i < 81; i++)
     normal.push(await post(undefined, { classCode: 'ABCDEF', teacher: true, limit: 10000 }));
   check(
-    'ordinary signup limit remains 80',
-    normal.slice(0, 80).every((s) => s === 200) && normal[80] === 429,
+    'a whole lecture hall can sign up without a link',
+    normal.every((s) => s === 200),
   );
   check(
     'existing recovery limits preserved',
@@ -168,7 +168,7 @@ export async function signupChecks({
   ).rows;
   check(
     'one network tag, rejected attempts still rate limited',
-    usage.length === 1 && usage[0].n === 242 && /^[0-9a-f]{32}$/.test(usage[0].who),
+    usage.length === 1 && usage[0].n === 243 && /^[0-9a-f]{32}$/.test(usage[0].who),
   );
   const extra = await open(teacher, cid, 20);
   const fill = async (n, who) =>
@@ -176,10 +176,18 @@ export async function signupChecks({
       "insert into private.knocks(who,what) select $1,'class_join' from generate_series(1,$2::integer)",
       [who, n],
     );
-  await fill(158, usage[0].who);
+  await fill(157, usage[0].who);
   check('combined network cap 400', (await post(extra)) === 429);
   await fill(200, 'f'.repeat(32));
   check('global cap 600', !(await reserve('e'.repeat(32), extra)) && !(await reserve('d'.repeat(32), null)));
+  await db.exec("update private.knocks set at=now()-interval '61 minutes'");
+  await db.query("insert into private.knocks(who,what) select $1,'join' from generate_series(1,299)", [
+    'c'.repeat(32),
+  ]);
+  check(
+    'ordinary signup limit is 300 for one network',
+    (await reserve('c'.repeat(32), null)) && !(await reserve('c'.repeat(32), null)),
+  );
   await db.exec("update private.knocks set at=now()-interval '61 minutes'");
   await manage(teacher, cid, 'close signup');
   check(

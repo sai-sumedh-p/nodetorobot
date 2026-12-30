@@ -2,7 +2,7 @@
 // The first part lets people sign in and find their progress on every device. The
 // rules of that database are in supabase/schema.sql.
 export const CONFIG = {
-  classes: false, // Enable after applying the class migration and configuring accounts.
+  classes: true, // The pages for teachers and their classes. They need supabase/migrations/001_classes.sql.
   supabase: {
     url: 'https://wthuidnepyxtwhnjxvec.supabase.co', // https://your-project.supabase.co
     key: 'sb_publishable_aKD-so8vOM4r7Lsjgpk4Ig_SDK6LeH9', // the publishable key. It may be public.
