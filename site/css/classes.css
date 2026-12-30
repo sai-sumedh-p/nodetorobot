@@ -284,6 +284,8 @@
   content: "✓ ";
   font-weight: 900;
 }
+.cl-Needs,
+.cl-Revise,
 .cl-Working {
   color: var(--run-deep);
   background: var(--run-soft);
@@ -557,4 +559,107 @@
   .cl-visitor .row {
     gap: 8px;
   }
+}
+
+/* Teacher questions and their workbench lesson */
+.own-builder,
+.own-list,
+.own-list > div,
+.own-work,
+.own-work label,
+.own-checks,
+.own-checks li {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.own-builder {
+  max-width: 800px;
+  gap: 22px;
+}
+.own-list,
+.own-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.own-list > * {
+  border-top: 1px solid var(--line);
+  padding-block: 14px;
+}
+.own-list .row {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.own-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+.own-builder .row select {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.cl-body .own-builder textarea.own-source {
+  font: 14px/1.55 var(--mono);
+}
+.own-builder .cl-fold[open] > *:not(summary) {
+  margin-block: 12px;
+}
+.own-builder .cl-fold input[type="file"] {
+  max-width: 100%;
+  min-width: 0;
+}
+.own-work {
+  padding: 0 0 24px;
+  overflow-wrap: anywhere;
+  font: 500 15px/1.55 var(--body);
+}
+.cl-detail .own-response {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--body);
+  font-size: 16px;
+}
+.cl-question-text {
+  white-space: pre-wrap;
+  font-size: 16px;
+}
+.own-work .row {
+  justify-content: space-between;
+}
+.own-checks li {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  gap: 3px;
+}
+.own-checks li span {
+  color: var(--ink);
+  font-weight: 500;
+}
+.own-work textarea {
+  background: var(--raise);
+  color: var(--ink);
+  font: inherit;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--mute);
+  border-radius: 8px;
+}
+.own-work p,
+.own-work h2 {
+  margin: 0;
+}
+.own-status {
+  font-weight: 750;
+}
+.own-work .cl-status {
+  display: block;
+}
+.lesson:has(.own-work) .lesson-head {
+  overflow-wrap: anywhere;
+}
+.bench:has(.own-work) .bench-bar .side-toggle[aria-expanded="true"] {
+  color: var(--run);
 }

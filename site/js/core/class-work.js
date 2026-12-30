@@ -64,6 +64,10 @@ addEventListener('online', () => {
   schedule();
 });
 export async function startAssignment(m, s, item, route, journey, replace = false) {
+  const question = item.startsWith('solve/own-')
+    ? await account.classroom('question', { cid: journey.cid, item })
+    : null;
+  let previousAnswer;
   const prior = m.results.find((r) => r.session_id === s.id && r.task === item);
   const data = {
     mid: m.id,
@@ -79,6 +83,7 @@ export async function startAssignment(m, s, item, route, journey, replace = fals
   };
   if (prior && item.startsWith('solve/')) {
     const previous = await account.classroom('inspect', { mid: m.id, sid: s.id, item });
+    previousAnswer = previous?.answer;
     if (previous?.program) data.source_text = previous.program;
     if (previous?.commands) data.lines = previous.commands;
   }
@@ -87,7 +92,10 @@ export async function startAssignment(m, s, item, route, journey, replace = fals
   if (old?.done || old?.error) throw Error('This attempt is still in Today. Review its status first.');
   data.attempts++;
   localStorage.setItem(storageKey(data), JSON.stringify(data));
-  sessionStorage.setItem(slot, JSON.stringify({ owner: account.user.id, data, route, journey }));
+  sessionStorage.setItem(
+    slot,
+    JSON.stringify({ owner: account.user.id, data, route, journey, question, previousAnswer }),
+  );
   schedule();
   if (replace) history.replaceState({}, '', pathOf(route));
   go('#' + route);
@@ -105,15 +113,16 @@ function evidence(data, S) {
   const lines = commands.slice(-80);
   const source = files.map(([p, v]) => '# ' + p + '\n' + (typeof v === 'string' ? v : v.d)).join('\n\n');
   const bytes = (x) => enc.encode(x).length;
+  const budget = 20000 - bytes(data.answer || '');
   let shortened = commands.length > 80;
   while (
     lines.length &&
-    bytes(JSON.stringify(lines)) > Math.min(6000, Math.max(512, 20000 - bytes(source)))
+    bytes(JSON.stringify(lines)) > Math.min(6000, Math.max(512, budget - bytes(source)))
   ) {
     lines.shift();
     shortened = true;
   }
-  const limit = 20000 - bytes(JSON.stringify(lines));
+  const limit = budget - bytes(JSON.stringify(lines));
   let text = source;
   if (bytes(text) > limit) {
     text = new TextDecoder().decode(enc.encode(text).slice(0, limit - 4));
@@ -127,7 +136,7 @@ function evidence(data, S) {
 export async function track(route, box) {
   const task = JSON.parse(sessionStorage.getItem(slot) || 'null');
   if (!task) return;
-  if (task.route !== route && route.split('/')[0] !== 'sandbox') {
+  if (task.route !== route && (route.split('/')[0] !== 'sandbox' || route.startsWith('sandbox/own/'))) {
     sessionStorage.removeItem(slot);
     return;
   }
@@ -223,6 +232,7 @@ export async function track(route, box) {
       return;
     }
     step.done = true;
+    if (data.answer) step.waiting = true;
     forward.textContent = next ? 'Next · ' + next.title : 'My class';
     forward.className = 'btn run';
     const outstanding = pending().filter((r) => r.sid === data.sid && r.mid === data.mid);
@@ -231,9 +241,13 @@ export async function track(route, box) {
       ? 'Check My class for a submission problem.'
       : outstanding.length
         ? 'Done · saved on this device'
-        : all
-          ? 'All done. Your teacher can see it.'
-          : 'Done';
+        : data.answer
+          ? 'Sent for teacher review'
+          : all && steps.some((x) => x.waiting)
+            ? 'Work sent. Waiting for teacher review.'
+            : all
+              ? 'All done. Your teacher can see it.'
+              : 'Done';
     label.textContent = status;
     if (dialogLabel) dialogLabel.textContent = status;
   }
@@ -306,6 +320,7 @@ export async function track(route, box) {
     if (kind === 'answer') answered = true;
     if (kind === 'finish' || (reading && answered && data.seconds >= 30)) {
       data.done = true;
+      if (S?.shortAnswer) data.answer = S.shortAnswer;
       if (data.item.startsWith('solve/') && S) evidence(data, S);
     }
     update();

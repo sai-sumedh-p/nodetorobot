@@ -24,9 +24,13 @@ export async function checkClasses({ db, as, server, check }) {
     }
   };
   await migrate(up);
-  await migrate(
-    await readFile(new URL('../supabase/migrations/002_open_classes.sql', import.meta.url), 'utf8'),
-  );
+  const later = async () => {
+    for (const step of ['002_open_classes', '003_assignments'])
+      await migrate(
+        await readFile(new URL('../supabase/migrations/' + step + '.sql', import.meta.url), 'utf8'),
+      );
+  };
+  await later();
   await (await import('./class-storage.mjs')).measure(db, check);
   const [teacher, other, a, b, guest, duplicate] = Array.from({ length: 6 }, () => randomUUID());
   for (const id of [teacher, other, a, b, guest, duplicate])
@@ -60,8 +64,8 @@ export async function checkClasses({ db, as, server, check }) {
     where c.relkind='r' and (s.nspname='classroom' or (s.nspname='public' and
       c.relname in ('classes','class_sessions','class_members','class_results','class_reopens')))`);
   check(
-    'row security active on all thirteen new tables',
-    policyState.rows[0].n === 13 && policyState.rows[0].locked,
+    'row security active on all fourteen new tables',
+    policyState.rows[0].n === 14 && policyState.rows[0].locked,
   );
   check(
     'no privileged class functions in the public API',
@@ -480,6 +484,9 @@ export async function checkClasses({ db, as, server, check }) {
   await (
     await import('./class-door.mjs')
   ).testAdmission({ db, check, run, one, denied, teacher, other, manage });
+  await (
+    await import('./own-database.mjs')
+  ).questions({ db, check, one, run, denied, teacher, other, manage });
   await run(a, 'select public.class_leave($1)', [cid]);
   await noTask('leaving immediately stops writes', a, am, sid);
   check('leaving immediately stops reads', !(await work(a)).length);
@@ -585,6 +592,7 @@ export async function checkClasses({ db, as, server, check }) {
     (await run(a, 'select * from public.progress')).length === 1 && (await count('public.reports')) > 0,
   );
   await migrate(up);
+  await later();
   check('clean reapply initializes a single timer', (await count('classroom.maintenance')) === 1);
   await migrate(down);
 }

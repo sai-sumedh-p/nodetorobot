@@ -65,7 +65,12 @@ const PAGES = {
 /** Pages with terminals: levels, drills, challenges, programs and the sandbox. */
 const atBench = (id, title) => [
   title,
-  () => import('./ui/bench.js').then((m) => (root, rest) => m.bench(root, id, null, rest)),
+  () =>
+    import('./ui/bench.js').then((m) => async (root, rest) => {
+      if (CONFIG.classes && id === 'sandbox' && rest.startsWith('own/'))
+        return (await import('./ui/attempt.js')).attempt(root, rest.slice(4), m.bench);
+      return m.bench(root, id, null, rest);
+    }),
   'bench',
 ];
 

@@ -57,6 +57,7 @@ const ALL = [
   T('exam programs 2', 'exam', 'square', 'base', 'interface', 'fibonacci'),
   ...[1, 2, 3].map((i) => T(`beginners' mistakes ${i}`, 'exam', `mistakes:${i}/3`)),
   T('exam facts', 'exam', 'facts'),
+  T('assignment checks', 'own-checks'),
   T('exercises 1', 'exercises', 'three'),
   T('exercises 2', 'exercises', 'report', 'inspect'),
   T('exercises 3', 'exercises', 'decide', 'hard'),

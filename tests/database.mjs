@@ -36,7 +36,8 @@ create table auth.identities (user_id uuid references auth.users(id) on delete c
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claims', true)::json ->> 'sub', '')::uuid $$; grant execute on function auth.uid() to anon, authenticated;`);
 const sql = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
 // Also start from a completely empty app database in the reverse installation order.
-await db.exec(await readFile(new URL('../supabase/migrations/001_classes.sql', import.meta.url), 'utf8'));
+for (const step of ['001_classes', '002_open_classes', '003_assignments'])
+  await db.exec(await readFile(new URL('../supabase/migrations/' + step + '.sql', import.meta.url), 'utf8'));
 await db.exec(sql);
 await db.exec('set role anon; select public.awake(); reset role');
 check(

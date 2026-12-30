@@ -1,5 +1,6 @@
 // The referees of the challenges. Each one sets a scene, watches a run and
 // gives a score. The scene changes a little with every run.
+import { separation } from './geometry-checks.js';
 import { clamp, normAngle, yawQuat } from '../engine/util.js';
 import { RADIUS, Robot } from '../sim/robot.js';
 import { lean } from '../sim/physics.js';
@@ -72,7 +73,7 @@ const race = {
       if (c.now - (k.touch ?? -1e9) > 1000) k.hits++;
       k.touch = c.now;
     }
-    if (Math.hypot(r.x - g[0], r.y - g[1]) < 0.25) {
+    if (separation(r, g[0], g[1]) < 0.25) {
       k.at++;
       k.draw();
     }
@@ -306,7 +307,7 @@ const radio = {
     const r = c.robot;
     const g = LOOP[k.at];
     const d = normAngle(Math.atan2(g[1] - r.y, g[0] - r.x) - r.yaw);
-    if (Math.hypot(g[0] - r.x, g[1] - r.y) < 0.2) k.at = (k.at + 1) % LOOP.length;
+    if (separation(r, g[0], g[1]) < 0.2) k.at = (k.at + 1) % LOOP.length;
     r.drive(Math.abs(d) < 0.5 ? 0.45 : 0.05, clamp(2.5 * d, -1.8, 1.8));
     const far = c.pubs('/scan_far');
     if (

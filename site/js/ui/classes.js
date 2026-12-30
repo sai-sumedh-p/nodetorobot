@@ -63,6 +63,22 @@ async function items() {
       }),
   );
 }
+const sessionKey = (d, sid) => 'nodetorobot.session.' + account.user.id + '.' + d.id + '.' + (sid || '');
+function questions(d) {
+  for (const [key, title] of Object.entries(d.questions || {})) {
+    const id = taskId(key);
+    catalog.set(id, {
+      id,
+      title,
+      group: 2,
+      key,
+      kind: 'Your assignment',
+      words: title.toLowerCase(),
+      href: '#sandbox/own/' + id,
+      own: true,
+    });
+  }
+}
 const taskId = (t) => t.slice(t.indexOf('/') + 1);
 const name = (t) => catalog.get(taskId(t))?.title || taskId(t);
 const getBoard = async (cid, sid = null, last = null) => {
@@ -235,6 +251,9 @@ export async function classes(root, part) {
     const data = await getBoard(cid, screen === 'archive' ? null : sid || null);
     if (!alive) return;
     if (!data.teacher) return jump('today');
+    questions(data);
+    if (screen === 'question' && !data.closed)
+      return (await import('./questions.js')).builder(ctx, data, sessionKey(data, sid));
     if (screen === 'session') return session(ctx, data);
     if (screen === 'share') {
       const door = data.closed ? null : await rpc('door', { cid });
@@ -482,7 +501,10 @@ async function archive(ctx, d) {
         .filter((r) => r.member_id === m.id)
         .map((r) => ({ ...r, history: x.history.filter((a) => same(r, a)) })),
     }));
-    return results({ ...ctx, sid: session }, { ...d, sessions: x.sessions, members, archive: true });
+    return results(
+      { ...ctx, sid: session },
+      { ...d, sessions: x.sessions, members, archive: true, specs: x.questions },
+    );
   }
   ctx.display(
     ctx.back(d.title, 'class/' + d.id),
@@ -552,10 +574,29 @@ function overview(ctx, d) {
 }
 function session({ display, back, form, button, sid }, d) {
   const original = d.sessions.find((s) => s.id === sid);
-  const chosen = new Set(original?.tasks || []);
+  const key = sessionKey(d, sid);
+  const draft = JSON.parse(sessionStorage.getItem(key) || 'null');
+  const chosen = new Set(draft?.items || original?.tasks || []);
   const label = input('Monday topics', { required: true, value: original?.title || '' });
   const opening = input('', { type: 'datetime-local' }),
     closing = input('', { type: 'datetime-local' });
+  if (draft) {
+    label.value = draft.label || '';
+    opening.value = draft.opening || '';
+    closing.value = draft.closing || '';
+  }
+  function writeQuestion() {
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({
+        label: label.value,
+        items: [...chosen],
+        opening: opening.value,
+        closing: closing.value,
+      }),
+    );
+    jump('question/' + d.id + (sid ? '/' + sid : ''));
+  }
   const stock = h(
     'select',
     {},
@@ -569,7 +610,11 @@ function session({ display, back, form, button, sid }, d) {
     const list = h('div', { class: 'cl-picks' });
     function show() {
       const found = Array.from(catalog.values()).filter(
-        (t) => t.group === i && t.words.includes(q.value.toLowerCase()) && !chosen.has(t.key),
+        (t) =>
+          (!t.own || Object.hasOwn(d.questions || {}, t.key)) &&
+          t.group === i &&
+          t.words.includes(q.value.toLowerCase()) &&
+          !chosen.has(t.key),
       );
       fill(
         sel,
@@ -602,7 +647,18 @@ function session({ display, back, form, button, sid }, d) {
       sel.focus();
     };
     show();
-    return { show, el: h('section', {}, h('h2', {}, group), q, sel, list) };
+    return {
+      show,
+      el: h(
+        'section',
+        {},
+        h('h2', {}, group),
+        i === 2 && button('Write an assignment', writeQuestion, 'link'),
+        q,
+        sel,
+        list,
+      ),
+    };
   });
   stock.onchange = () => {
     if (!stock.value) return;
@@ -635,6 +691,7 @@ function session({ display, back, form, button, sid }, d) {
           opening: iso(opening),
           closing: iso(closing),
         });
+        sessionStorage.removeItem(key);
         jump('share/' + d.id);
       },
       h(
@@ -989,7 +1046,16 @@ function people(ctx, d, roster, ready) {
   );
 }
 const mark = (m, s, t) => m.results.find((r) => r.session_id === s.id && r.task === t);
-const state = (r) => (r?.finished_at ? 'Done' : r ? 'Working' : 'Not started');
+const state = (r) =>
+  r?.finished_at
+    ? 'Done'
+    : r?.review === 'waiting'
+      ? 'Needs marking'
+      : r?.review === 'revise'
+        ? 'Revise'
+        : r
+          ? 'Working'
+          : 'Not started';
 const mins = (r) => Math.round((r?.active_seconds || 0) / 6) / 10;
 function downloadTable(members, s) {
   // Quoting alone does not prevent spreadsheet formulas.
@@ -1060,6 +1126,17 @@ function results(ctx, d) {
   const dialog = h('dialog', { class: 'sheet cl-detail', 'aria-labelledby': 'cl-person' });
   async function detail(m, t) {
     const r = d.demo || d.archive ? mark(m, s, t) : await rpc('inspect', { mid: m.id, sid: s.id, item: t });
+    const q = t.startsWith('solve/own-')
+      ? d.archive
+        ? d.specs?.[t]
+        : await rpc('question', { cid: d.id, item: t })
+      : null;
+    const markAnswer = async (accepted) => {
+      await rpc('review', { mid: m.id, sid: s.id, item: t, version: r.revision, accepted });
+      dialog.close();
+      toast(accepted ? 'Marked done.' : 'Returned for revision.');
+      refresh();
+    };
     const reopen = async () => {
       await rpc('reopen', { mid: m.id, sid: s.id, item: t });
       dialog.close();
@@ -1074,6 +1151,19 @@ function results(ctx, d) {
       ),
       note(m.roll + ' · ' + name(t)),
       h('h3', {}, state(r)),
+      q && [
+        strong('Task'),
+        h('p', { class: 'cl-question-text' }, q.task),
+        q.checks.filter((c) => c.kind === 'answer').map((c) => strong(c.prompt)),
+      ],
+      r?.answer && [note('Submitted ' + time(r.submitted_at)), h('pre', { class: 'own-response' }, r.answer)],
+      r?.review === 'waiting' &&
+        !d.archive &&
+        !d.demo &&
+        row(
+          button('Mark done', () => markAnswer(true), 'btn run'),
+          button('Ask for revision', () => markAnswer(false)),
+        ),
       r &&
         h(
           'dl',
@@ -1281,7 +1371,7 @@ async function student(ctx, directory) {
         h(
           'p',
           {},
-          'Your teacher sees your name, roll number and account, and your work on the class tasks: when, how long, hints and tries. For Solve tasks also your programs and commands.',
+          'Your teacher sees your name, roll number and account, and your work on the class tasks: when, how long, hints and tries. For Solve tasks also your programs, commands and written answers.',
         ),
         note(
           'Only join a class you know. Teachers can download records. ',
@@ -1392,6 +1482,7 @@ async function student(ctx, directory) {
   list.textContent = 'Checking your tasks…';
   catalog ??= await items();
   const boards = await Promise.all(memberships.map((m) => getBoard(m.class_id)));
+  for (const d of boards) questions(d);
   const focus = { available: true };
   if (alive)
     fill(
@@ -1420,18 +1511,20 @@ function today(ctx, d, focus) {
         route: it?.key === item ? it.href.slice(1) : null,
         title: name(item),
         closed: !!closed,
-        done: !!(r?.finished_at || queued?.done),
+        waiting: r?.review === 'waiting' || !!queued?.answer,
+        done: !!(r?.finished_at || queued?.done || r?.review === 'waiting'),
         prior: r,
       };
     });
     const remaining = steps.filter((t) => !t.done).length;
+    const waiting = steps.filter((t) => t.waiting).length;
     const next = focus.available && steps.find((t) => !t.done && !t.closed && t.route);
     if (next) focus.available = false;
-    const open = (t) => startAssignment(m, s, t.item, t.route, { title: s.title, steps });
+    const open = (t) => startAssignment(m, s, t.item, t.route, { title: s.title, cid: d.id, steps });
     return h(
       'section',
       {},
-      h('h3', {}, s.title + ' · ' + remaining + ' left'),
+      h('h3', {}, s.title + ' · ' + remaining + ' left' + (waiting ? ' · ' + waiting + ' for review' : '')),
       s.closes_at && note('Due ' + time(s.closes_at)),
       next && button('Next · ' + next.title, () => open(next), 'btn run big cl-priority'),
       sections.map((group) => {
@@ -1445,18 +1538,25 @@ function today(ctx, d, focus) {
             const step = steps.find((x) => x.item === t),
               r = step.prior;
             return line(
-              strong(name(t)),
-              r?.finished_at
-                ? h('span', { class: 'cl-check' }, '✓ Done')
-                : step.done
-                  ? 'Waiting to send'
-                  : step.closed
-                    ? 'Closed'
-                    : !step.route
-                      ? 'Task unavailable'
-                      : step === next
-                        ? h('strong', {}, 'Up next')
-                        : button(r ? 'Continue' : 'Start', () => open(step), 'btn ghost small'),
+              h(
+                'div',
+                {},
+                strong(name(t)),
+                r?.review === 'revise' && note('Your teacher asked for a revision.'),
+              ),
+              r?.review === 'waiting'
+                ? h('span', { class: 'cl-pending' }, 'Waiting for teacher review')
+                : r?.finished_at
+                  ? h('span', { class: 'cl-check' }, '✓ Done')
+                  : step.done
+                    ? 'Waiting to send'
+                    : step.closed
+                      ? 'Closed'
+                      : !step.route
+                        ? 'Task unavailable'
+                        : step === next
+                          ? h('strong', {}, 'Up next')
+                          : button(r ? 'Continue' : 'Start', () => open(step), 'btn ghost small'),
             );
           }),
         );

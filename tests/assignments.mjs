@@ -98,16 +98,16 @@ rosidl_generate_interfaces(\${PROJECT_NAME} "srv/SetSpeed.srv")
 ament_package()
 `;
 
-export async function check({ fresh, work }) {
-  for (const task of process.env.ASSIGNMENT?.split(',') || ['python', 'cpp', 'service']) {
-    const p = await fresh();
+export async function check({ fresh, work, assigned, tasks }) {
+  for (const task of tasks || process.env.ASSIGNMENT?.split(',') || ['python', 'cpp', 'service']) {
+    const p = await (assigned ? fresh(task) : fresh());
     p.setDefaultTimeout(35000);
     const isCpp = task === 'cpp',
       service = task === 'service';
     console.log('Starting', task);
     try {
       const { $, btn, term, edit, enterName, read } = await work(p);
-      await btn('Dismiss tip').click();
+      if (!assigned) await btn('Dismiss tip').click();
       assert(!/\bfalse\b/.test(await $('.term-zone .strip').innerText()));
       const log = async (i) =>
         p.evaluate((i) => {
@@ -165,7 +165,7 @@ export async function check({ fresh, work }) {
           (service ? ' motion_interfaces' : ''),
         true,
       );
-      await btn('Files').click();
+      if (!(await $('.workspace-files').isVisible())) await btn('Files').click();
       if (service) {
         await create(
           'motion_interfaces/srv/SetSpeed.srv',
@@ -296,7 +296,8 @@ export async function check({ fresh, work }) {
       }
       await measure(1, 0.5);
       await $('.term-tab .tab').nth(1).click();
-      await p.screenshot({ path: 'pictures/assignment-' + task + '-1366-light.png' });
+      if (assigned) await assigned(p, task);
+      else await p.screenshot({ path: 'pictures/assignment-' + task + '-1366-light.png' });
       console.log('PASS', task);
     } catch (e) {
       console.log(
@@ -304,7 +305,9 @@ export async function check({ fresh, work }) {
           document.querySelector('.bench')?.bench.S.ttys.map((t) => [t.title, t.log.at(-1)?.out.slice(-750)]),
         ),
       );
-      await p.screenshot({ path: 'evidence/assignment-' + task + '-failure.png' });
+      await p.screenshot({
+        path: 'evidence/' + (assigned ? 'd-example-' : 'assignment-') + task + '-failure.png',
+      });
       throw e;
     } finally {
       await p.context().close();

@@ -136,7 +136,7 @@ export async function privacy(root) {
           'Classes require sign-in. Your teacher sees your account ID, name, roll number and request. With the code you usually join straight away. Some teachers use a list or approve each request. You can correct or cancel a waiting request on Today. Some classes check your verified Google college domain. Other students cannot see your results.',
         ),
         p(
-          'When you open a task from Today, your teacher sees when work reaches us, completion, active minutes, hints and tries. Solve tasks also send files and commands from that task. Never put secrets in them. Results come from your browser. Important marks need work done in the room.',
+          'When you open a task from Today, your teacher sees when work reaches us, completion, active minutes, hints and tries. Solve tasks also send files, commands and any written answer from that task. Your teacher can mark an answer or ask for a revision. Drafts may stay in this browser. On a shared computer, use a separate browser profile and remove it when all work has been sent. Keep secrets out of your work. Results come from your browser. Important marks need work done in the room.',
         ),
         p(
           'If the connection drops, results wait in this browser. Sign back in with the same account to send them. Check Today before clearing this browser. On a shared computer, sign out and delete local work after sending it.',

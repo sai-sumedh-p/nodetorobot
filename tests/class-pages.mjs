@@ -10,7 +10,8 @@ const from = (dir) => createRequire(process.cwd() + '/out/' + dir + '/x.js');
 const { PGlite } = from('class-db')('@electric-sql/pglite');
 const { chromium, firefox } = from('pw')('playwright');
 const mode = process.argv[2],
-  ff = mode === 'firefox';
+  ff = mode === 'firefox' || mode === 'own-firefox';
+const own = mode?.startsWith('own');
 const repair = mode?.startsWith('repair');
 const preview = mode === 'preview' || mode === 'preview-check';
 const db = new PGlite();
@@ -22,6 +23,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 await db.exec(await sql('schema'));
 await db.exec(await sql('migrations/001_classes'));
 await db.exec(await sql('migrations/002_open_classes'));
+await db.exec(await sql('migrations/003_assignments'));
 const ids = [randomUUID(), randomUUID(), randomUUID()];
 for (const id of ids) await db.query('insert into auth.users(id) values($1)', [id]);
 await db.query('insert into classroom.teachers values($1)', [ids[0]]);
@@ -121,10 +123,10 @@ async function login(page) {
   await page.locator('dialog button[type=submit]').click();
 }
 async function shot(page, id) {
-  if (mode !== 'pictures' && !repair) return;
+  if (mode !== 'pictures' && !repair && !(own && !ff)) return;
   await page.evaluate(() => document.fonts.ready);
   const hide = await page.addStyleTag({ content: '#toasts{display:none!important}' });
-  if (['session', 'today', 'results', 'share', 'home'].includes(id)) {
+  if (own || ['session', 'today', 'results', 'share', 'home'].includes(id)) {
     for (const width of [768, 1920, 2560]) {
       await page.setViewportSize({ width, height: 900 });
       assert.ok(
@@ -138,9 +140,30 @@ async function shot(page, id) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
       await page.emulateMedia({ colorScheme: theme });
       await page.evaluate(() => window.scrollTo(0, 0));
+      if (own && width === 1366 && (await page.locator('.own-work').count())) {
+        const contrast = await page.locator('.bench-bar .side-toggle').evaluate((button) => {
+          const style = getComputedStyle(button);
+          const light = (color) =>
+            color
+              .match(/\d+/g)
+              .slice(0, 3)
+              .reduce((sum, v, i) => {
+                const channel = Number(v) / 255;
+                return (
+                  sum +
+                  [0.2126, 0.7152, 0.0722][i] *
+                    (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+                );
+              }, 0);
+          const a = light(style.color),
+            b = light(style.backgroundColor);
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        });
+        assert.ok(contrast >= 4.5, 'Lesson button contrast ' + contrast);
+      }
       await page.screenshot({
         path:
-          (repair ? 'pictures/classes-part3/' : 'pictures/classes/') +
+          (own ? 'pictures/assignments/' : repair ? 'pictures/classes-part3/' : 'pictures/classes/') +
           id +
           '-' +
           width +
@@ -179,7 +202,11 @@ try {
   );
   console.log('Isolated', browser.version(), mode);
   p = await fresh(0);
-  if (repair) {
+  if (own) {
+    await (
+      await import('./own-pages.mjs')
+    ).walk({ mode, p, origin, login, invoke, shot, click, expect, field, fresh });
+  } else if (repair) {
     await (
       await import('./class-repairs.mjs')
     ).review({
@@ -505,7 +532,8 @@ try {
   assert.deepEqual(errors, []);
   console.log('All class page checks passed');
 } catch (e) {
-  for (const page of all) console.log((await page.locator('body').innerText()).slice(0, 550));
+  for (const page of all)
+    if (!page.isClosed()) console.log((await page.locator('body').innerText()).slice(0, 550));
   throw e;
 } finally {
   await browser?.close();

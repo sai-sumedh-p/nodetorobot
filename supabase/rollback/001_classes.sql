@@ -21,11 +21,14 @@ drop function public.class_approve_list(uuid,text), public.class_create(text,int
   public.class_manage(uuid,text,uuid), public.class_leave(uuid),
   public.class_reopen(uuid,uuid,text), public.class_result(uuid,uuid,text,boolean,integer,integer,integer,text,text[],integer),
   public.class_link(uuid,integer,integer), public.class_signup(text,uuid), public.class_release(uuid);
-drop table classroom.archives,classroom.receipts,classroom.roster,public.class_reopens,public.class_results,public.class_members,public.class_sessions,classroom.signup_holds,classroom.signup_windows,public.classes;
+drop function classroom.save_question(uuid,jsonb),public.class_save_question(uuid,jsonb),
+  classroom.question(uuid,text),public.class_question(uuid,text),classroom.review(uuid,uuid,text,integer,boolean),
+  public.class_review(uuid,uuid,text,integer,boolean),classroom.valid_question(jsonb);
+drop table classroom.assignments,classroom.archives,classroom.receipts,classroom.roster,public.class_reopens,public.class_results,public.class_members,public.class_sessions,classroom.signup_holds,classroom.signup_windows,public.classes;
 drop function classroom.own_request(uuid), classroom.owns(uuid), classroom.seat(uuid), classroom.eligible(uuid,uuid), classroom.approve_list(uuid,text), classroom.make_class(text,integer,text),
   classroom.code_for(uuid), classroom.add_session(uuid,text,text[],timestamptz,timestamptz),
   classroom.request_seat(text,text,text), classroom.manage(uuid,text,uuid), classroom.leave_class(uuid),
-  classroom.reopen(uuid,uuid,text), classroom.record_result(uuid,uuid,text,boolean,integer,integer,integer,text,text[],integer),
+  classroom.reopen(uuid,uuid,text), classroom.record_result(uuid,uuid,text,boolean,integer,integer,integer,text,text[],integer,text),
   classroom.open_signup(uuid,integer,integer), classroom.signup_allowed(text,uuid), classroom.release_signup(uuid), classroom.purge();
 drop function classroom.caller();
 drop table classroom.teachers,classroom.join_attempts,classroom.maintenance;

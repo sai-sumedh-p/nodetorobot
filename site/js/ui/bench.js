@@ -193,7 +193,7 @@ class Bench {
     this.tabs = [
       ...new Set([...(this.def.tabs || tabsFor(this.id)), 'files'].map((t) => (t === 'tree' ? 'files' : t))),
     ].filter((t) => this.may(t));
-    const saved = store.files(this.id);
+    const saved = this.def.storage?.load() || (!this.def.custom && store.files(this.id));
     this.el = h('div', {
       class: `bench${this.boss ? ' is-boss' : ''}`,
       'data-pane': 'lesson',
@@ -500,7 +500,7 @@ class Bench {
     this.dlg?.remove();
   }
   async restart() {
-    store.saveFiles(this.id, null);
+    this.saveWorkspace(null);
     this.d.stop();
     for (const v of this.views.values()) {
       v.view.destroy?.();
@@ -528,6 +528,9 @@ class Bench {
           : 'The level starts from the beginning',
     );
   }
+  saveWorkspace(data) {
+    return this.def.storage ? this.def.storage.save(data) : store.saveFiles(this.id, data);
+  }
   persist() {
     if (!(this.def.keep || this.mode === 'sandbox') || !this.S || this.S.over) return;
     const files = this.sys.fs.export();
@@ -542,10 +545,11 @@ class Bench {
     const key = JSON.stringify([files, drafts]);
     const at = this.strict ? 'exam' : this.S.at;
     if (key === this.lastSave && this.lastAt === at) return;
-    if (!(this.S.at || this.sandbox || this.touched || this.paper || drafts.length)) return;
+    if (!(this.S.at || this.sandbox || this.def.custom || this.touched || this.paper || drafts.length))
+      return;
     if (
       key.length > 900000 ||
-      !store.saveFiles(this.id, {
+      !this.saveWorkspace({
         at,
         files,
         ...(drafts.length && { drafts }),
@@ -1378,6 +1382,7 @@ class Bench {
         ),
       );
     L.replaceChildren(head);
+    if (def.custom) return def.mount(this, L);
     if (def.report) L.append(h('div', { class: 'ticket report', html: md(def.report) }));
     if (def.note) L.append(h('p', { class: 'fine' }, def.note));
     if (def.md) L.append(h('div', { class: 'prose', html: md(def.md) }));
@@ -1912,6 +1917,7 @@ class Bench {
   }
 
   stepDone(i) {
+    if (this.def.custom) return;
     const { def, S } = this;
     sound('tick', store.data.set.sound);
     if ((this.mode !== 'level' && this.mode !== 'exercise') || def.boss) {
@@ -2119,6 +2125,10 @@ class Bench {
     clearInterval(this.beat);
     const clean = S.helped === 0;
     if (mode === 'sandbox') return;
+    if (def.custom) {
+      def.complete(this);
+      return;
+    }
     this.classEvent('finish');
     store.saveFiles(id, null);
     const first = !store.isDone(id);
