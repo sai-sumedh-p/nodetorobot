@@ -179,7 +179,7 @@
 }
 .bench-bar .side-toggle[aria-expanded="true"] {
   background: var(--run-ink);
-  color: #fff;
+  color: var(--run);
   border-color: var(--run-ink);
 }
 .sample-search {
