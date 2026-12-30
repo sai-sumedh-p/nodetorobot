@@ -1,3 +1,4 @@
+import { CONFIG } from '../../config.js';
 // What you have learned and repaired so far, and the certificate for it.
 import { h } from './dom.js';
 import { PART_COUNT, TRACKS, skin, trackNo } from '../content/tracks.js';
@@ -13,6 +14,7 @@ import { go } from '../core/go.js';
 import { began, dayPart } from './today.js';
 
 export async function progress(root, where) {
+  if (CONFIG.classes && where === 'class') return (await import('./classes.js')).classes(root, 'today');
   const acc = accountBox();
   const d = store.data;
   const list = [...(await challenges()).values()];
@@ -54,6 +56,7 @@ export async function progress(root, where) {
           'div',
           { class: 'prog-text' },
           h('h1', {}, rank.name),
+          CONFIG.classes && h('a', { href: '#progress/class' }, 'My class'),
           h(
             'p',
             { class: 'lede' },
@@ -255,6 +258,13 @@ function reportForm() {
           say.textContent = `Saved. ${n ? `It contains your programs for ${n} ${n === 1 ? 'challenge' : 'challenges'}.` : 'It has no programs yet. They come from challenges with a medal.'} Open it once yourself before you send it.`;
         },
       },
+      globalThis.isSecureContext === false &&
+        h(
+          'p',
+          { class: 'fine' },
+          'This network address cannot sign reports. Save an unsigned report here or use a local copy from the start. ',
+          h('a', { href: '#offline' }, 'Use it without internet'),
+        ),
       h('label', { for: 'rep-name', class: 'sr' }, 'Name in the report'),
       who,
       h('button', { class: 'btn', type: 'submit' }, 'Save my report'),

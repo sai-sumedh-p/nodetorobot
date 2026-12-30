@@ -1,6 +1,7 @@
 // A small Git. Everything lives in the .git folder of the simulated file
 // system, so a repository is saved with the learner's files. Text files get
 // the same content hashes as in real Git.
+import { CONFIG } from '../../config.js';
 import { GITHUB, fromGitHub } from './github.js';
 import { bin, flags, hunks, pager, paintDiff, unified } from './coreutils.js';
 import { FsError, basename, dirname, globRe } from './vfs.js';
@@ -477,6 +478,7 @@ export function merge3(base, ours, theirs, name) {
 
 // A project from the real GitHub, as a repository with one commit.
 async function real(p, url, branch) {
+  if (CONFIG.offline) die('Cloning from GitHub needs internet. Upload your files in Files instead.');
   p.err('\x1b[90m[lab] Asking the real github.com…\x1b[0m\n');
   let g;
   try {

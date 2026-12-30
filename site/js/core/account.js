@@ -41,10 +41,12 @@ let db = null;
 let starting = null;
 let timer = 0;
 let running = null;
+let directory = null;
 let again = false;
 const listeners = new Set();
 export const account = {
   user: null,
+  classMember: false,
   synced: null,
   error: null,
   working: false,
@@ -75,8 +77,28 @@ export const account = {
   },
   // Makes an account with a user name. Returns the rescue key, which nobody can
   // look up later: with it, a forgotten password can be replaced.
-  async join(name, password) {
-    const { key } = await server({ do: 'join', name, password });
+  async classroom(action, args = {}) {
+    if (!CONFIG.classes || !account.user) throw Error('Sign in to use classes.');
+    if (action !== 'directory') return check(await db.rpc('class_' + action, args));
+    const uid = account.user.id;
+    if (directory?.uid === uid) return directory.request;
+    const request = Promise.resolve(db.rpc('class_directory', {}))
+      .then(check)
+      .then((data) => {
+        if (account.user?.id === uid) {
+          const classMember = data.requests.some((m) => m.state === 'approved');
+          if (account.classMember !== classMember) tell({ classMember });
+        }
+        return data;
+      })
+      .finally(() => {
+        if (directory?.request === request) directory = null;
+      });
+    directory = { uid, request };
+    return request;
+  },
+  async join(name, password, classLink) {
+    const { key } = await server({ do: 'join', name, password, classLink });
     await account.enter(name, password);
     return key;
   },
@@ -92,18 +114,20 @@ export const account = {
   },
   async signOut({ forget = false } = {}) {
     clearTimeout(timer);
+    if (forget && CONFIG.classes) clearClassWork();
     if (!forget) await sync().catch(() => {});
     await auth.signOut({ scope: 'local' });
-    tell({ user: null, synced: null, error: null });
+    tell({ user: null, classMember: false, synced: null, error: null });
     if (forget) store.reset();
   },
   // Deletes the account and everything that is kept with it on the server.
   async remove() {
     clearTimeout(timer);
     check(await db.rpc('delete_me'));
+    if (CONFIG.classes) clearClassWork();
     await auth.signOut({ scope: 'local' }).catch(() => {});
     store.take({}, { owner: null });
-    tell({ user: null, synced: null, error: null });
+    tell({ user: null, classMember: false, synced: null, error: null });
   },
   sync: () => sync(),
   // The reports of visitors. The database gives them only to the owner of the site.
@@ -111,6 +135,11 @@ export const account = {
     check(await db.from('reports').select('*').order('id', { ascending: false }).limit(200)),
   tick: async (id, state) => check(await db.from('reports').update({ state }).eq('id', id)),
 };
+function clearClassWork() {
+  const prefix = 'nodetorobot.class.' + account.user?.id + '.';
+  for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
+  sessionStorage.removeItem('nodetorobot.assignment');
+}
 const tell = (x) => {
   Object.assign(account, x);
   listeners.forEach((f) => f(account));
@@ -137,6 +166,8 @@ function words(e) {
   const t = String(e?.message || e);
   if (/failed to fetch|fetch failed|NetworkError|Load failed/i.test(t))
     return 'The account server does not answer. Your progress is safe in this browser and will be sent later.';
+  if (/classes_owner_id_fkey/.test(t))
+    return 'You still own classes. Delete them or wait for expiry and cleanup before deleting your account.';
   if (/rate limit/i.test(t)) return 'Too many tries in a short time. Please wait five minutes and try again.';
   if (/invalid login credentials/i.test(t)) return 'This name and this password do not match.';
   if (/is not enabled|unacceptable audience|nonces? mismatch|bad_jwt|bad id token/i.test(t))
@@ -177,7 +208,11 @@ async function begin() {
         }
       : null;
     if (user?.id !== account.user?.id) {
-      tell({ user, error: null });
+      tell({ user, classMember: false, error: null });
+      if (CONFIG.classes && user)
+        setTimeout(() => {
+          if (account.user?.id === user.id) account.classroom('directory').catch(() => {});
+        }, 0);
       if (user) setTimeout(() => sync().catch(() => {}), 0);
     }
   });

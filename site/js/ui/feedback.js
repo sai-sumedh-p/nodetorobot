@@ -117,6 +117,7 @@ export function feedback({ about = '', screen = '' } = {}) {
   const close = (label, kind = 'btn ghost') =>
     h('button', { type: 'button', class: kind, onclick: () => d.close() }, label);
   const github =
+    !CONFIG.offline &&
     CONFIG.source &&
     h(
       'a',
@@ -146,7 +147,13 @@ export function feedback({ about = '', screen = '' } = {}) {
     'dialog',
     { class: 'sheet feedback', 'aria-label': 'Report a problem' },
     h('h2', {}, 'Report a problem'),
-    h('p', {}, 'A wrong sentence counts, too. Write it as you would say it.'),
+    h(
+      'p',
+      {},
+      CONFIG.offline
+        ? 'Sending needs internet. Copy the text and send it later from the online site.'
+        : 'A wrong sentence counts, too. Write it as you would say it.',
+    ),
     box,
     S &&
       h('label', { class: 'report-back', for: 'report-back' }, h('span', {}, 'Do you want an answer?'), back),

@@ -116,7 +116,7 @@ export default async function model(root, given, actions) {
     { type: 'button', class: 'gal-item own', onclick: () => openOwn() },
     h('span', { class: 'gal-pic' }, icon('plus', 30)),
     h('b', {}, 'Your robot'),
-    h('small', {}, 'folder, files or GitHub'),
+    h('small', {}, CONFIG.offline ? 'folder or files' : 'folder, files or GitHub'),
   );
   const strip = gallery(
     'Robots to open',
@@ -637,7 +637,7 @@ export default async function model(root, given, actions) {
   function share() {
     if (!shared) {
       openNote(
-        'Only robots from GitHub have a link',
+        CONFIG.offline ? 'Sharing a GitHub link needs internet' : 'Only robots from GitHub have a link',
         'This robot is on your computer, and nobody else can see it. Put it on GitHub, open it here with its address, and you can send a link to it.',
       );
       return;

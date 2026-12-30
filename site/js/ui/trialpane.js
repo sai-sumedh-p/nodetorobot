@@ -117,6 +117,7 @@ export class TrialPane {
   }
 
   result(r) {
+    this.b.classEvent(r.medal ? 'finish' : 'retry');
     const { d } = this;
     if (r.fail) {
       this.res.replaceChildren(h('p', { class: 'run-fail' }, r.fail));
@@ -182,6 +183,7 @@ export class TrialPane {
         type: 'button',
         class: 'mini',
         onclick: () => {
+          this.b.classEvent('hint');
           if (n < d.hints.length) out.append(h('p', { class: 'hint', html: inline(d.hints[n++]) }));
           hint.lastChild.textContent = n < d.hints.length ? 'Another hint' : 'No more hints';
           hint.disabled = n >= d.hints.length;
@@ -196,6 +198,7 @@ export class TrialPane {
         type: 'button',
         class: 'mini',
         onclick: () => {
+          this.b.classEvent('hint');
           sol.remove();
           out.append(
             h('p', {}, 'One way to do it. It wins gold, but it is not the best there is.'),

@@ -53,7 +53,9 @@ function accounts() {
         '.',
       ),
     p(
-      'The files you write are not part of the account. We do not show your data to other people, do not sell it, and do not send you emails.',
+      CONFIG.classes
+        ? 'Your personal files stay on this device. See below for class hand-ins. We do not sell your data or send you emails.'
+        : 'The files you write are not part of the account. We do not show your data to other people, do not sell it, and do not send you emails.',
     ),
     p(
       'The data is stored by ',
@@ -64,7 +66,7 @@ function accounts() {
     p(
       'On the page ',
       h('a', { href: '#progress/keep' }, 'Your progress'),
-      ', choose “Delete my account”. Your account and the progress in it are deleted at once. There, you can also save all your data to a file.',
+      ', choose “Delete my account”. If you own classes, remove them first. Deletion removes your account and personal progress. There, you can also save all your data to a file.',
     ),
   ];
 }
@@ -121,11 +123,31 @@ export async function privacy(root) {
       ),
       h('h2', {}, 'What stays in your browser'),
       p(
-        'Your progress, your settings, the files you write and your answers to “How was it?” are kept in the storage of this browser. Programs that you run, recordings that you open and robots that you connect by USB stay on your computer as well: they are not uploaded. You can delete everything at any time on the page ',
+        CONFIG.classes
+          ? 'Your personal work stays in this browser. Signing in can sync progress. Class tasks share the work described below. Delete local progress on the page '
+          : 'Your progress, your settings, the files you write and your answers to “How was it?” are kept in the storage of this browser. Programs that you run, recordings that you open and robots that you connect by USB stay on your computer as well: they are not uploaded. You can delete everything at any time on the page ',
         h('a', { href: '#progress' }, 'Your progress'),
         ', or by deleting the data of this website in the settings of your browser.',
       ),
       available && accounts(),
+      CONFIG.classes && [
+        h('h2', {}, 'If you join a class'),
+        p(
+          'Classes require sign-in. Your teacher sees your account ID, name, roll number and request. You may join straight away if you match a saved list or your teacher has opened the class for a short time. You can correct or cancel a waiting request on Today. Some classes check your verified Google college domain. Other students cannot see your results.',
+        ),
+        p(
+          'When you open a task from Today, your teacher sees when work reaches us, completion, active minutes, hints and tries. Solve tasks also send files and commands from that task. Never put secrets in them. Results come from your browser. Important marks need work done in the room.',
+        ),
+        p(
+          'If the connection drops, results wait in this browser. Sign back in with the same account to send them. Check Today before clearing this browser. On a shared computer, sign out and delete local work after sending it.',
+        ),
+        p(
+          'Your teacher chooses one to twelve months after the last session to keep the class. The default is six. After expiry, access stops and the next cleanup deletes the records. Waiting and refused requests expire after seven days. Leaving stops access immediately. Your membership and results are due for deletion after seven days.',
+        ),
+        p(
+          'Teachers can download results and class backups. An original file can restore a separate class and read-only history until its expiry. The server keeps a file fingerprint and teacher ID until then. Ask your teacher to remove your name from pasted lists, older copies and downloaded files. Deleting your account does not erase those copies. Teachers must delete their own classes or wait for cleanup before deleting their account.',
+        ),
+      ],
       available && reports(),
       between(),
       h('h2', {}, 'Who to ask'),

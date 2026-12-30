@@ -17,6 +17,10 @@ try {
     )
   ).PGlite;
 } catch {
+  if (process.argv[2]) {
+    console.error('PGlite could not be loaded from the requested test folder.');
+    process.exit(1);
+  }
   console.log('skipped: PGlite is not installed');
   process.exit(0);
 }
@@ -28,20 +32,30 @@ const check = (name, ok, more = '') => {
 };
 // What Supabase brings along: roles, the auth schema, and who is asking.
 await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create schema auth; grant usage on schema auth to anon, authenticated; create table auth.users (id uuid primary key, email text);
+create table auth.identities (user_id uuid references auth.users(id) on delete cascade, provider text, identity_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claims', true)::json ->> 'sub', '')::uuid $$; grant execute on function auth.uid() to anon, authenticated;`);
 const sql = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+// Also start from a completely empty app database in the reverse installation order.
+await db.exec(await readFile(new URL('../supabase/migrations/001_classes.sql', import.meta.url), 'utf8'));
+await db.exec(sql);
+await db.exec('set role anon; select public.awake(); reset role');
+check(
+  'class migration first, then base schema runs cleanup',
+  (await db.query("select last_run > now()-interval '1 minute' as ok from classroom.maintenance")).rows[0].ok,
+);
+await db.exec(await readFile(new URL('../supabase/rollback/001_classes.sql', import.meta.url), 'utf8'));
 await db.exec(sql);
 await db.exec(sql);
 check('the file can be run twice', true);
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
 await db.exec(`insert into auth.users values ('${A}', 'a@example.com'), ('${B}', 'b@example.com')`);
-const as = async (who, q, args = []) => {
+const as = async (who, q, args = [], claims = {}) => {
   let r;
   try {
     r = await db.transaction(async (t) => {
       await t.query("select set_config('request.jwt.claims', $1, true)", [
-        JSON.stringify(who ? { sub: who } : {}),
+        JSON.stringify(who ? { ...claims, sub: who } : {}),
       ]);
       await t.exec(`set local role ${who ? 'authenticated' : 'anon'}`);
       return t.query(q, args);
@@ -232,5 +246,6 @@ check(
   (await as(OWNER, 'select * from public.reports where id = 1')).rows?.length === 0,
 );
 
+await (await import('./classes.mjs')).checkClasses({ db, as, server, check });
 console.log(bad ? `${bad} problems` : 'The database rules hold');
 process.exit(bad ? 1 : 0);

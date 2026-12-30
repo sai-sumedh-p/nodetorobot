@@ -48,7 +48,7 @@ export const providerButtons = (fail) =>
  * Opens the dialog. view: 'in' (sign in), 'join' (new account) or 'rescue'
  * (forgotten password).
  */
-export function signIn(view = 'in') {
+export function signIn(view = 'in', classLink) {
   if ($('dialog.signin')) return;
   const dialog = h('dialog', { class: 'sheet signin', 'aria-labelledby': 'si-title' });
   const close = h(
@@ -173,7 +173,7 @@ export function signIn(view = 'in') {
         {},
         ways.providers.length
           ? 'Free. Take an account that you have already, or make up a user name: then we do not even learn your email address.'
-          : 'Free, and without an email address. Everything on this site also works without an account.',
+          : 'Free, and without an email address. You can learn without an account.',
       ),
       providers(),
       form(
@@ -181,7 +181,7 @@ export function signIn(view = 'in') {
         'Create my account',
         async (get) => {
           const name = get('username').trim();
-          showKey(name, await account.join(name, get('password')), true);
+          showKey(name, await account.join(name, get('password'), classLink), true);
         },
       ),
       h('p', { class: 'si-foot' }, 'Do you have one already? ', link('Sign in', 'in')),

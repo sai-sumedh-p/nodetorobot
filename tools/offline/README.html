@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Start NodeToRobot offline</title>
+<style>
+@font-face{font-family:Display;src:url("site/fonts/dela-gothic-one-latin-400-normal.woff2")}
+@font-face{font-family:Body;src:url("site/fonts/m-plus-1-latin-wght-normal.woff2");font-weight:100 900}
+*{box-sizing:border-box}
+body{max-width:64rem;margin:auto;padding:2rem;color:#20211e;background:#fffef8;font:1rem/1.5 Body,system-ui,sans-serif}
+h1,h2{line-height:1.2;margin:.5em 0}h1{font-family:Display,system-ui,sans-serif;font-size:clamp(1.7rem,4vw,2.5rem)}
+header{border-left:9px solid #ffc21a;padding-left:1rem}
+ol{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:1.25rem 2rem}
+li{list-style:none;border-top:2px solid;padding-top:1rem}
+h2{font-size:1.2rem}
+p{margin:.4rem 0}code{font-weight:bold;overflow-wrap:anywhere}
+svg{float:right;width:8rem;margin:0 0 .5rem .5rem;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none}
+svg text{stroke:none;fill:currentColor;font:bold 14px monospace}
+aside{border-left:4px solid #ffc21a;padding-left:1rem}a{color:inherit}
+@media(prefers-color-scheme:dark){body{background:#20211e;color:#fffef8}svg{color:#fffef8}svg .ink{stroke:#20211e}svg text{fill:#20211e}}
+@media print{body{padding:0}li{break-inside:avoid}}
+</style>
+<header><h1>Start NodeToRobot offline</h1>
+<p>One copy per computer. No internet, Node.js or administrator access needed.</p></header>
+<ol>
+<li><svg aria-hidden="true" viewBox="0 0 144 96">
+<path d="M9 12h37l14 14v55H9zM46 12v14h14M27 12v37m-4 0h8v10h-8z"/>
+<path d="M58 42h30l9 9h38v34H58z" fill="#ffc21a"/>
+<path d="M40 37q23-15 40 1m-13 0h13V25"/>
+</svg><h2>1. Unpack</h2>
+<p>Copy <code>NodeToRobot.zip</code> to this computer. Right-click it and choose <b>Extract All</b> or <b>Extract Here</b>. Open the extracted folder. Keep all its files together.</p></li>
+<li><svg aria-hidden="true" viewBox="0 0 144 96">
+<rect x="8" y="9" width="125" height="77" rx="5"/><path d="M18 21h52m-52 50h40"/>
+<rect x="16" y="32" width="109" height="26" rx="3" fill="#ffc21a"/><text x="23" y="50">Start</text>
+<path d="M89 44l6 35 8-12 16-2z" fill="#fff" class="ink"/><path d="M85 33l-4-7m16 10 7-8"/>
+</svg><h2>2. Start</h2>
+<p><b>Windows</b> · Double-click <code>Start on Windows.cmd</code>.</p>
+<p><b>Ubuntu</b> · Double-click <code>start.sh</code> and choose <b>Run in Terminal</b> if offered. <b>Mac</b> · Open <code>Start on Mac.command</code>.</p>
+<p>If the file opens as text, open a terminal in this folder and type <code>sh start.sh</code> on Ubuntu or Mac. Both need Python 3.7 or later.</p></li>
+<li><svg aria-hidden="true" viewBox="0 0 144 96">
+<rect x="9" y="10" width="126" height="76" rx="6"/><path d="M9 31h126M20 21h1m9 0h1m9 0h1M57 21h65"/>
+<rect x="49" y="45" width="46" height="29" fill="#ffc21a" rx="8"/><path d="M72 45v-7"/><path class="ink" d="M63 57v5m18-5v5"/>
+</svg><h2>3. Open the browser</h2>
+<p>Keep the server window open. If the browser does not open, go to <a href="http://127.0.0.1:4318/">http://127.0.0.1:4318/</a>. Choose <b>Simulator</b> or <b>Levels</b>.</p>
+<p>Use the same browser profile each time. Sign-in, sync, outside links and GitHub downloads need internet.</p></li>
+<li><svg aria-hidden="true" viewBox="0 0 144 96">
+<rect x="6" y="32" width="66" height="38" rx="6" fill="#ffc21a"/><text x="21" y="56">Ctrl</text>
+<path d="M80 51h12m-6-6v12"/><rect x="100" y="32" width="38" height="38" rx="6" fill="#ffc21a"/><text x="115" y="56">C</text>
+</svg><h2>4. Save and stop</h2>
+<p>Choose <b>Your progress → Save my report</b>. Keep the HTML file to hand in later. Browser data stays on this computer.</p>
+<p>In the server window press <b>Ctrl+C</b> or close that window. Closing the browser alone leaves the server running.</p></li>
+</ol>
+<aside><h2>Windows warnings</h2>
+<p>Windows may ask about a downloaded file or an unknown publisher. These start files are unsigned, readable text. Check the source with your teacher. If you are unsure or the school blocks it, stop and ask the lab manager. Keep protection on. No firewall exception or administrator permission is needed.</p></aside>
+<p>If port 4318 is busy, close any previous copy before starting again. For more help open <a href="http://127.0.0.1:4318/offline">Use it without internet</a> while the server is running.</p>
+</html>

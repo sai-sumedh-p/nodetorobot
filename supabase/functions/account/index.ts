@@ -1,6 +1,6 @@
 // Accounts with a user name and a password, and without an email address.
 //
-//   POST { do: 'join',   name, password }        makes an account
+//   POST { do: 'join',   name, password, classLink? }  makes an account
 //   POST { do: 'rescue', name, password, key }   sets a new password
 //
 // Both answer with { key }: a rescue key that is shown once. The server keeps
@@ -8,7 +8,7 @@
 // Supabase Auth directly, with the address that addressOf() makes of the name.
 //
 // This function has to be open to people who have no account yet, so it does
-// not ask for a token. What protects it are the limits in public.account_knock.
+// not ask for a token. What protects it are the reservation in class_signup and the separate account_knock recovery limits.
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const DOMAIN = 'users.nodetorobot.invalid'; // .invalid never exists, so no mail can ever go there
@@ -18,7 +18,8 @@ const HOMES = [
   /^https:\/\/learn\.nodetorobot\.workers\.dev$/,
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
-const LIMITS = { join: [80, 600], rescue: [12, 200] } as const; // for one network, and for everybody, in one hour
+// Only a limited class link can reserve a class slot. Six-letter join codes have no effect here.
+const LINK = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const NAME = /^[a-z][a-z0-9_-]{2,19}$/i;
 const TAKEN = new Set(
@@ -107,7 +108,7 @@ function checkPassword(name: string, password: unknown): asserts password is str
     );
 }
 
-async function join(name: string, password: unknown) {
+async function join(name: string, password: unknown, link: unknown, network: string) {
   if (name.includes('@'))
     throw new Refused(
       'name_mail',
@@ -120,6 +121,24 @@ async function join(name: string, password: unknown) {
     );
   if (TAKEN.has(name.toLowerCase())) throw new Refused('name_taken', 'This name is already taken.', 409);
   checkPassword(name, password);
+  if (link !== undefined && (typeof link !== 'string' || !LINK.test(link)))
+    throw new Refused(
+      'bad_link',
+      'Use a signup link from your teacher. A class code is for joining after sign-in.',
+    );
+  const reservation = await ask('/rest/v1/rpc/class_signup', 'POST', {
+    network_tag: network,
+    ticket: link ?? null,
+  });
+  if (!reservation.ok) throw new Error(`class_signup answered ${reservation.status}`);
+  if (typeof reservation.data !== 'string' || !LINK.test(reservation.data))
+    throw new Refused(
+      'too_many',
+      link
+        ? 'This signup link is closed, full or unavailable. Ask your teacher to check it.'
+        : 'This network reached its signup limit. Use a signup link from your teacher or try later.',
+      429,
+    );
   const r = await ask('/auth/v1/admin/users', 'POST', {
     email: addressOf(name),
     password,
@@ -127,7 +146,14 @@ async function join(name: string, password: unknown) {
     user_metadata: { user_name: name },
   });
   if (!r.ok) {
-    if (r.status === 422 || /already|exists/i.test(JSON.stringify(r.data)))
+    // Do not release on a timeout or a 5xx. Auth might already have created the account.
+    if (link && [400, 409, 422].includes(r.status)) {
+      const released = await ask('/rest/v1/rpc/class_release', 'POST', { reservation_id: reservation.data });
+      if (!released.ok) throw new Error('Could not release signup reservation');
+    }
+    if (r.data?.code === 'weak_password' || /password/i.test(r.data?.message || r.data?.msg || ''))
+      throw new Refused('password_refused', 'Choose a different password and try again.');
+    if (r.status === 409 || r.data?.code === 'email_exists' || /already|exists/i.test(JSON.stringify(r.data)))
       throw new Refused('name_taken', 'This name is already taken.', 409);
     throw new Error(`admin/users answered ${r.status}`);
   }
@@ -188,14 +214,18 @@ Deno.serve(async (req: Request) => {
     } catch {
       throw new Refused('not_json', 'This is not a question that we understand.');
     }
+    if (!x || typeof x !== 'object' || Array.isArray(x))
+      throw new Refused('not_json', 'Send one account request at a time.');
     const what = x.do === 'join' || x.do === 'rescue' ? x.do : null;
     if (!what) throw new Refused('unknown', 'This is not a question that we understand.');
-    const [each, all] = LIMITS[what];
+    const name = typeof x.name === 'string' ? x.name.trim() : '';
+    const network = await visitor(req);
+    if (what === 'join') return say(200, await join(name, x.password, x.classLink, network));
     const knock = await ask('/rest/v1/rpc/account_knock', 'POST', {
-      p_who: await visitor(req),
+      p_who: network,
       p_what: what,
-      p_each: each,
-      p_all: all,
+      p_each: 12,
+      p_all: 200,
     });
     if (!knock.ok) throw new Error(`account_knock answered ${knock.status}`);
     if (knock.data !== true)
@@ -204,8 +234,7 @@ Deno.serve(async (req: Request) => {
         'Too many tries from this network in the last hour. Please try again later.',
         429,
       );
-    const name = String(x.name ?? '').trim();
-    return say(200, what === 'join' ? await join(name, x.password) : await rescue(name, x.password, x.key));
+    return say(200, await rescue(name, x.password, x.key));
   } catch (e) {
     if (e instanceof Refused) return say(e.status, { code: e.code, message: e.message });
     console.error(e instanceof Error ? e.message : 'unknown fault'); // never the question itself: it holds a password

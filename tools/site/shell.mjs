@@ -83,6 +83,12 @@ const READ = [
 ];
 export function shell(page, assets) {
   const d = parse(indexHtml);
+  if (CONFIG.offline) {
+    d.documentElement.setAttribute('data-offline', '');
+    const policy = d.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    policy.content = policy.content.replace(/connect-src [^;]+/, "connect-src 'self'");
+    d.querySelector('#menu a[href="/offline"]').textContent = 'Offline help';
+  }
   const url = urlOf(page.path);
   const title = page.path === '/' ? page.title : `${page.title} · NodeToRobot`;
   const meta = (key, value) => {

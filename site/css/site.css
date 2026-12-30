@@ -4,6 +4,12 @@
   font-weight: 400;
   font-display: swap;
 }
+
+/* In the ZIP these links are for reference, even when the computer is online. */
+[data-offline] a:is([href^="https:"], [href^="http:"], [href^="mailto:"])::after {
+  content: ' (needs internet)';
+  font: 0.85em var(--body);
+}
 @font-face {
   font-family: "M PLUS 1";
   src: url(../fonts/m-plus-1-latin-wght-normal.woff2) format("woff2");

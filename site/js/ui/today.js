@@ -127,12 +127,18 @@ function track() {
 }
 
 /** The front page for somebody who has begun: what to do now, in place of what this site is. */
-export function welcome(copy) {
+export function welcome(copy, member = false) {
   const n = store.streak();
   copy.classList.add('again');
   fill(
     copy,
     h('h1', {}, 'Welcome back'),
+    member &&
+      h(
+        'div',
+        { class: 'row' },
+        h('a', { class: 'btn', href: '#progress/class' }, 'My class', icon('right', 18)),
+      ),
     n > 1 ? h('p', { class: 'lede' }, `${n} days in a row.`) : '',
     todayList(),
     track(),

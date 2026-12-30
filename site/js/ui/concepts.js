@@ -248,6 +248,9 @@ function question(q) {
       {
         type: 'button',
         onclick: () => {
+          globalThis.dispatchEvent?.(
+            new CustomEvent('class-task', { detail: { kind: i === q.ok ? 'answer' : 'retry' } }),
+          );
           why.hidden = false;
           if (i === q.ok) {
             bs.forEach((b) => {

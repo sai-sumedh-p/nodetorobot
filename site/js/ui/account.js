@@ -1,3 +1,4 @@
+import { CONFIG } from '../../config.js';
 // The part of the progress page that says where the progress is kept: here, in
 // a file, and in an account if this copy of the site has them.
 import { h, icon, toast } from './dom.js';
@@ -87,7 +88,9 @@ export function accountBox() {
           h(
             'p',
             { class: 'fine' },
-            'Levels, medals and records are kept in your account. The files you write stay in this browser.',
+            CONFIG.classes
+              ? 'Class hand-ins share Solve programs. Check Today for unsent work before clearing this browser.'
+              : 'Levels, medals and records are kept in your account. The files you write stay in this browser.',
           ),
           h(
             'div',
@@ -105,7 +108,7 @@ export function accountBox() {
                 onclick: () =>
                   dialog(
                     'Sign out',
-                    'Is this your own computer? Then you can leave your progress here. On a shared computer, delete it from this browser. It stays in your account, but files that you wrote here will be gone.',
+                    'Is this your own computer? Then you can leave your progress here. On a shared computer, delete it from this browser. It stays in your account, but local files and unsent class results will be gone.',
                     ['Sign out', () => act(() => account.signOut())],
                     ['Sign out and delete it here', () => act(() => account.signOut({ forget: true })), true],
                     ['Stay signed in', null, true],

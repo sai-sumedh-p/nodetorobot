@@ -2,6 +2,7 @@
 // anywhere; everything happens in this browser.
 import { fill, h, icon, md } from './dom.js';
 import { HEADS, TOOLS, TOOL_GROUPS, WIDE } from '../content/tools.js';
+import { CONFIG } from '../../config.js';
 import { dropped } from '../data/gather.js';
 import { picture } from './pics.js';
 
@@ -155,6 +156,7 @@ export function hubField(label, open) {
     h('label', { class: 'field' }, h('span', {}, label), input),
     h('button', { type: 'submit', class: 'btn' }, 'Open'),
   );
+  if (CONFIG.offline) el.replaceChildren(h('p', {}, 'GitHub needs internet. Open a local folder instead.'));
   el.input = input;
   return el;
 }

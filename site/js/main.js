@@ -57,6 +57,7 @@ const PAGES = {
   survey: ['How was it?', () => import('./ui/survey.js').then((m) => m.survey)],
   reports: ['Reports', () => import('./ui/reports.js').then((m) => m.reports)],
   about: ['About this site', () => import('./ui/about.js').then((m) => m.about)],
+  offline: ['Use it without internet', () => import('./ui/offline.js').then((m) => m.offline)],
   privacy: ['Privacy', () => import('./ui/privacy.js').then((m) => m.privacy)],
   film: ['The film', () => import('./ui/film.js').then((m) => m.film)],
 };
@@ -100,6 +101,12 @@ const message = (title, text, ...buttons) =>
 
 /** Shows the page of the current address. y: how far down it was, when somebody comes back. */
 async function show(y = 0) {
+  if (
+    CONFIG.classes &&
+    location.pathname === '/' &&
+    /^#class-signup=[A-Z]{6}\.[0-9a-f-]{36}$/.test(location.hash)
+  )
+    history.replaceState(history.state, '', '/teachers#join/' + location.hash.slice(14));
   const name = nameAt(location.pathname, location.hash);
   // Guides, example programs and error messages are complete as they came.
   if (name === null && document.body.hasAttribute('data-plain')) {
@@ -167,10 +174,21 @@ async function show(y = 0) {
     // Tools have much to load. Their frame is there at once, so they show up now, the rest when it is complete.
     if (id === 'tools') show();
     const stop = await drawn;
+    let release;
+    if (CONFIG.classes && mine === visit && sessionStorage.getItem('nodetorobot.assignment'))
+      release = await (await import('./core/class-work.js')).track(name, box);
     if (mine === visit) {
-      leave = stop;
+      leave = release
+        ? () => {
+            release();
+            stop?.();
+          }
+        : stop;
       show();
-    } else stop?.();
+    } else {
+      release?.();
+      stop?.();
+    }
     if (y && mine === visit) scrollTo(0, y);
   } catch (e) {
     console.error(e);
@@ -331,7 +349,10 @@ function showTheme() {
   else document.documentElement.dataset.theme = theme;
 }
 
+const classLink = CONFIG.classes && h('a', { href: '#progress/class', hidden: true }, 'My class');
+if (classLink) $('#menu a[href="/progress"]').before(classLink);
 function showAccount() {
+  if (classLink) classLink.hidden = !account.user || !account.classMember || window !== window.parent;
   const { user } = account;
   for (const b of $$('[data-account]')) {
     // In the frame of another page, nobody should be led to click on something in an account.
@@ -372,11 +393,32 @@ showProgress();
 if (store.data.set.theme !== 'auto') showTheme();
 if (remembered()) account.start();
 account.on(showAccount);
+if (CONFIG.classes)
+  account.on(() => {
+    if (
+      account.user &&
+      Object.keys(localStorage).some((k) => k.startsWith('nodetorobot.class.' + account.user.id + '.'))
+    )
+      setTimeout(() => import('./core/class-work.js').then((m) => m.flush()), 0);
+  });
 account.on(() => {
   const way = justCame();
   if (way) toast(`Signed in with ${way} as ${account.user.name}`, 'good');
 });
 showAccount();
+
+if (CONFIG.offline) {
+  const stayHere = (e) => {
+    const a = e.target.closest?.('a[href]');
+    if (a && /^(https?:|mailto:)/.test(a.protocol) && a.origin !== location.origin) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      toast('This link needs internet. Use the online site to open it.');
+    }
+  };
+  document.addEventListener('click', stayHere, true);
+  document.addEventListener('auxclick', stayHere, true);
+}
 
 // ---- search: the button, "/" anywhere, and Ctrl+K outside terminal and editor ----
 

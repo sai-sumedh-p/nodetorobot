@@ -11,8 +11,8 @@ export const crc32 = (b) => {
 };
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-// files: [{ name, data: string or bytes, exec }]. Everything is stored as it is.
-export function zip(files, when = new Date()) {
+// files: [{ name, data: string or bytes, exec }]. Only the offline builder supplies deflateRaw.
+export function zip(files, when = new Date(), deflateRaw) {
   const parts = [];
   const dir = [];
   let at = 0;
@@ -26,21 +26,33 @@ export function zip(files, when = new Date()) {
     const name = enc.encode(f.name);
     const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
     const crc = crc32(data);
+    const smaller = deflateRaw?.(data, f.name);
+    const packed = smaller?.length < data.length ? smaller : data;
+    const how = packed === data ? 0 : 8;
     const h = new DataView(new ArrayBuffer(30));
     h.setUint32(0, 0x04034b50, true);
     h.setUint16(4, 20, true);
     h.setUint16(6, 0x800, true);
+    h.setUint16(8, how, true);
     h.setUint16(10, time, true);
     h.setUint16(12, date, true);
     h.setUint32(14, crc, true);
-    h.setUint32(18, data.length, true);
+    h.setUint32(18, packed.length, true);
     h.setUint32(22, data.length, true);
     h.setUint16(26, name.length, true);
     const start = at;
     put(new Uint8Array(h.buffer));
     put(name);
-    put(data);
-    dir.push({ name, crc, len: data.length, start, mode: f.exec ? 0o100755 : 0o100644 });
+    put(packed);
+    dir.push({
+      name,
+      crc,
+      how,
+      size: packed.length,
+      len: data.length,
+      start,
+      mode: f.exec ? 0o100755 : 0o100644,
+    });
   }
   const from = at;
   for (const d of dir) {
@@ -49,10 +61,11 @@ export function zip(files, when = new Date()) {
     h.setUint16(4, 0x0314, true);
     h.setUint16(6, 20, true);
     h.setUint16(8, 0x800, true);
+    h.setUint16(10, d.how, true);
     h.setUint16(12, time, true);
     h.setUint16(14, date, true);
     h.setUint32(16, d.crc, true);
-    h.setUint32(20, d.len, true);
+    h.setUint32(20, d.size, true);
     h.setUint32(24, d.len, true);
     h.setUint16(28, d.name.length, true);
     h.setUint32(38, d.mode * 65536, true);

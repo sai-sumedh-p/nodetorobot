@@ -72,6 +72,7 @@ const FIXED = {
     'NodeToRobot in 54 seconds: real commands, Python and C++, robots with real physics, and 126 broken robots to repair. Free, in the browser.',
   ],
   privacy: ['Privacy', 'What NodeToRobot keeps about you, where, and how to delete it.'],
+  offline: ['Use it without internet', 'Prepare a ZIP, start the site on a lab computer and save a report.'],
   progress: ['Your progress', 'Your levels, medals and records.'],
   course: ['A course', 'A course that a teacher has put together.'],
   verify: ['Check a report', 'Teachers check here what students hand in.'],

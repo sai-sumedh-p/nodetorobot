@@ -286,7 +286,10 @@ class Bench {
     S.on('term', (t) => this.addTerm(t));
     S.on('step', (i) => this.stepDone(i));
     S.on('finish', () => this.finish());
-    S.on('wrong', () => sound('no', store.data.set.sound));
+    S.on('wrong', () => {
+      sound('no', store.data.set.sound);
+      this.classEvent('retry');
+    });
     S.on('tell', (t) => this.tell(t));
     S.on('part', () => {
       if (this.strict) return;
@@ -1700,6 +1703,7 @@ class Bench {
                 out.append(h('p', { class: 'hint', html: inline(s.hints[n]) }));
                 n++;
                 this.S.hints++;
+                this.classEvent('hint');
                 hintBtn.lastChild.textContent = n < s.hints.length ? 'Another hint' : 'No more hints';
                 hintBtn.disabled = n >= s.hints.length;
               }
@@ -1717,6 +1721,7 @@ class Bench {
             class: 'mini',
             onclick: () => {
               this.S.shown++;
+              this.classEvent('hint');
               out.append(
                 h(
                   'div',
@@ -1745,6 +1750,7 @@ class Bench {
             class: 'mini',
             onclick: () => {
               this.S.hints++;
+              this.classEvent('hint');
               this.coachBox.hidden = true; // it would lie on top of the answer
               let t;
               try {
@@ -2103,12 +2109,17 @@ class Bench {
     );
   }
 
+  classEvent(kind) {
+    if (this.classTask)
+      globalThis.dispatchEvent?.(new CustomEvent('class-task', { detail: { kind, S: this.S } }));
+  }
   // ---- finished ----
   async finish() {
     const { S, def, id, mode } = this;
     clearInterval(this.beat);
     const clean = S.helped === 0;
     if (mode === 'sandbox') return;
+    this.classEvent('finish');
     store.saveFiles(id, null);
     const first = !store.isDone(id);
     if (mode === 'drill')
@@ -2163,6 +2174,7 @@ class Bench {
         'aria-labelledby': 'fit-t',
         style: { ...skin(this.color), '--tint': this.color.color },
       },
+      this.classFinish?.(),
       h('div', { class: 'fit-pic' }, cv),
       h(
         'div',
@@ -2208,39 +2220,45 @@ class Bench {
         h(
           'div',
           { class: 'row' },
-          mode === 'drill'
-            ? h(
-                'a',
-                {
-                  class: 'btn big run',
-                  href: `#drill-${(await import('../content/drills.js')).anyFault(def.kind)}`,
-                  onclick: () => d.close(),
-                },
-                'Next fault',
-              )
-            : mode === 'exam'
-              ? h('a', { class: 'btn big run', href: '#exam', onclick: () => d.close() }, 'Back to the plan')
-              : mode === 'exercise'
+          this.classFinish
+            ? h('a', { class: 'link', href: '#progress/class', onclick: () => d.close() }, 'Back to Today')
+            : mode === 'drill'
+              ? h(
+                  'a',
+                  {
+                    class: 'btn big run',
+                    href: `#drill-${(await import('../content/drills.js')).anyFault(def.kind)}`,
+                    onclick: () => d.close(),
+                  },
+                  'Next fault',
+                )
+              : mode === 'exam'
                 ? h(
                     'a',
-                    {
-                      class: 'btn big run',
-                      href: `#exercise-${anyQuestion(def.kind, def.no)}`,
-                      onclick: () => d.close(),
-                    },
-                    'Another question',
+                    { class: 'btn big run', href: '#exam', onclick: () => d.close() },
+                    'Back to the plan',
                   )
-                : next
+                : mode === 'exercise'
                   ? h(
                       'a',
-                      { class: 'btn big run', href: `#${next}`, onclick: () => d.close() },
-                      `Next: ${code(next)} ${titleOf(next)}`,
+                      {
+                        class: 'btn big run',
+                        href: `#exercise-${anyQuestion(def.kind, def.no)}`,
+                        onclick: () => d.close(),
+                      },
+                      'Another question',
                     )
-                  : h(
-                      'a',
-                      { class: 'btn big run', href: '#progress', onclick: () => d.close() },
-                      'See your certificate',
-                    ),
+                  : next
+                    ? h(
+                        'a',
+                        { class: 'btn big run', href: `#${next}`, onclick: () => d.close() },
+                        `Next: ${code(next)} ${titleOf(next)}`,
+                      )
+                    : h(
+                        'a',
+                        { class: 'btn big run', href: '#progress', onclick: () => d.close() },
+                        'See your certificate',
+                      ),
           // After these levels, everything is known that a whole system needs.
           mode === 'level' &&
             EXERCISE_AFTER[id] &&

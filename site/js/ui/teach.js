@@ -63,13 +63,15 @@ const ASKED = [
   ],
   [
     'Is our Wi-Fi good enough?',
-    'The first Python level loads about 10 MB, the first C++ level about 40 MB. After that, the browser keeps them. Without internet, the whole site also runs from one computer in the room. Ask us for the files.',
+    'The first Python level loads about 10 MB, the first C++ level about 40 MB. For a lab with slow Wi-Fi, [use it without internet](#offline).',
   ],
   [
     'What happens to the data of our students?',
-    available
-      ? 'Progress stays in the browser of the student. An account is optional, and only takes the progress to a second computer. For a class it is easier to do without. More on the page [Privacy](#privacy).'
-      : 'There are no accounts, and no data of your students leaves their browser.',
+    CONFIG.classes
+      ? 'Classes need sign-in. Teachers see class work, including programs for Solve tasks. Read [Privacy](#privacy).'
+      : available
+        ? 'Progress stays in the browser of the student. An account is optional, and only takes the progress to a second computer. For a class it is easier to do without. More on the page [Privacy](#privacy).'
+        : 'There are no accounts, and no data of your students leaves their browser.',
   ],
   [
     'Can somebody cheat?',
@@ -97,22 +99,7 @@ const load = () => {
     return null;
   }
 };
-export async function teach(root, part) {
-  let c = load() || blank();
-  let at = 0;
-  let kind = 'all';
-  let query = '';
-  const link = async (x) => new URL(pathOf(`#course/${await pack(x)}`), location.origin).href;
-  const KINDS = {
-    all: 'All',
-    level: 'Levels',
-    concept: 'Explanations',
-    drill: 'Broken robots and workspaces',
-    challenge: 'Challenges',
-    exercise: 'Exercises',
-    exam: 'Lab exam',
-    tool: 'Tools',
-  };
+export async function teachingItems() {
   const all = [
     ...ALL_IDS.map((i) => ['level', i]),
     ...CONCEPT_IDS.map((i) => ['concept', `concepts/${i}`]),
@@ -138,6 +125,27 @@ export async function teach(root, part) {
         `${d.title} ${d.kind} ${id} ${k === 'concept' ? CONCEPTS.get(id.slice(9)).words : ''}`.toLowerCase(),
     });
   }
+  return stock;
+}
+export async function teach(root, part) {
+  if (CONFIG.classes && !['ready', 'lecture', 'builder', 'resources'].includes(part))
+    return (await import('./classes.js')).classes(root, part);
+  let c = load() || blank();
+  let at = 0;
+  let kind = 'all';
+  let query = '';
+  const link = async (x) => new URL(pathOf(`#course/${await pack(x)}`), location.origin).href;
+  const KINDS = {
+    all: 'All',
+    level: 'Levels',
+    concept: 'Explanations',
+    drill: 'Broken robots and workspaces',
+    challenge: 'Challenges',
+    exercise: 'Exercises',
+    exam: 'Lab exam',
+    tool: 'Tools',
+  };
+  const stock = await teachingItems();
   const name = new Map(stock.map((s) => [s.id, s]));
 
   // ---- the builder ----
@@ -748,7 +756,7 @@ export async function teach(root, part) {
                       'Upload this file as a SCORM activity in Moodle, Canvas or another platform. It shows the course and gets the share that is done as a score, without accounts here. The score comes from the browser of the student. When it counts for a mark, ask for the report as well: it proves the work.';
                   }),
                 },
-                'For Moodle or Canvas (SCORM)',
+                CONFIG.offline ? 'SCORM playback needs internet' : 'For Moodle or Canvas (SCORM)',
               ),
               file,
               h(
@@ -820,6 +828,7 @@ export async function teach(root, part) {
           ),
         ),
         h('h2', {}, 'What a college asks'),
+        h('p', {}, h('a', { href: '#offline' }, 'Use it without internet')),
         ASKED.map(([q, a]) =>
           h('details', { class: 'fold' }, h('summary', {}, q), h('div', { html: md(a) })),
         ),

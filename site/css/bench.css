@@ -23,7 +23,7 @@
   height: 54px;
 }
 .at-bench .bench {
-  height: calc(100dvh - 54px);
+  height: calc(100dvh - 54px - var(--task-height, 0px));
 }
 .bench-bar {
   display: flex;
@@ -2050,7 +2050,7 @@ dialog.sheet.versions {
     display: none;
   }
   .at-bench .bench {
-    height: calc(100dvh - 50px);
+    height: calc(100dvh - 50px - var(--task-height, 0px));
   }
   .bench-bar {
     gap: 8px;

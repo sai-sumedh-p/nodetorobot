@@ -1,6 +1,7 @@
 // Files for the tools, from three places in one form: files or a folder of this
 // computer, or a public project on GitHub. A model names many other files, and
 // only those are read.
+import { CONFIG } from '../../config.js';
 const SKIP = /(^|\/)(\.git|\.svn|node_modules|__pycache__|build|install|log)\//;
 const USE = /\.(urdf|xacro|xml|mjcf|srdf|ya?ml|stl|obj|mtl|dae|glb|msh|png|hdr|skn)$/i;
 export const TIDY = (p) => {
@@ -174,6 +175,7 @@ export async function kept(url, { mark, ...opt } = {}) {
 // list: the files of the project, if they are known. Then GitHub is not asked
 // for them, and nothing is counted.
 export async function fromHub(link, { get = kept, list = null } = {}) {
+  if (CONFIG.offline && !list) throw new Error('GitHub needs internet. Open a folder from this computer.');
   const m = HUB.exec(
     String(link)
       .trim()
@@ -233,6 +235,7 @@ export async function fromHub(link, { get = kept, list = null } = {}) {
     );
   const mark = new Map((tree?.tree || []).filter((x) => x.sha).map((x) => [x.path, x.sha]));
   const raw = async (p) => {
+    if (CONFIG.offline) throw new Error('This part needs internet. Open the full robot folder instead.');
     for (let k = 0; ; k++) {
       let r;
       try {

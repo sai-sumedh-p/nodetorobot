@@ -20,7 +20,8 @@ import { CONFIG } from '../site/config.js';
 
 const root = new URL('../', import.meta.url);
 const site = new URL('site/', root);
-const dist = new URL('dist/', root);
+const output = CONFIG.offline ? 'out/offline-site' : 'dist';
+const dist = new URL(output + '/', root);
 const at = (path) => new URL(path, dist);
 const t0 = Date.now();
 
@@ -36,6 +37,16 @@ const vendor = {
     }));
   },
 };
+const plugins = [vendor];
+if (CONFIG.offline)
+  plugins.push({
+    name: 'offline-config',
+    setup(b) {
+      b.onLoad({ filter: /[\\/]site[\\/]config\.js$/ }, () => ({
+        contents: 'export const CONFIG = ' + JSON.stringify(CONFIG),
+      }));
+    },
+  });
 const common = {
   bundle: true,
   minify: true,
@@ -48,9 +59,9 @@ const common = {
 await rm(dist, { recursive: true, force: true });
 const app = await build({
   ...common,
-  plugins: [vendor],
+  plugins,
   entryPoints: [{ in: new URL('js/main.js', site).pathname.replace(/^\/([A-Z]:)/, '$1'), out: 'app' }],
-  outdir: 'dist/js',
+  outdir: output + '/js',
   splitting: true,
   entryNames: '[name]-[hash]',
   chunkNames: 'parts/[name]-[hash]',
@@ -58,37 +69,38 @@ const app = await build({
 // Workers are started by their address, so their names stay the same.
 await build({
   ...common,
-  plugins: [vendor],
+  plugins,
   entryPoints: [
     'site/js/py/worker.js',
     'site/js/cpp/build-worker.js',
     'site/js/cpp/run-worker.js',
     'site/js/early.js',
   ],
-  outdir: 'dist/js',
+  outdir: output + '/js',
   outbase: 'site/js',
 });
 const styles = await build({
   ...common,
   stdin: { contents: '@import "./site.css"; @import "./bench.css";', resolveDir: 'site/css', loader: 'css' },
   external: ['*.woff2'],
-  outfile: 'dist/css/site.css',
+  outfile: output + '/css/site.css',
   entryNames: '[name]',
   write: false,
 });
 const css = styles.outputFiles[0];
 const fingerprint = css.hash.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
 await mkdir(at('css/'), { recursive: true });
+if (CONFIG.classes) await cp(new URL('css/classes.css', site), at('css/classes.css'));
 await writeFile(at(`css/site-${fingerprint}.css`), css.text);
 
 const main = Object.entries(app.metafile.outputs).find(([, o]) => o.entryPoint?.endsWith('js/main.js'));
-const web = (path) => path.replace(/^dist/, '');
+const web = (path) => (path.startsWith(output + '/') ? path.slice(output.length) : path);
 const assets = {
   css: `/css/site-${fingerprint}.css`,
   js: web(main[0]),
   // What the start needs anyway can come at the same time, not one after the other.
   preload: main[1].imports
-    .filter((i) => i.kind === 'import-statement' && i.path.startsWith('dist'))
+    .filter((i) => i.kind === 'import-statement' && i.path.startsWith(output + '/'))
     .map((i) => web(i.path)),
   /** What the program of a page loads next. Named at once, it comes in one step and not in eight. */
   later(page) {
@@ -151,7 +163,7 @@ await cp(new URL('js/content/', site), at('js/content/'), {
 });
 await writeFile(at('.nojekyll'), ''); // GitHub Pages should not touch the files
 // Small files with which search engines check that the site belongs to us.
-await cp(new URL('tools/site/root/', root), dist, { recursive: true });
+if (!CONFIG.offline) await cp(new URL('tools/site/root/', root), dist, { recursive: true });
 
 // ---- pages ----
 
@@ -163,6 +175,9 @@ for (const page of pages) {
   if (seen.has(page.path)) throw new Error(`${page.path} exists twice`);
   seen.set(page.path, page);
   const html = shell(page, assets);
+  for (const file of assets.later(page)) {
+    if (!file.startsWith('/')) throw Error('Invalid preload path ' + file + ' on ' + page.path);
+  }
   const file = page.path === '/' ? 'index.html' : `${page.path.slice(1)}.html`;
   await mkdir(new URL('.', at(file)), { recursive: true });
   await writeFile(at(file), html);

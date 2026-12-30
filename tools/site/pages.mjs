@@ -80,6 +80,7 @@ const VIEWS = {
   exam: 'exam',
   teach: 'teach',
   about: 'about',
+  offline: 'offline',
   privacy: 'privacy',
   film: 'film',
 };
@@ -511,6 +512,7 @@ export async function allPages() {
     'exam',
     'teach',
     'about',
+    'offline',
     'privacy',
   ])
     own.push(await appPage(name));

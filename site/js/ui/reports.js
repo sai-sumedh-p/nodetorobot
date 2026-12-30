@@ -116,7 +116,7 @@ export function reports(root) {
     }
   };
   const off = account.on(load);
-  account.start().then(load);
+  if (available) account.start().then(load);
   load();
   return off;
 }

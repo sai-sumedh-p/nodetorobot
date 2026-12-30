@@ -57,9 +57,14 @@ grant execute on function public.delete_me() to authenticated;
 
 -- Supabase pauses a free project that gets too few questions. A timer calls
 -- this a few times each day (see the folder "awake"). It only tells the time.
-create or replace function public.awake() returns timestamptz language sql stable security invoker set search_path = '' as $$
-  select now();
-$$;
+-- Preserve class expiry even when this base file is applied again after the migration.
+create or replace function public.awake() returns timestamptz language plpgsql volatile security invoker set search_path = '' as $$
+begin
+  if to_regprocedure('private.class_heartbeat()') is not null then
+    return private.class_heartbeat();
+  end if;
+  return now();
+end $$;
 revoke all on function public.awake() from public, authenticated;
 grant execute on function public.awake() to anon;
 

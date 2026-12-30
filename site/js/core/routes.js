@@ -39,6 +39,7 @@ const FIXED = {
   survey: '/survey',
   reports: '/reports',
   about: '/about',
+  offline: '/offline',
   privacy: '/privacy',
   film: '/film',
 };

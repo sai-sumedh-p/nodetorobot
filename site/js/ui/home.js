@@ -8,7 +8,7 @@ import { MEASURED } from '../content/measured.js';
 import { TOOLS } from '../content/tools.js';
 import { PART_COUNT, TRACKS, trackNo } from '../content/tracks.js';
 import { BOSSES, TOTAL_HOURS, code, hoursOf, titleOf } from '../content/levels.js';
-import { ways } from '../core/account.js';
+import { account, available as accounts, ways } from '../core/account.js';
 import { drive, type, watch } from '../core/drive.js';
 import { store } from '../core/store.js';
 import { began, welcome } from './today.js';
@@ -127,7 +127,16 @@ function panels() {
 let started = false;
 /** Shows the front page. part: the place to scroll to, such as "faq" or "track-c". */
 export function mountHome(part = 'home') {
-  if (began()) welcome($('.hero-copy'));
+  const copy = $('.hero-copy');
+  if (began() || account.classMember) welcome(copy, account.classMember);
+  if (!started) {
+    let member = account.classMember;
+    account.on(() => {
+      if (member === account.classMember) return;
+      member = account.classMember;
+      welcome(copy, member);
+    });
+  }
   if (!started) {
     started = true;
     draw();
@@ -948,6 +957,8 @@ export const FAQ = [
   ],
   [
     'Where is my progress kept?',
-    `In this browser, and also in your account if you make one. Then you find it on every computer. ${ways.providers.length ? `Sign in with ${ways.providers.map((w) => ({ google: 'Google', github: 'GitHub' })[w]).join(' or ')}, or with a user name and a password: then we do not even learn your email address.` : 'An account needs only a user name and a password, no email address.'} You can save everything to a file, too.`,
+    !accounts
+      ? 'In this browser. Save a file on [Your progress](#progress) to take it with you. Sign-in and sync need internet.'
+      : `In this browser, and also in your account if you make one. Then you find it on every computer. ${ways.providers.length ? `Sign in with ${ways.providers.map((w) => ({ google: 'Google', github: 'GitHub' })[w]).join(' or ')}, or with a user name and a password: then we do not even learn your email address.` : 'An account needs only a user name and a password, no email address.'} You can save everything to a file, too.`,
   ],
 ];
