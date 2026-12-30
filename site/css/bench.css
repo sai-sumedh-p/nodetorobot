@@ -933,6 +933,31 @@ ul.tree {
   background: #25282d;
   font-size: 14px;
 }
+.term-why {
+  max-height: 170px;
+  overflow: auto;
+  padding: 2px 6px;
+  line-height: 1.45;
+}
+.term-why summary {
+  cursor: pointer;
+}
+.term-why summary span {
+  text-decoration: underline;
+}
+.term-why p {
+  margin: 6px 0;
+}
+.term-why code {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #111214;
+  color: #ffcf4a;
+  user-select: all;
+}
+.term-why a {
+  color: #ffcf4a;
+}
 .term-note .go {
   background: var(--run);
   color: var(--run-ink);
@@ -3026,4 +3051,11 @@ dialog.sheet.versions {
 }
 .made-steps .made-piece p {
   padding: 7px 0 8px;
+}
+
+/* the button to the line with the mistake: it lies on the terminal, so it needs a colour of its own */
+.term-location,
+.term-location:hover {
+  background: #ffc21a;
+  color: #17181a;
 }

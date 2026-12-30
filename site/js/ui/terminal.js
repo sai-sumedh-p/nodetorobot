@@ -151,8 +151,13 @@ export async function mountTerminal(el, tty, { size = 14.5, label = 'Terminal', 
     if (/^Page(Up|Down)$|^(Home|End)$/.test(e.key)) look();
     const c = e.ctrlKey || e.metaKey;
     if (c && e.key.toLowerCase() === 'c' && t.hasSelection()) {
+      e.preventDefault(); // or the browser opens its own tools on Ctrl+Shift+C
       toClipboard(t.getSelection());
       t.clearSelection();
+      return false;
+    }
+    if (c && e.shiftKey && e.key.toLowerCase() === 'c') {
+      e.preventDefault(); // nothing is selected: then nothing happens
       return false;
     }
     if (c && e.shiftKey && e.key.toLowerCase() === 'v') return false;

@@ -1997,7 +1997,7 @@ class Bench {
   }
   coach(e) {
     if (this.sandbox) this.explainInput(e);
-    if (!this.coachBox || !this.S.ttys.includes(e.tty) || e.told || !e.out) return;
+    if ((!this.coachBox && !this.sandbox) || !this.S.ttys.includes(e.tty) || e.told || !e.out) return;
     if (e.code === 130) return;
     // The drill typed this command itself. Its message is the riddle.
     if (e.line === this.def.begin && !this.began) {
@@ -2005,6 +2005,7 @@ class Bench {
       e.told = true;
       return;
     }
+    this.told = e.tty;
     if (this.astray(e)) return;
     const d = decode(e.out.slice(-3000));
     if (!d || (this.boss && (e.code === null || e.code === 0))) return;
@@ -2040,6 +2041,21 @@ class Bench {
   }
   /** Shows something in the box below the lesson: a title, why, and a command that helps. */
   advise(title, why, fix, note, page) {
+    // The simulator has its lesson column closed. There, the words belong under the terminal.
+    const under = this.sandbox && this.terms.get(this.told || this.active)?.note;
+    if (under) {
+      under.querySelector('.term-why')?.remove();
+      under.append(
+        h(
+          'details',
+          { class: 'term-why' },
+          h('summary', {}, h('b', {}, `${title}: `), h('code', {}, fix), h('span', {}, ' Why?')),
+          h('p', {}, why, note ? ` ${note}` : ''),
+          page && h('a', { href: `/errors/${page}`, target: '_blank' }, 'All steps'),
+        ),
+      );
+      return;
+    }
     if (!this.coachBox) return;
     this.coachBox.hidden = false;
     fill(

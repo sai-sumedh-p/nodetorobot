@@ -16,7 +16,7 @@ export const ERRORS = [
   {
     id: 'old-turtlesim',
     page: 'no-module-named-turtlesim-msg',
-    re: /turtlesim\/(msg|srv|action)\/\w+|No module named 'turtlesim\.(msg|srv|action)'/,
+    re: /turtlesim\/(msg|srv|action)\/\w+|No module named 'turtlesim(\.(msg|srv|action))?'/,
     say: "ModuleNotFoundError: No module named 'turtlesim.msg'",
     why: 'In older versions, up to Kilted, the messages of the turtle were in the package turtlesim. In Lyrical they have a package of their own. Most examples on the web still use the old name.',
     fix: 'from turtlesim_msgs.msg import Pose',
