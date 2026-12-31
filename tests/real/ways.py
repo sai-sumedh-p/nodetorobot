@@ -24,7 +24,9 @@ def fit(text):
     # The page says so itself: until Kilted, the types of the turtle were in turtlesim.
     text = text if DISTRO == 'lyrical' else text.replace('turtlesim_msgs', 'turtlesim')
     if DISTRO == 'humble':
-        text = re.sub(r'(tf2_ros/\w+)\.hpp', r'\1.h', text)
+        text = re.sub(r'((?:tf2_ros|cv_bridge)/\w+)\.hpp', r'\1.h', text)
+        text = text.replace('            id=0,\n', '').replace("'mcap'", "'sqlite3'")
+        text = text.replace('rclcpp::ServicesQoS()', 'rmw_qos_profile_services_default')
     return text
 
 
@@ -122,10 +124,14 @@ def go(name, steps):
                     t.wait(t.idle, 20)
                 time.sleep(0.3)
                 t.read()
+                if 'bag_recorder ' in line + ' ':
+                    time.sleep(8)  # the page says: let it run for about ten seconds
+                    t.read()
                 for s in sees:
                     if s not in t.text:
                         problems.append(f"{where}: '{line}' does not show '{s}'\n{t.text[-1500:]}")
-                if FAULT.search(t.text) or (slow and not re.search('@@0@@', t.text)):
+                testing = 'colcon test' in line  # one of them fails on purpose
+                if not testing and (FAULT.search(t.text) or (slow and not re.search('@@0@@', t.text))):
                     problems.append(f"{where}: '{line}' shows an error\n{t.text[:2500]}")
     for t in terms.values():
         t.close()

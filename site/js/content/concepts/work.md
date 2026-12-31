@@ -519,6 +519,8 @@ if __name__ == '__main__':
 
 @play threads
 
+@work callbacks
+
 ## Mistakes people make
 
 - **`time.sleep()` or a long loop in a callback.** The node is deaf during that time. Use a timer, or a thread of its own.
@@ -840,6 +842,8 @@ ros2 bag play trip --clock --rate 0.5    # half speed, and be the clock
 ros2 bag play trip --start-offset 60 --loop
 ```
 
+@work bags
+
 ## Mistakes people make
 
 - **`/tf_static` is missing.** Without it nobody knows where the laser sits, and the recording is almost useless. Record too much rather than too little.
@@ -931,6 +935,8 @@ colcon test-result --verbose
 ```
 
 Python packages use `pytest` and the folder `test/`. C++ packages use GoogleTest with `ament_add_gtest` in `CMakeLists.txt`. {{h1}} shows it with a whole node.
+
+@work testing
 
 ## Mistakes people make
 

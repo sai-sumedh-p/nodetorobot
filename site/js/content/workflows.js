@@ -20,6 +20,11 @@ export const WORKFLOWS = {
   launch: 'A package with a launch file',
   frames: 'One turtle follows the other',
   urdf: 'A package for your robot model',
+  callbacks: 'A callback that waits for an answer',
+  qos: 'A sender and a listener that agree',
+  testing: 'A package with tests',
+  bags: 'A node that records by itself',
+  cameras: 'Finding edges with OpenCV',
   lifecycle: 'A managed node of your own',
   composition: 'A component of your own',
 };

@@ -72,18 +72,26 @@ for (const id of Object.keys(WORKFLOWS)) {
             const building = /colcon|rosdep/.test(x.run);
             for (let n = 0; n < (building ? 900 : 200) && (n < 3 || (t.busy && !ok())); n++)
               await l.wait(100);
+            if (/bag_recorder$/.test(x.run)) await l.wait(5000);
             if (!see.length) await l.wait(/ros2 run/.test(x.run) ? 2500 : 700);
             const o = plain(e.out);
             for (const s of see)
               if (!o.includes(s)) say(`${where} '${x.run}' does not show '${s}'\n${o.trim().slice(-900)}`);
             if (building && t.busy) say(`${where} '${x.run}' does not end`);
-            if (FAULT.test(o)) say(`${where} '${x.run}' shows an error\n${o.trim().slice(0, 1200)}`);
+            // A test that fails on purpose shows an error, and that is right.
+            if (FAULT.test(o) && !/colcon test/.test(x.run))
+              say(`${where} '${x.run}' shows an error\n${o.trim().slice(0, 1200)}`);
           }
         }
       // A node that dies later is seen here.
       await l.wait(1500);
       for (const t of terms) {
-        const o = plain(t.log.map((e) => e.out).join('\n'));
+        const o = plain(
+          t.log
+            .filter((e) => !/colcon test/.test(e.line))
+            .map((e) => e.out)
+            .join('\n'),
+        );
         if (/Traceback|core dumped/.test(o)) say(`a program died\n${o.slice(-1200)}`);
       }
       for (const f of l.faults) say(`the lab itself failed: ${f.message}`);

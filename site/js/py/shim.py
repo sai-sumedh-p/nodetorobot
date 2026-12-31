@@ -1149,7 +1149,9 @@ def blocks(node):
         return name in NAMES
     if name in ATTRS:
         return True
-    if name in ('join', 'wait') and not isinstance(recv, ast.Constant):
+    if name == 'wait' and not isinstance(recv, ast.Constant):    # of an event or a process, whatever its name is
+        return True
+    if name == 'join' and not isinstance(recv, ast.Constant):
         text = ast.unparse(recv).lower()
         return 'thread' in text or 'event' in text or text in ('t', 'th')
     return False

@@ -290,6 +290,11 @@ export async function colcon(p) {
       o.cmake = [];
       while (rest[i + 1] && (rest[i + 1].startsWith('-D') || !rest[i + 1].startsWith('--')))
         o.cmake.push(rest[++i]);
+    } else if (rest[i] === '--pytest-args' || rest[i] === '--ctest-args') {
+      // Everything up to the next option of colcon goes to pytest or ctest.
+      const key = rest[i].slice(2, -5);
+      o[key] = [];
+      while (rest[i + 1] && !rest[i + 1].startsWith('--')) o[key].push(rest[++i]);
     } else if (
       [
         '--event-handlers',
@@ -297,8 +302,6 @@ export async function colcon(p) {
         '--executor',
         '--base-paths',
         '--mixin',
-        '--pytest-args',
-        '--ctest-args',
         '--return-code-on-test-failure',
         '--merge-install',
       ].includes(rest[i])
@@ -402,7 +405,7 @@ export async function colcon(p) {
     await p.sleep(Math.max(0, j.until - p.sys.sched.now));
     let r;
     try {
-      r = j.wrong ? { fail: j.wrong } : verb === 'build' ? await buildOne(p, x, o) : await testOne(p, x);
+      r = j.wrong ? { fail: j.wrong } : verb === 'build' ? await buildOne(p, x, o) : await testOne(p, x, o);
     } catch (e) {
       if (e instanceof FsError) r = { fail: `${e.message}: ${e.path}` };
       else throw e;
@@ -898,10 +901,10 @@ function writeSetup(p, dir) {
   );
 }
 
-async function testOne(p, x) {
+async function testOne(p, x, o = {}) {
   if (!p.fs.isDir(`${p.cwd}/install/${x.name}`))
     return { fail: `Package '${x.name}' has not been built yet. Run colcon build first.` };
-  if (!PYTHON.has(x.type)) return gtests(p, x);
+  if (!PYTHON.has(x.type)) return gtests(p, x, o);
   // colcon takes pytest only if setup.py asks for it. Otherwise it is unittest, which finds no such tests.
   const setup = p.fs.isFile(`${x.path}/setup.py`) ? p.fs.read(`${x.path}/setup.py`) : '';
   if (!/(tests_require|extras_require)[^)]*pytest/.test(setup))
@@ -923,6 +926,9 @@ async function testOne(p, x) {
       p,
     ),
   );
+  // -k WORD takes only the tests with this word in the name of the file or of the function.
+  const word = o.pytest?.[o.pytest.indexOf('-k') + 1];
+  if (o.pytest?.includes('-k') && word) r.tests = r.tests.filter((t) => t.name.includes(word));
   const file = `build/${x.name}/pytest.xml`;
   r.tests.forEach((t) => {
     t.file = file;
@@ -950,8 +956,10 @@ function report(p, file, suite, tests) {
   );
 }
 
-async function gtests(p, x) {
-  const list = p.sys.cmakeTests?.get(x.name) || [];
+async function gtests(p, x, o = {}) {
+  // -R PATTERN takes only the tests whose name fits.
+  const only = o.ctest?.includes('-R') && o.ctest[o.ctest.indexOf('-R') + 1];
+  const list = (p.sys.cmakeTests?.get(x.name) || []).filter(([n]) => !only || new RegExp(only).test(n));
   const tests = [];
   let text = '';
   for (const [name, path] of list) {

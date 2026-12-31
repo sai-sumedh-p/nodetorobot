@@ -256,6 +256,8 @@ def look(self, msg):
 
 Drivers you can install at once: `usb_cam` and `v4l2_camera` for webcams, `camera_ros` for the cameras of the Raspberry Pi, `realsense2_camera` and `depthai_ros` for depth cameras. `ros2 run image_tools showimage` or `rqt_image_view` show the picture.
 
+@work cameras
+
 ## Mistakes people make
 
 - **Raw pictures over Wi-Fi.** The network is full, and the drive commands arrive late too. Subscribe to `/image_raw/compressed` instead. It appears by itself when `image_transport_plugins` is installed.

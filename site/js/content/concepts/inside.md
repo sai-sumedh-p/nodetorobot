@@ -97,6 +97,8 @@ int main(int argc, char ** argv)
 | Commands, results | reliable | volatile | 10 |
 | Map, robot model, "door open" | reliable | transient local | 1 |
 
+@work qos
+
 ## Mistakes people make
 
 - **"It worked with `ros2 topic echo`!"** `echo` looks at the sender and adapts. Your node does not.
@@ -433,6 +435,8 @@ int main(int argc, char ** argv)
 }
 ```
 @end
+
+@work callbacks
 
 ## Mistakes people make
 
