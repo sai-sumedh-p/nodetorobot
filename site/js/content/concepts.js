@@ -22,14 +22,14 @@ export const GROUPS = [
         'Nodes',
         'A node is one program, or one part of a program, with one job on the robot.',
         ['a1', 'a2', 'c2'],
-        'process, graph, ros2 run, ros2 node',
+        'process, graph, ros2 run, ros2 node, first package, colcon build',
       ],
       [
         'topics',
         'Topics',
         'A topic is a named channel. Some nodes send messages to it, others listen.',
         ['a3', 'a4', 'c2', 'c3'],
-        'publish, subscribe, publisher, subscriber, pub, sub, echo',
+        'publish, subscribe, publisher, subscriber, pub, sub, echo, talker, listener',
       ],
       [
         'messages',
@@ -43,14 +43,14 @@ export const GROUPS = [
         'Services',
         'A service is a question with one answer: a request goes out, a response comes back.',
         ['b1', 'c5'],
-        'client, server, request, response, call, srv',
+        'client, server, request, response, call, srv, add_two_ints, custom service, CMakeLists.txt',
       ],
       [
         'actions',
         'Actions',
         'An action is a job that takes time. You give a goal, watch the progress, and can cancel.',
         ['b3', 'f4'],
-        'goal, feedback, result, cancel, send_goal',
+        'goal, feedback, result, cancel, send_goal, fibonacci, custom action',
       ],
       [
         'parameters',
@@ -568,6 +568,7 @@ const DOCS = 'https://docs.ros.org/en/lyrical/';
 //                                 a ! in front says that an error is intended
 //     @stage json                 camera and layers of the robot view
 //   @code [1 command] ... @end    one program, in Python and C++; the command runs it
+//   @work name                    the whole way from an empty folder (see workflows.js)
 //   @play name                    a picture to play with (see ui/plays.js)
 //   @ask question, - wrong / + right lines, @why text   one question at the end
 //   @deep title ... @end          the exact part, folded away
@@ -658,6 +659,7 @@ export function parseConcepts(src) {
         box = { code: [], run: c ? { t: Number(c[1]), c: c[2] } : null };
       } else if (k === 'deep') box = { deep: v };
       else if (k === 'play') P.blocks.push({ play: v });
+      else if (k === 'work') P.blocks.push({ work: v });
       else if (k === 'ask') box = { ask: { q: v, a: [], ok: -1 } };
       else if (k === 'next') P.next = v.split(/\s+/);
       else if (k === 'doc') {

@@ -10,6 +10,7 @@ import { CONCEPTS, GROUPS, WRITTEN, parseConcepts } from '../site/js/content/con
 import { ALL_IDS } from '../site/js/content/tracks.js';
 import { TOOLS } from '../site/js/content/tools.js';
 import { CHALLENGE_IDS } from '../site/js/content/challenges.js';
+import { WORKFLOWS } from '../site/js/content/workflows.js';
 import './dom.mjs';
 import { PLAYS } from '../site/js/ui/plays.js';
 import { picture } from '../site/js/ui/pics.js';
@@ -87,6 +88,7 @@ for (const c of chosen) {
   for (const n of d.next) if (!CONCEPTS.has(n) || n === c.id) say(`'${n}' in @next does not exist`);
   for (const b of d.blocks) {
     if (b.play && !PLAYS[b.play]) say(`the picture '${b.play}' does not exist`);
+    if (b.work && !WORKFLOWS[b.work]) say(`the way '${b.work}' does not exist`);
     if (b.pic) {
       try {
         const o = picture(b.pic, b.label).outerHTML;

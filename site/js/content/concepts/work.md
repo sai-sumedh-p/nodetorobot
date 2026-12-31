@@ -191,6 +191,8 @@ And this one tells ROS which programs there are, near the end under `console_scr
 - `my_robot_bringup` with the [launch files](#concepts/launch) and settings that start it all
 - one package for each larger job, such as `my_robot_docking`
 
+@work nodes
+
 ## Mistakes people make
 
 - **`No executable found`.** The program is missing from `console_scripts`, or in C++ from `install(TARGETS ...)`. Or you have not built since you added it.
@@ -634,6 +636,8 @@ You can write launch files in Python, XML or YAML. **For most robots XML is enou
 - **Conditions:** `condition=IfCondition(LaunchConfiguration('rviz'))`.
 - **Restart a node that died:** `respawn=True, respawn_delay=2.0`.
 - **Order:** "when this program ends, start that one", with event handlers.
+
+@work launch
 
 ## Mistakes people make
 

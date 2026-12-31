@@ -120,6 +120,8 @@ int main(int argc, char ** argv)
 ```
 @end
 
+@work frames
+
 ## Mistakes people make
 
 - **Two trees.** Somewhere a link is missing, and `lookup_transform` says that the frames are not part of the same tree. `ros2 run tf2_tools view_frames` draws the tree and shows the gap.
@@ -339,6 +341,8 @@ This message holds the angles. On a real robot it comes from the motors.
 - `visual`: what you see. May be a detailed file from your CAD program (`.stl`, `.dae`).
 - `collision`: what planners calculate with. Keep it simple: boxes and cylinders, a little too large.
 - `inertial`: mass and how it is spread. Only simulators need it, but they need it for every part.
+
+@work urdf
 
 ## Mistakes people make
 

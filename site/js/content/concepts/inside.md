@@ -648,6 +648,8 @@ if __name__ == '__main__':
 
 Try it in the demo: start it in terminal 1, then `ros2 lifecycle set /cam configure` and `activate` in terminal 2.
 
+@work lifecycle
+
 ## Mistakes people make
 
 - **A Nav2 node "does nothing".** Look at its state. If it is not *active*, read the log of the lifecycle manager. It says which node refused.
@@ -770,6 +772,8 @@ def generate_launch_description():
                            name='rectify', extra_arguments=share),
         ])])
 ```
+
+@work composition
 
 ## Mistakes people make
 

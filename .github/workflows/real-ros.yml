@@ -9,7 +9,7 @@ on:
         {
           description: What to test,
           type: choice,
-          options: [all, exam, commands, compare, programs, workspaces, exercises, home],
+          options: [all, exam, commands, compare, programs, workspaces, exercises, home, ways],
           default: all,
         }
       word:
@@ -159,3 +159,20 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'home-${{ matrix.what }}-${{ matrix.distro }}', path: 'out/home-*.txt' }
+  ways:
+    if: inputs.part == 'all' || inputs.part == 'ways'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy, lyrical]
+        part: [1, 2, 3]
+    name: The whole way on ${{ matrix.distro }}, ${{ matrix.part }} of 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node tests/real/ways.mjs out
+      - name: From an empty folder on the real ROS 2
+        run: docker run --rm -v "$PWD:/w" -w /w osrf/ros:${{ matrix.distro }}-desktop bash -c "apt-get update -q > /dev/null; rosdep update > /dev/null 2>&1; python3 tests/real/ways.py out/ways.json ${{ matrix.part }}/3"

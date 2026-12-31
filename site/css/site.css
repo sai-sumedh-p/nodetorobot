@@ -7,7 +7,7 @@
 
 /* In the ZIP these links are for reference, even when the computer is online. */
 [data-offline] a:is([href^="https:"], [href^="http:"], [href^="mailto:"])::after {
-  content: ' (needs internet)';
+  content: " (needs internet)";
   font: 0.85em var(--body);
 }
 @font-face {
@@ -8695,4 +8695,145 @@ html.js #view[data-bench] > .page {
 }
 .cs-part dd {
   margin: 0;
+}
+
+/* The whole way from an empty folder to a running program, on the concept pages. */
+.con-art > .whole {
+  max-width: 860px;
+  width: 100%;
+  border-top: 3px solid var(--run);
+  padding-top: 18px;
+}
+.whole h2 {
+  margin: 0 0 8px;
+  font-size: 26px;
+}
+.whole-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 6px;
+}
+.whole-bar .tab {
+  border: 1.5px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  border-radius: 9px;
+  min-height: 40px;
+  padding: 6px 16px;
+}
+.whole-bar .tab[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.whole-bar .link {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  min-height: 40px;
+}
+.whole-steps details {
+  border-bottom: 1.5px solid var(--line);
+}
+.whole-steps summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  font-weight: 700;
+  font-size: 17.5px;
+  cursor: pointer;
+  list-style: none;
+}
+.whole-steps summary::-webkit-details-marker {
+  display: none;
+}
+.whole-steps summary::after {
+  content: "+";
+  margin-left: auto;
+  font-size: 22px;
+  line-height: 1;
+}
+.whole-steps details[open] > summary::after {
+  content: "\2212";
+}
+.whole-n {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  background: var(--run);
+  color: var(--run-ink);
+}
+.whole-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 2px 0 22px 44px;
+}
+.whole-term {
+  background: var(--term);
+  color: var(--term-ink);
+  border-radius: 14px;
+  padding: 10px 10px 12px 18px;
+  --c-k: #ffcf4a;
+  --c-s: #7fe3b8;
+  --c-c: #8f9297;
+  --c-b: #8fb0ff;
+  --c-d: #f58db5;
+  --c-n: #ffac7d;
+}
+.whole-term > b {
+  font-size: 14px;
+  opacity: 0.75;
+}
+.whole-cmd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.whole-cmd code {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.whole-cmd .mini,
+.whole-file .mini {
+  background: #ffffff18;
+  color: inherit;
+}
+.whole-see {
+  margin: 2px 0 8px;
+  font-size: 14.5px;
+  color: #b9bcc1;
+}
+.whole-see code {
+  color: #7fe3b8;
+  overflow-wrap: anywhere;
+}
+.whole-after {
+  margin: 4px 18px 0;
+  font-size: 14.5px;
+  color: #b9bcc1;
+}
+.whole-after code {
+  color: #ffcf4a;
+}
+@media (max-width: 700px) {
+  .whole-body {
+    padding-left: 0;
+  }
+  .whole-cmd {
+    align-items: flex-start;
+  }
 }

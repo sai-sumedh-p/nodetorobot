@@ -4112,7 +4112,13 @@ class LifecycleNode(Node):
             if self._state == 'active':
                 send(msg)
         p.publish = publish
+        p.__class__ = type('LifecyclePublisher', (p.__class__,), {
+            'is_activated': property(lambda self: self.node._state == 'active')})
         return p
+
+
+# In rclpy, both names mean the managed node.
+Node = LifecycleNode
 
 
 #=== rclpy/action/__init__.py

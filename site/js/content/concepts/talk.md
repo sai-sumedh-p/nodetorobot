@@ -170,6 +170,8 @@ int main(int argc, char ** argv)
 ```
 @end
 
+@work nodes
+
 ## Mistakes people make
 
 - **One node that does everything.** It works for a week. Then nobody dares to touch it.
@@ -359,6 +361,8 @@ The `10` is the length of the waiting line. If the listener is slow, up to ten m
 
 If you need an answer, take a [service](#concepts/services). If the job takes a while and you want to know when it is done, take an [action](#concepts/actions). [How to choose](#concepts/choosing)
 
+@work topics
+
 ## Mistakes people make
 
 - **A typo in the name.** `/cmd_vel` and `/cmdvel` are two topics. ROS does not complain, it just stays silent. `ros2 topic info` shows a publisher without a subscriber.
@@ -444,64 +448,13 @@ The other direction: read one filled-in message.
 
 Always look for an existing type first. Only then can other people's tools understand your robot.
 
-## Your own type, step by step
+## Your own type
 
-When nothing fits, write one. This example is for a robot arm that polishes: its name, the force it presses with, and the speed of its tool. The force is a `Vector3` from `geometry_msgs`. So your type has another type inside.
+When nothing fits, write one. It needs a small package of its own, and three places have to know about it: the `.msg` file, `CMakeLists.txt` and `package.xml`. Then every other package can use it, in Python and in C++.
 
-**1. A package of its own, with CMake.** CMake turns your file into code for Python and for C++. That is why the package is always `ament_cmake`, even if all your nodes are written in Python.
+@work ownmsg
 
-```bash
-cd ~/ros2_ws/src
-ros2 pkg create my_interfaces --build-type ament_cmake --dependencies geometry_msgs
-```
-
-**2. The file.** One line for each field: first the type, then the name. The folder is called `msg`, and the name of the file begins with a capital letter. In here, it is `geometry_msgs/Vector3`, without the `msg` in the middle.
-
-```text my_interfaces/msg/ToolForce.msg
-string arm_name
-geometry_msgs/Vector3 force    # in newtons
-float64 tool_speed             # turns per minute
-```
-
-**3. Two commands in `CMakeLists.txt`,** above `ament_package()`. After `DEPENDENCIES` comes every package whose types you use inside. If your type has only simple fields, leave that line out.
-
-```cmake
-find_package(rosidl_default_generators REQUIRED)
-
-rosidl_generate_interfaces(${PROJECT_NAME}
-  "msg/ToolForce.msg"
-  DEPENDENCIES geometry_msgs
-)
-```
-
-**4. Three lines in `package.xml`:** what builds the code, what the code needs later, and the group to which all such packages belong.
-
-```xml
-<buildtool_depend>rosidl_default_generators</buildtool_depend>
-<exec_depend>rosidl_default_runtime</exec_depend>
-<member_of_group>rosidl_interface_packages</member_of_group>
-```
-
-**5. Build it, and look at it:**
-
-```bash
-cd ~/ros2_ws
-colcon build --packages-select my_interfaces
-source install/setup.bash
-ros2 interface show my_interfaces/msg/ToolForce
-```
-
-**6. Use it in a node.** The package with your nodes needs `<depend>my_interfaces</depend>` in its `package.xml`. Then `colcon` builds the type first.
-
-```py
-from my_interfaces.msg import ToolForce
-
-msg = ToolForce()
-msg.arm_name = 'arm_left'
-msg.force.z = 12.5
-```
-
-**Services and actions go the same way.** A service file is in the folder `srv` and has two parts with `---` between them: the request above, the response below. An action file is in the folder `action` and has three: goal, result, feedback.
+**Services and actions go the same way.** A service file is in the folder `srv` and has two parts with `---` between them: the request above, the response below. An action file is in the folder `action` and has three: goal, result, feedback. The whole way for both: [services](#concepts/services) and [actions](#concepts/actions).
 
 {{c5}} walks you through it with a service. In the [exercises](#exercises), you do it from an empty folder, as often as you like. And the [node maker](#write) writes all these files for you.
 
@@ -586,113 +539,122 @@ A service without any fields: the call itself is the message.
 
 ## In code: the server
 
-@code 1 python3 ~/lamp.py
+This is the example that every ROS book begins with: a service that adds two numbers. Here is the quickest try, one file and no package. The whole way, with a package, comes below.
+
+@code 1 python3 ~/add_server.py
 @see 
-```py ~/lamp.py
+```py ~/add_server.py
 import rclpy
+from example_interfaces.srv import AddTwoInts
 from rclpy.node import Node
-from std_srvs.srv import SetBool
 
 
-class Lamp(Node):
+class MinimalService(Node):
     def __init__(self):
-        super().__init__('lamp')
-        self.create_service(SetBool, 'switch', self.switch)
+        super().__init__('minimal_service')
+        self.create_service(AddTwoInts, 'add_two_ints', self.on_request)
 
-    def switch(self, request, response):
-        response.success = True
-        response.message = 'lamp is on' if request.data else 'lamp is off'
-        self.get_logger().info(response.message)
+    def on_request(self, request, response):
+        response.sum = request.a + request.b
+        self.get_logger().info(f'Incoming request: a: {request.a} b: {request.b}')
         return response
 
 
 def main():
     rclpy.init()
-    rclpy.spin(Lamp())
+    rclpy.spin(MinimalService())
 
 
 if __name__ == '__main__':
     main()
 ```
-```cpp lamp.cpp
+```cpp add_server.cpp
 #include <memory>
 
+#include "example_interfaces/srv/add_two_ints.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "std_srvs/srv/set_bool.hpp"
 
-using std_srvs::srv::SetBool;
+using example_interfaces::srv::AddTwoInts;
 
-class Lamp : public rclcpp::Node
+class MinimalService : public rclcpp::Node
 {
 public:
-  Lamp() : Node("lamp")
+  MinimalService() : Node("minimal_service")
   {
-    service_ = create_service<SetBool>(
-      "switch",
-      [this](const SetBool::Request::SharedPtr request, SetBool::Response::SharedPtr response) {
-        response->success = true;
-        response->message = request->data ? "lamp is on" : "lamp is off";
-        RCLCPP_INFO(get_logger(), "%s", response->message.c_str());
+    service_ = create_service<AddTwoInts>(
+      "add_two_ints",
+      [this](const AddTwoInts::Request::SharedPtr request, AddTwoInts::Response::SharedPtr response) {
+        response->sum = request->a + request->b;
+        RCLCPP_INFO(get_logger(), "Incoming request");
       });
   }
 
 private:
-  rclcpp::Service<SetBool>::SharedPtr service_;
+  rclcpp::Service<AddTwoInts>::SharedPtr service_;
 };
 
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<Lamp>());
+  rclcpp::spin(std::make_shared<MinimalService>());
   rclcpp::shutdown();
 }
 ```
 @end
 
+The callback gets two things: the **request**, already filled in, and an empty **response**. You fill in the response. In Python you must also `return` it.
+
 ## In code: the client
 
-Start the lamp above first, then run this in a second terminal.
+Start the server above first, then run this in a second terminal.
 
-@code 2 python3 ~/press.py
-@see lamp is on
-```py ~/press.py
+@code 2 python3 ~/add_client.py
+@see 2 \+ 3 = 5
+```py ~/add_client.py
 import rclpy
-from std_srvs.srv import SetBool
+from example_interfaces.srv import AddTwoInts
 
 rclpy.init()
-node = rclpy.create_node('press')
-client = node.create_client(SetBool, 'switch')
+node = rclpy.create_node('minimal_client')
+client = node.create_client(AddTwoInts, 'add_two_ints')
 client.wait_for_service()
 
-future = client.call_async(SetBool.Request(data=True))
+future = client.call_async(AddTwoInts.Request(a=2, b=3))
 rclpy.spin_until_future_complete(node, future)
-print(future.result().message)
+print(f'2 + 3 = {future.result().sum}')
 ```
-```cpp press.cpp
+```cpp add_client.cpp
 #include <iostream>
 #include <memory>
 
+#include "example_interfaces/srv/add_two_ints.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "std_srvs/srv/set_bool.hpp"
 
-using std_srvs::srv::SetBool;
+using example_interfaces::srv::AddTwoInts;
 
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
-  auto node = std::make_shared<rclcpp::Node>("press");
-  auto client = node->create_client<SetBool>("switch");
+  auto node = std::make_shared<rclcpp::Node>("minimal_client");
+  auto client = node->create_client<AddTwoInts>("add_two_ints");
   client->wait_for_service();
 
-  auto request = std::make_shared<SetBool::Request>();
-  request->data = true;
+  auto request = std::make_shared<AddTwoInts::Request>();
+  request->a = 2;
+  request->b = 3;
   auto future = client->async_send_request(request);
   rclcpp::spin_until_future_complete(node, future);
-  std::cout << future.get()->message << std::endl;
+  std::cout << "2 + 3 = " << future.get()->sum << std::endl;
   rclcpp::shutdown();
 }
 ```
 @end
+
+@work services
+
+Most of the time a finished type fits. [How to look for one](#concepts/messages). When nothing fits, write your own:
+
+@work ownsrv
 
 ## Mistakes people make
 
@@ -708,7 +670,7 @@ Underneath, a service is a pair of hidden topics, one for requests and one for r
 
 A server handles one request at a time unless you give it a [callback group](#concepts/executors) that allows more. Ten clients that ask at once are served one after another.
 
-**You can listen in.** *Service introspection* publishes every request and response as an event on `/switch/_service_event`, if the node allows it with `configure_introspection`. Then `ros2 service echo /switch` shows the calls live.
+**You can listen in.** *Service introspection* publishes every request and response as an event on `/add_two_ints/_service_event`, if the node allows it with `configure_introspection`. Then `ros2 service echo /add_two_ints` shows the calls live.
 
 A call can arrive although the answer gets lost. If the action must not happen twice ("open the gripper" is harmless, "move 10 cm" is not), let the request carry the wanted state and not a step.
 @end
@@ -884,6 +846,8 @@ print('result:', list(done.result().result.sequence))
 ```
 @end
 
+@work actions
+
 ## Mistakes people make
 
 - **A server that cannot hear "cancel".** If the work runs in the only thread, the request to stop waits until the work is over. Give the work its own thread, or a [multi-threaded executor](#concepts/executors).
@@ -1050,6 +1014,8 @@ int main(int argc, char ** argv)
 @end
 
 While it runs, try `ros2 param set /driver max_speed 9.0` in the demo. The node refuses and says why.
+
+@work parameters
 
 ## Mistakes people make
 

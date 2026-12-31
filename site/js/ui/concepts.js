@@ -6,6 +6,7 @@ import { store } from '../core/store.js';
 import { picture } from './pics.js';
 import { play } from './plays.js';
 import { go } from '../core/go.js';
+import { WORKFLOWS, workflow } from '../content/workflows.js';
 
 const LANGS = {
   py: 'Python',
@@ -205,6 +206,7 @@ async function page(root, id, setTitle, given) {
       );
     else if (b.lab) art.append(lab.el);
     else if (b.play) art.append(play(b.play, given || '', `concepts/${id}`));
+    else if (b.work) art.append(way(b.work, await workflow(b.work)));
     else if (b.ask) art.append(question(b.ask));
     else if (b.code) art.append(codes(b, lab));
     else if (b.deep)
@@ -275,6 +277,116 @@ function question(q) {
     bs,
     why,
   );
+}
+
+// The whole way from an empty folder to a running program: steps to open one after the other.
+function way(id, all) {
+  const langs = Object.keys(all);
+  let on = langs.includes(store.data.set.lang) ? store.data.set.lang : langs[0];
+  const box = h('section', { class: 'whole', id: `way-${id}` });
+  const copyBtn = (text) =>
+    h('button', { type: 'button', class: 'mini', onclick: () => copy(text) }, icon('copy', 16), 'Copy');
+  const file = (x) =>
+    h(
+      'div',
+      { class: 'con-code whole-file' },
+      h(
+        'div',
+        { class: 'code-bar' },
+        h('span', { class: 'code-title' }, x.path),
+        h('span', { class: 'gap' }),
+        copyBtn(x.code.replace(/^\n/, '')),
+      ),
+      x.after !== undefined && h('p', { class: 'whole-after' }, 'Add this below ', h('code', {}, x.after)),
+      h('pre', { tabindex: 0 }, h('code', { html: paint(x.lang, x.code.replace(/^\n/, '')) })),
+    );
+  // Commands for the same terminal stand together, each with what it shows.
+  const commands = (items) =>
+    h(
+      'div',
+      { class: 'whole-term' },
+      h('b', {}, `Terminal ${items[0].t}`),
+      items.map((x) =>
+        x.see
+          ? h('p', { class: 'whole-see' }, 'You should see ', h('code', {}, x.see))
+          : h('div', { class: 'whole-cmd' }, h('code', { html: paint('sh', x.run) }), copyBtn(x.run)),
+      ),
+    );
+  const body = (items) => {
+    const out = [];
+    let run = null;
+    for (const x of items) {
+      if (x.run && run && run[0].t === x.t) run.push(x);
+      else if (x.run) out.push((run = [x]));
+      else if (x.see) run.push(x);
+      else {
+        run = null;
+        out.push(x);
+      }
+    }
+    return out.map((x) =>
+      Array.isArray(x) ? commands(x) : x.code ? file(x) : h('div', { class: 'prose', html: pageMd(x.md) }),
+    );
+  };
+  const draw = () => {
+    const steps = all[on];
+    const list = steps.map((s, i) =>
+      h(
+        'details',
+        { open: i === 0 },
+        h('summary', {}, h('span', { class: 'whole-n' }, i + 1), h('span', {}, s.title)),
+        h('div', { class: 'whole-body' }, body(s.items)),
+      ),
+    );
+    box.replaceChildren(
+      h('h2', {}, WORKFLOWS[id]),
+      h(
+        'p',
+        {},
+        `The whole way, from an empty folder to a running program, in ${steps.length} steps. Type them on your own ROS 2, or in the `,
+        h('a', { href: '#sandbox' }, 'simulator'),
+        ' here.',
+      ),
+      h(
+        'div',
+        { class: 'whole-bar' },
+        langs.length > 1 &&
+          langs.map((l) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'tab',
+                'aria-pressed': String(l === on),
+                onclick: () => {
+                  on = l;
+                  store.set('lang', l);
+                  draw();
+                },
+              },
+              LANGS[l],
+            ),
+          ),
+        h('span', { class: 'gap' }),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'link',
+            onclick: (e) => {
+              const open = list.some((d) => !d.open);
+              for (const d of list) d.open = open;
+              e.currentTarget.textContent = open ? 'Close all steps' : 'Open all steps';
+            },
+          },
+          'Open all steps',
+        ),
+      ),
+      h('div', { class: 'whole-steps' }, list),
+    );
+  };
+  draw();
+  return box;
 }
 
 // The same program in both languages. The choice is remembered on every page.
