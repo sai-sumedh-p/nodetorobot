@@ -382,14 +382,28 @@ const PARTS = {
     await sleep(1500);
     const during = await pose();
     await p.mouse.up();
-    await sleep(1200);
-    const after = await pose();
+    // With a graphics card, it has to stand within 1.2 seconds. Without one, the simulator itself runs in
+    // slow motion, and braking takes longer. In both cases it must not start to move again.
+    const letGo = Date.now();
+    const limit = process.env.GPU ? 1200 : 10000;
+    let after = await pose();
+    while (Math.abs(after[3]) >= 0.05 && Date.now() - letGo < limit) {
+      await sleep(100);
+      after = await pose();
+    }
+    const took = Date.now() - letGo;
+    await sleep(700);
+    const later = await pose();
     check(
       'phone: the robot turns while a button is held',
       Math.abs(during[3]) > 0.5,
       JSON.stringify([was, during]),
     );
-    check('phone: and stops when it is let go', Math.abs(after[3]) < 0.05, JSON.stringify(after));
+    check(
+      'phone: and stops when it is let go',
+      Math.abs(after[3]) < 0.05 && Math.abs(later[3]) < 0.05,
+      `after ${took} ms, ${JSON.stringify([after, later])}`,
+    );
     check('phone: no error', !errors.length, errors.join(' | '));
   },
   async 'a mistake in a model'(open) {
