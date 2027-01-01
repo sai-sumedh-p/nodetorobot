@@ -13,6 +13,7 @@ const targets = {
   plot: 'plot',
   log: 'log',
   frames: 'frames',
+  gazebo: 'robot',
 };
 export function windows(sys, show) {
   let count = sys.turtles.size;

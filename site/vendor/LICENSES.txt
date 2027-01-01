@@ -644,6 +644,7 @@ Apache License 2.0:
   example_interfaces, geometry_msgs, lifecycle_msgs, nav2_msgs, nav_msgs,
   rcl_interfaces, rosgraph_msgs, sensor_msgs, service_msgs, shape_msgs, std_msgs,
   std_srvs, trajectory_msgs, visualization_msgs
+  ros_gz_interfaces and simulation_interfaces (file ../js/sim/gz/defs.js)
 
 The full text of the Apache License 2.0 is in the file APACHE-2.0.txt in this folder.
 

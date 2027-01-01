@@ -1,6 +1,6 @@
 // Installs Kit and the navigation and control stacks on a simulated computer.
 import { extensions, PREFIX } from '../engine/index.js';
-import { ROOM, DEPOT } from './world.js';
+import { WORLDS } from './world.js';
 import { baseDriver, lidarDriver, obstacleMonitor, simNode, speedLimiter } from './robot.js';
 import { KIT_URDF, checkUrdf, jointStatePublisher, robotStatePublisher } from './urdf.js';
 import { xacroCommand } from './xacro.js';
@@ -23,6 +23,8 @@ import { moveitPackages, pythonSide } from './moveit.js';
 import { ARM, STATES } from './reach.js';
 import { parseYaml } from '../engine/yaml.js';
 import { simulate } from './physics.js';
+import { installGazebo } from './gz/index.js';
+import { DRAW_MAP, GO_TO_POINT, NAV2_A_TO_B } from './navprograms.js';
 
 const cfg = (name) => ({ s: 'config', name });
 const share = (pkg, ...rest) => ({ s: 'path', parts: [{ s: 'share', pkg }, ...rest] });
@@ -218,7 +220,12 @@ function install(sys) {
     launch: {
       'world.launch.py': {
         ir: [
-          { type: 'arg', name: 'world', default: 'depot', desc: "World to load: 'depot' or 'room'" },
+          {
+            type: 'arg',
+            name: 'world',
+            default: 'depot',
+            desc: `World to load: ${Object.keys(WORLDS).join(', ')}`,
+          },
           { type: 'arg', name: 'x', default: '0.0', desc: 'Start x' },
           { type: 'arg', name: 'y', default: '0.0', desc: 'Start y' },
           {
@@ -255,7 +262,12 @@ function install(sys) {
   sys.addPackage({
     name: 'kit_navigation',
     desc: 'Maps and Nav2 settings for Kit.',
-    share: { 'params/nav2_params.yaml': NAV2_PARAMS },
+    share: {
+      'params/nav2_params.yaml': NAV2_PARAMS,
+      'examples/go_to_point.py': GO_TO_POINT,
+      'examples/draw_map.py': DRAW_MAP,
+      'examples/nav2_a_to_b.py': NAV2_A_TO_B,
+    },
     launch: { 'navigation.launch.py': { ir: NAV_IR } },
   });
   sys.addPackage({
@@ -289,9 +301,10 @@ function install(sys) {
   });
   for (const h of Object.values(sys.hosts)) {
     h.fs.mkdir(`${PREFIX}/share/kit_navigation/maps`, { parents: true, sys: true });
-    for (const w of [DEPOT, ROOM])
+    for (const w of Object.values(WORLDS))
       writeMap(h.fs, `${PREFIX}/share/kit_navigation/maps/${w.name}`, rasterMap(w), { sys: true });
   }
+  installGazebo(sys);
   sys.bin.xacro = { ros: true, run: xacroCommand };
   sys.bin.check_urdf = { run: checkUrdf };
 }

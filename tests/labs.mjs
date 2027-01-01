@@ -8,6 +8,7 @@ import * as B from '../site/js/labs/blocks.js';
 import { madeOf } from '../site/js/labs/blockswork.js';
 import { FLEETS, Fleet, SCENES, Tour, fits, mapOf, readMap } from '../site/js/labs/routes.js';
 import { manyTrials, trial } from '../site/js/labs/trials.js';
+import { FLOORS, FloorRobot, collision } from '../site/js/labs/floor.js';
 import { pack, unpack } from '../site/js/core/pack.js';
 
 if (!process.execArgv.includes('--experimental-wasm-jspi') && typeof WebAssembly.Suspending !== 'function')
@@ -34,6 +35,14 @@ for (const id of Object.keys(B.EXAMPLES)) {
   check(`${id}: can run`, B.check(f).chain, B.check(f).error);
   check(`${id}: survives the address`, JSON.stringify(B.clean(unpack(pack(f)))) === JSON.stringify(f));
   const floor = B.EXAMPLES[id][2];
+  check(
+    `${id}: no block lies on another`,
+    f.nodes.every((a) =>
+      f.nodes.every((b) => a === b || Math.abs(a.x - b.x) >= 34 || Math.abs(a.y - b.y) >= 19),
+    ),
+    JSON.stringify(f.nodes.map(({ x, y }) => [x, y])),
+  );
+  check(`${id}: keeps its floor`, B.clean(unpack(pack(f))).floor === floor);
   const tries = B.tryOut(B.check(f).chain);
   if (floor !== 'empty')
     check(
@@ -94,6 +103,55 @@ for (const id of Object.keys(B.EXAMPLES)) {
     odd.nodes.length === 2 && odd.nodes[1].speed === 1.2 && odd.edges.length === 1,
     JSON.stringify(odd),
   );
+}
+
+// "Go around" has to get somewhere, and "Drive to the flag" has to arrive, wherever the flag stands.
+{
+  const { chain } = B.check(B.example('around'));
+  for (const id of ['runway', 'depot', 'yard']) {
+    const s = new FloorRobot(FLOORS[id]);
+    const memory = new Map();
+    const places = new Set();
+    for (let i = 0; i < 1200; i++) {
+      const { v, w } = B.pass(chain, s.scan, s.pose, memory);
+      s.command(v, w);
+      for (let k = 0; k < 5; k++) s.tick();
+      places.add(`${Math.floor(s.x)},${Math.floor(s.y)}`);
+    }
+    check(
+      `wandering on ${id}: sees the floor in two minutes`,
+      places.size >= 24 && !s.hits,
+      `${places.size} places`,
+    );
+  }
+  let seed = 11;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const way = B.check(B.example('flag')).chain;
+  let there = 0;
+  let of = 0;
+  for (const id of ['runway', 'depot', 'yard', 'empty'])
+    for (let i = 0; i < 25; i++) {
+      const m = FLOORS[id];
+      let [x, y] = [0, 0];
+      do [x, y] = [(rand() - 0.5) * m.w, (rand() - 0.5) * m.h];
+      while (collision(m, x, y, 0.5));
+      const s = new FloorRobot(m);
+      const to = way.map((n) =>
+        n.type === 'goal' ? { ...n, ahead: x - m.start[0], left: y - m.start[1] } : n,
+      );
+      const memory = new Map();
+      of++;
+      for (let t = 0; t < 600; t++) {
+        const { v, w } = B.pass(to, s.scan, s.pose, memory);
+        s.command(v, w);
+        for (let k = 0; k < 5; k++) s.tick();
+      }
+      if (Math.hypot(s.x - x, s.y - y) < 0.25 && !s.hits) there++;
+      else console.log(`     not there: ${id} ${x.toFixed(2)} ${y.toFixed(2)}, bumps ${s.hits}`);
+    }
+  check('a hundred flags: reached without a bump', there >= 98, `${there} of ${of}`);
+  const old = B.clean({ nodes: [{ type: 'avoid', id: 1, yaw: -1.25 }], edges: [] });
+  check('an old link with "turn right" still opens', old.nodes[0].yaw === 1.25);
 }
 
 // ---- the route planner ----
@@ -202,13 +260,13 @@ const steps = async (L, T, made) => {
     }
   return said;
 };
-async function program(id, way, change = null) {
+async function program(id, way, change = null, gazebo = false) {
   const f = B.example(id);
   change?.(f);
-  const name = `${id}${change ? ', changed' : ''}, ${way}`;
+  const name = `${id}${change ? ', changed' : ''}, ${way}${gazebo ? ', in Gazebo' : ''}`;
   const { chain, error } = B.check(f);
   if (!chain) return check(name, false, error);
-  const made = madeOf(chain, way);
+  const made = madeOf(chain, way, { floor: f.floor, gazebo });
   const long = made.text.split('\n').find((l) => l.length > 99);
   check(`${name}: no line is too long`, !long, long);
   const L = await Lab.withPython();
@@ -228,10 +286,24 @@ async function program(id, way, change = null) {
     const o = await L.run(T[2], `ros2 topic echo ${topic} --once`, 5000);
     return o;
   };
+  if (id === 'wall') await L.wait(9000); // the runway is long
   const cmd = await probe('/cmd_vel');
   const v = Number(/linear:\s+x: (-?[\d.e-]+)/.exec(cmd)?.[1]);
   const w = Number(/angular:\s+x: [\d.]+\s+y: [\d.]+\s+z: (-?[\d.e-]+)/.exec(cmd)?.[1]);
-  if (id === 'circle') {
+  const real = () => {
+    const r = L.sys.robot || L.sys.gz?.truth;
+    return r && { x: r.x, y: r.y, bumps: L.sys.robot?.bumps ?? L.sys.gz?.robot?.bumps ?? 0 };
+  };
+  if (id === 'flag') {
+    const [to] = made.marks;
+    for (let i = 0; i < 60 && Math.hypot(real().x - to.x, real().y - to.y) > 0.3; i++) await L.wait(1000);
+    const r = real();
+    check(
+      `${name}: Kit reaches the flag without a bump`,
+      Math.hypot(r.x - to.x, r.y - to.y) < 0.3 && !r.bumps,
+      JSON.stringify({ r, to }),
+    );
+  } else if (id === 'circle') {
     const want = B.pass(chain, []);
     check(`${name}: the same speed as the blocks`, near(v, want.v, 1e-6) && near(w, want.w, 1e-6), cmd);
   } else {
@@ -248,7 +320,7 @@ async function program(id, way, change = null) {
     else
       check(
         `${name}: drives or turns`,
-        (near(v, 0.6, 1e-6) && w === 0) || (v === 0 && near(w, 1.25, 1e-6)),
+        (near(v, 0.6, 1e-6) && w === 0) || (v === 0 && near(Math.abs(w), 1.25, 1e-6)),
         cmd,
       );
   }
@@ -258,6 +330,9 @@ async function program(id, way, change = null) {
 if (process.argv[2] !== 'quick') {
   for (const id of Object.keys(B.EXAMPLES)) for (const way of ['py', 'nodes']) await program(id, way);
   await program('around', 'cpp');
+  await program('flag', 'cpp');
+  await program('flag', 'py', null, true);
+  await program('around', 'py', null, true);
   await program('wall', 'py', (f) => {
     f.nodes[0].topic = '/front/scan';
     f.nodes[2].topic = '/robot/cmd';

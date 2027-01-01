@@ -62,6 +62,7 @@ export const TOOL_TEXT = {
 2. Press the output of a block, on its right side, and then the input of the next one. Or pull the line with the mouse.
 3. Watch the robot. The numbers on the lines are the messages that travel there at the moment.
 4. Change a number, and the robot and the program change with it.
+5. With *Drive to the flag*, press anywhere on the floor. The flag moves there, and Kit finds its way around the boxes.
 
 Yellow lines carry a speed (\`geometry_msgs/msg/Twist\`), green ones the distances of a lidar (\`sensor_msgs/msg/LaserScan\`). Two ends fit together only if they have the same type. That is a rule of ROS 2, not of this page.
 
@@ -71,7 +72,11 @@ Every robot program is built like this: something **measures**, something **deci
 
 ## Is the program real?
 
-Yes. It is a complete package for the real ROS 2, with the settings that a lidar needs. *Run it with ROS 2* builds and starts it in our [simulator](#sandbox). We test that the blocks and the program do the same. Before you start it on a real robot, lift its wheels off the floor.
+Yes. It is a complete package for the real ROS 2, with the settings that a lidar needs. *Run it with ROS 2* builds and starts it in our [simulator](#sandbox), on the same floor. *Run it in Gazebo* does the same in our small [Gazebo](#concepts/gazebo), where the messages come through a bridge. We test that the blocks and the program do the same. Before you start it on a real robot, lift its wheels off the floor.
+
+## How does it get to the flag?
+
+It has no map. Ten times per second it looks in 72 directions and takes the free one that is nearest to the flag. That is enough for boxes. In a maze it can get lost, because it never sees more than the next metre. For that, a robot needs a map and a planner: [navigation with Nav2](#concepts/navigation), or the [route planner](#tools/route) to watch one think.
 
 For nodes that do something else, use [the node maker](#write).`,
 

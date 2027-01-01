@@ -151,7 +151,7 @@ export async function about(root, part) {
         'ul',
         {},
         LI(
-          'A program plays all 70 levels, 126 broken robots, 72 broken workspaces and 12 challenges with their solutions, and exercises of every kind. It also checks that a step does not count before the work is done.',
+          'A program plays all 70 levels, 216 broken robots, 72 broken workspaces and 12 challenges with their solutions, and exercises of every kind. It also checks that a step does not count before the work is done.',
         ),
         LI('Every program in the explanations is run, and all C++ code is compiled.'),
         LI(

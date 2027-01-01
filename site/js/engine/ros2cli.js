@@ -1798,7 +1798,7 @@ export const commands = {
         return false;
       };
       const code = await prog(p);
-      if (code && code < 128) p.err(`[ros2run]: Process exited with failure ${code}\n`);
+      if (code && (code < 128 || code === 255)) p.err(`[ros2run]: Process exited with failure ${code}\n`);
       return code;
     },
   },

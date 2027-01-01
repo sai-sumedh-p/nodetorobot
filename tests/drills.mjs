@@ -1,8 +1,9 @@
-// node tests/drills.mjs [robots|workspaces|KIND] [SEED]   Plays every kind of fault with several seeds.
+// node tests/drills.mjs [robots|gazebo1|gazebo2|workspaces|KIND] [SEED]   Plays every kind of fault with several seeds.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { play } from './play.mjs';
 import { FAULTS, KIND_IDS, WORKSPACE_IDS, drill } from '../site/js/content/drills.js';
+import { GZ_KINDS } from '../site/js/content/gzdrills.js';
 
 // C++ programs need a switch of Node.
 if (!process.execArgv.includes('--experimental-wasm-jspi') && typeof WebAssembly.Suspending !== 'function')
@@ -18,9 +19,14 @@ const words = process.argv.slice(2);
 const seed = Number(words.find((w) => /^\d+$/.test(w)));
 const seeds = seed ? [seed] : [1, 2, 3, 4, 5, 6];
 const named = words.filter((w) => !/^\d+$/.test(w));
-const kinds = named.length
-  ? named.flatMap((w) => ({ robots: KIND_IDS, workspaces: WORKSPACE_IDS })[w] || [w])
-  : [...KIND_IDS, ...WORKSPACE_IDS];
+const gz = Object.keys(GZ_KINDS);
+const SETS = {
+  robots: KIND_IDS.filter((k) => !gz.includes(k)),
+  gazebo1: gz.slice(0, 7),
+  gazebo2: gz.slice(7),
+  workspaces: WORKSPACE_IDS,
+};
+const kinds = named.length ? named.flatMap((w) => SETS[w] || [w]) : [...KIND_IDS, ...WORKSPACE_IDS];
 let bad = 0;
 let n = 0;
 const t0 = performance.now();

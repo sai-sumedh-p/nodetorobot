@@ -279,13 +279,27 @@ const PARTS = {
     check('blocks: a second time with other numbers', (await all()) > 0.2);
     check(
       'blocks: the program is the new one',
-      /v = 0\.3 if/.test(
+      /v, w = 0\.3, 0\.0/.test(
         await p.evaluate(() => {
           const { sys } = document.querySelector('.bench').bench.S;
           return sys.fs.read(`${sys.fs.home}/ros2_ws/src/my_blocks/my_blocks/pilot.py`);
         }),
       ),
     );
+    // The flag: Kit drives to it, and a press on the floor moves it.
+    await p.locator('a', { hasText: 'Change what it does' }).click();
+    await p.waitForSelector('.bl-node');
+    await p.press('Drive to a flag, around the boxes');
+    const far = async () => Number(/Flag\s*([\d.]+) m/.exec(await p.say('.lab-read'))?.[1]);
+    const from = await far();
+    await sleep(6000);
+    const then = await far();
+    check('blocks: Kit comes nearer to the flag', from > 7 && then < from - 1.5, `${from} m, then ${then} m`);
+    const plan = await p.locator('.lab-floor .floorplan').boundingBox();
+    await p.mouse.click(plan.x + plan.width * 0.1, plan.y + plan.height * 0.3);
+    await sleep(900);
+    const now = await p.locator('.bl-set input[type="range"]').first().inputValue();
+    check('blocks: a press on the floor moves the flag', Math.abs(Number(now)) < 1, `${now} m ahead`);
     check('blocks: no error', !p.errors.length, p.errors.join(' | '));
   },
   async 'the route planner'(open) {

@@ -38,6 +38,7 @@ export class Session extends Emitter {
       this.picked = n;
     });
     if (def.robot) this.sys.addHost('robot');
+    if (def.made?.marks) this.sys.marks = def.made.marks;
     await def.setup?.(this.ctx);
     if (files) this.sys.fs.import(files);
     for (let i = 0; i < (def.terms || 1); i++) await this.addTerm();

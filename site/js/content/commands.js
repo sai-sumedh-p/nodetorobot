@@ -331,6 +331,39 @@ export const COMMANDS = [
     ],
   ],
   [
+    'Gazebo',
+    'concepts/gazebo',
+    [
+      ['gz sim -r <world>', 'Start a world, and let time run at once', 'gz sim -r empty.sdf'],
+      ['gz topic -l', 'The topics inside Gazebo', 'gz topic -l'],
+      ['gz topic -e -t <topic>', 'Listen to one of them', 'gz topic -e -t /stats -n 1'],
+      ['gz topic -i -t <topic>', 'Who sends it, who listens, and its type', 'gz topic -i -t /clock'],
+      ['gz model --list', 'Everything that stands in the world', 'gz model --list'],
+      ['gz model -m <model> -p', 'Where a model really is', 'gz model -m ground_plane -p'],
+      ['gz sdf -k <file>', 'Find mistakes in a world or a model', 'gz sdf -k my_world.sdf'],
+      [
+        'ros2 launch ros_gz_sim gz_sim.launch.py gz_args:="-r <world>"',
+        'The same as gz sim, from a launch file',
+        'ros2 launch ros_gz_sim gz_sim.launch.py gz_args:="-r empty.sdf"',
+      ],
+      [
+        'ros2 run ros_gz_sim create -name <name> -topic robot_description',
+        'Put a robot into the world',
+        'ros2 run ros_gz_sim create -name kit -topic robot_description -z 0.01',
+      ],
+      [
+        'ros2 run ros_gz_bridge parameter_bridge <topic>@<ROS type>[<Gazebo type>',
+        'Carry a topic from Gazebo to ROS 2. With ] it goes the other way',
+        'ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+      ],
+      [
+        'ros2 run ros_gz_bridge parameter_bridge --ros-args -p config_file:=<file>',
+        'The same for many topics, from a file',
+        'ros2 run ros_gz_bridge parameter_bridge --ros-args -p config_file:=bridge.yaml',
+      ],
+    ],
+  ],
+  [
     'Mapping and navigation',
     'f3',
     [

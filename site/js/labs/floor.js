@@ -7,7 +7,7 @@ export const TAU = 2 * Math.PI;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const fix = (x, n = 2) => Number(x.toFixed(n));
 
-/** Floors: size, boxes [x, y, width, depth, height, 'cone'], and where the robot starts, in metres. */
+/** Floors: size, boxes [x, y, width, depth, height, 'cone'], where the robot starts, and a flag, in metres. */
 export const FLOORS = {
   runway: {
     name: 'Runway',
@@ -19,6 +19,7 @@ export const FLOORS = {
       [-1, -1.6, 0.5, 0.5, 0.65, 'cone'],
     ],
     start: [-3, 0, 0],
+    flag: [2.6, 1.9],
   },
   depot: {
     name: 'Depot',
@@ -32,6 +33,7 @@ export const FLOORS = {
       [-2, 1.15, 0.55, 0.55, 0.7, 'cone'],
     ],
     start: [-2.8, 0, 0],
+    flag: [3.7, 2.2],
   },
   yard: {
     name: 'Yard',
@@ -45,8 +47,9 @@ export const FLOORS = {
       [3.4, 2.6, 0.6, 0.6, 0.7, 'cone'],
     ],
     start: [-3.9, -1.5, 0],
+    flag: [3.9, 1.3],
   },
-  empty: { name: 'Empty floor', w: 8, h: 6, boxes: [], start: [0, 0, 0] },
+  empty: { name: 'Empty floor', w: 8, h: 6, boxes: [], start: [0, 0, 0], flag: [3, 2] },
 };
 
 /** Does a round robot touch a wall or a box? */
@@ -107,6 +110,13 @@ export class FloorRobot {
         3,
       ),
     );
+  }
+  /** What odometry says: where it is now, seen from where it started. */
+  get pose() {
+    const [x0, y0, t0] = this.m.start;
+    const [dx, dy] = [this.x - x0, this.y - y0];
+    const [c, s] = [Math.cos(t0), Math.sin(t0)];
+    return { x: dx * c + dy * s, y: dy * c - dx * s, yaw: this.t - t0 };
   }
   record() {
     const { x, y, t, v, w, time, hits, left, right, distance, front, target } = this;

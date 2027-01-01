@@ -4,6 +4,35 @@ const R = (t, c) => ({ t, c });
 const turtle = R(1, 'ros2 run turtlesim turtlesim_node');
 const robot = R(1, 'ros2 launch kit_sim world.launch.py');
 const drive = R(2, 'ros2 run teleop_twist_keyboard teleop_twist_keyboard');
+const KG = '$(ros2 pkg prefix --share kit_gazebo)';
+const gazebo = (world) => R(1, `ros2 launch kit_gazebo sim.launch.py world:=${world}`);
+const arena = gazebo('arena');
+const maze = gazebo('maze');
+const hall = gazebo('depot');
+// Kit finds its way by itself. Every one of these begins in one of the two simulators.
+const AB = '$(ros2 pkg prefix --share kit_navigation)/examples';
+const here = (w) => R(1, `ros2 launch kit_sim world.launch.py world:=${w}`);
+const there = (w) => ({ ...gazebo(w), or: true });
+const starts = {
+  hall: [here('hall'), there('hall')],
+  depot: [here('depot'), there('depot')],
+  again: [here('depot'), there('depot')],
+};
+const programs = () => R(2, `cp -r ${AB} ~/a_to_b`);
+const copied = [programs(), programs(), programs()];
+const goTo = R(2, 'python3 ~/a_to_b/go_to_point.py --ros-args -p x:=6.8 -p y:=2.8');
+const slam = R(3, 'ros2 launch slam_toolbox online_async_launch.py');
+const draw = R(2, 'python3 ~/a_to_b/draw_map.py');
+const keep = R(2, 'ros2 run nav2_map_server map_saver_cli -f ~/my_map');
+const nav = R(3, 'ros2 launch kit_navigation navigation.launch.py');
+const round = R(2, 'python3 ~/a_to_b/nav2_a_to_b.py --ros-args -p use_sim_time:=true -p x:=6.8 -p y:=2.8');
+const world = R(1, `gz sim -r ${KG}/worlds/arena.sdf`);
+const model = R(2, `xacro ${KG}/urdf/kit.urdf.xacro > ~/kit.urdf`);
+const put = R(2, 'ros2 run ros_gz_sim create -name kit -file ~/kit.urdf -z 0.01');
+const over = R(
+  3,
+  'ros2 run ros_gz_bridge parameter_bridge /scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan /cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+);
 const map = R(3, 'ros2 launch slam_toolbox online_async_launch.py');
 const samples = {
   title: 'ROS 2 simulator',
@@ -38,6 +67,80 @@ const samples = {
           t: 'Navigate',
           md: 'Start Kit in the depot, without the mapping. Use *Set pose* where Kit stands, then *Set goal* anywhere.',
           cmds: [R(3, 'ros2 launch kit_navigation navigation.launch.py')],
+        },
+      ],
+    },
+    {
+      t: 'From A to B by itself',
+      recipes: [
+        {
+          t: 'Without a map',
+          md: 'Kit drives from one room into the other and finds the door with its lidar. The program is yours: open **Files** and look into `a_to_b`. Change the numbers behind `x` and `y`, and it goes somewhere else. Every one of these programs runs in both simulators, so take the one that you like.',
+          labels: [
+            'Start Kit',
+            'Or: Kit in Gazebo',
+            'Copy the programs into your folder',
+            'Drive from A to B',
+          ],
+          cmds: [...starts.depot, copied[0], goTo],
+        },
+        {
+          t: 'Kit draws the map by itself (SLAM)',
+          md: 'Kit drives around alone, and SLAM draws what it sees. Switch on the **Map** layer and watch. When the map does not grow any more, the program ends, and you save the map.',
+          labels: [
+            'Start Kit',
+            'Or: Kit in Gazebo',
+            'Start SLAM',
+            'Copy the programs into your folder',
+            'Let Kit explore. This takes a minute',
+            'Save the map',
+          ],
+          cmds: [...starts.hall, slam, copied[1], draw, keep],
+        },
+        {
+          t: 'With a map (Nav2)',
+          md: 'Nav2 knows the map, plans the whole way, and drives to B and back to A. Put a box into the way in Gazebo, and watch the green path change. Do you want to use your own map of the hall? Start the hall again, add `map:=$HOME/my_map.yaml` to the command for Nav2, and drive to `x:=3.6 y:=1.0`.',
+          labels: [
+            'Start Kit',
+            'Or: Kit in Gazebo',
+            'Start Nav2',
+            'Copy the programs into your folder',
+            'Drive to B and back to A',
+          ],
+          cmds: [...starts.again, nav, copied[2], round],
+        },
+      ],
+    },
+    {
+      t: 'Gazebo',
+      recipes: [
+        {
+          t: 'Kit in Gazebo',
+          md: 'A small Gazebo that understands the same files and commands as the real one. Press *Box* above the picture to put something in the way, and *Lidar* or *Camera* to see what Kit sees. [More about Gazebo](#concepts/gazebo)',
+          cmds: [arena, { ...drive }],
+        },
+        {
+          t: 'Gazebo step by step',
+          md: 'The same by hand, so that you see what each part does. At step 4, Gazebo knows the scan and ROS 2 does not. Step 5 is the bridge, and it brings the scan over.',
+          labels: [
+            'Start a world',
+            'Make one file of the model',
+            'Put Kit into it',
+            'What Gazebo knows',
+            'Open the bridge',
+            'What ROS 2 knows',
+          ],
+          cmds: [world, model, put, R(2, 'gz topic -l'), over, R(2, 'ros2 topic list')],
+        },
+        {
+          t: 'A map of the maze',
+          md: 'Kit stands in the middle of a maze, and one way leads out. Drive, and switch on the Map layer.',
+          cmds: [maze, { ...map }, { ...drive }],
+        },
+        {
+          t: 'Navigate in Gazebo',
+          md: 'The depot with Nav2. Wait for both, use *Set pose* where Kit stands, and then *Set goal* anywhere.',
+          cmds: [hall, R(3, 'ros2 launch kit_navigation navigation.launch.py')],
         },
       ],
     },
@@ -169,6 +272,24 @@ requireStep(robot, 'a robot', topic('/scan'));
 requireStep(turtle, 'a turtle', topic('/turtle1/pose'));
 requireStep(map, 'a map', topic('/map'), robot);
 drive.needs = [robot];
+const ready = (sys) => sending(sys, '/scan');
+const hasPrograms = (s) => s.fs.isFile(s.fs.abs('a_to_b/go_to_point.py'));
+for (const [a, b] of Object.values(starts)) for (const x of [a, b]) requireStep(x, 'Kit', ready);
+for (const c of copied) requireStep(c, 'the programs', hasPrograms);
+requireStep(slam, 'SLAM', topic('/map'), starts.hall[0]);
+requireStep(nav, 'Nav2', (s) => !!s.graph.actions.get('/navigate_to_pose')?.servers.size, starts.again[0]);
+goTo.needs = [starts.depot[0], copied[0]];
+draw.needs = [slam, copied[1]];
+keep.needs = [slam];
+round.needs = [nav, copied[2]];
+for (const g of [arena, maze, hall]) requireStep(g, 'Kit in Gazebo', topic('/scan'));
+requireStep(world, 'a world', (s) => !!s.gz);
+requireStep(model, 'the model', (s) => s.fs.isFile(s.fs.abs('kit.urdf')), world);
+requireStep(put, 'Kit in the world', (s) => !!s.gz?.robot, world, model);
+requireStep(over, 'the bridge', topic('/scan'), world, put);
+for (const { cmds } of samples.groups.find((g) => g.t === 'Gazebo').recipes)
+  for (const c of cmds.slice(1))
+    if (![model, put, over].includes(c)) c.needs = [cmds[0] === world ? put : cmds[0]];
 for (const { cmds } of samples.groups.flatMap((g) => g.recipes)) {
   const [a, b, c, d] = cmds;
   if (a === turtle && b.c.includes('teleop')) b.needs = [turtle];

@@ -7,6 +7,7 @@ import { CONTROLLERS } from '../sim/control.js';
 import { scanError } from './d.js';
 import { near } from './kit.js';
 import { WORKSPACES, WORKSPACE_IDS, workspace } from './workspaces.js';
+import { GZ_KINDS } from './gzdrills.js';
 
 const TW = 'geometry_msgs/msg/Twist';
 const robot = async (s, world = 'room') => {
@@ -987,6 +988,7 @@ export const KINDS = {
     },
   },
 };
+Object.assign(KINDS, GZ_KINDS);
 export const KIND_IDS = Object.keys(KINDS);
 /** Robots and workspaces together. */
 export const FAULTS = { ...KINDS, ...WORKSPACES };

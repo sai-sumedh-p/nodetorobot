@@ -33,6 +33,13 @@ const SIZE = {
   float64: 8,
 };
 const FLOATS = new Set(['float32', 'float64', 'double', 'float']);
+// The names of the simple types in the interface language, which the real echo uses for a shortened list.
+const IDL = { bool: 'boolean', byte: 'octet', char: 'uint8', float32: 'float', float64: 'double' };
+const shortList = (f, v) => {
+  const t = IDL[f.type] || f.type;
+  if (f.arr.fixed) return `<array type: ${t}[${f.arr.n}]>`;
+  return `<sequence type: ${t}${f.arr.bound ? `[${f.arr.n}]` : ''}, length: ${v.length}>`;
+};
 export const isPrim = (t) => t in SIZE || t === 'string' || t === 'wstring';
 
 export class TypeError2 extends Error {}
@@ -258,7 +265,7 @@ export class Types {
       const v = m[f.name];
       if (f.arr) {
         if (noArr) {
-          s += `${pad}${f.name}: '<sequence type: ${f.type.replace('/msg/', '/')}, length: ${v.length}>'\n`;
+          s += `${pad}${f.name}: '${shortList(f, v)}'\n`;
           continue;
         }
         if (!v.length) {

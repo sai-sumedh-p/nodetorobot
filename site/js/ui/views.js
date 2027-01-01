@@ -7,6 +7,7 @@ import { quatRpy, quatYaw, yawQuat } from '../engine/util.js';
 import { isPrim } from '../engine/types.js';
 import { cmp } from '../engine/graph.js';
 import { PlanPanel } from './planpanel.js';
+import { GzPanel } from './gzpanel.js';
 
 // ---- turtlesim ----
 const SHELL = [
@@ -214,6 +215,7 @@ export class RobotView {
       sys.physics ||
       sys.recording ||
       sys.robot ||
+      sys.gz?.gui ||
       sys.arm ||
       sys.bench ||
       sys.graph.topics.get('/robot_description')?.pubs.size
@@ -307,9 +309,12 @@ export class RobotView {
         b('path', 'Path'),
         b('trail', 'Trail'),
       ),
-      this.sys.robot
-        ? h('div', { class: 'seg', 'data-tools': '' }, tool('pose', 'Set pose'), tool('goal', 'Set goal'))
-        : null,
+      h(
+        'div',
+        { class: 'seg', 'data-tools': '', hidden: true },
+        tool('pose', 'Set pose'),
+        tool('goal', 'Set goal'),
+      ),
       h(
         'div',
         { class: 'seg' },
@@ -331,7 +336,7 @@ export class RobotView {
             'data-view': 'follow',
             onclick: () => this.stage.usual(),
           },
-          this.sys.robot ? 'Follow' : 'Fit',
+          this.stage.driver ? 'Follow' : 'Fit',
         ),
       ),
     );
@@ -347,6 +352,10 @@ export class RobotView {
       .map((x) => box.right - x.getBoundingClientRect().left);
     this.stage.cover?.(Math.max(0, ...wide));
     this.stage.bar = this.barHeight();
+    const above = this.gz ? this.bars.offsetHeight : 0;
+    if (above === (this.stage.above || 0)) return;
+    this.stage.above = above;
+    if (this.stage.wide) this.stage.overview(this.stage.wide);
   }
   /** How much of the picture the buttons at the lower edge cover, in pixels. */
   barHeight() {
@@ -387,7 +396,22 @@ export class RobotView {
         icon('x', 15),
       ),
     );
-    this.stageBox.append(this.rvizBar);
+    this.top(this.rvizBar);
+  }
+  /** A bar at the upper edge. There can be one for Gazebo and one for RViz, one below the other. */
+  top(bar, first = false) {
+    this.bars ??= h('div', { class: 'top-bars' });
+    this.stageBox.append(this.bars);
+    if (first) this.bars.prepend(bar);
+    else this.bars.append(bar);
+  }
+  /** While Gazebo runs with a window, its buttons are here. */
+  gazebo() {
+    const w = this.stage.gazebo;
+    if (w === (this.gz?.w || null)) return;
+    this.gz?.destroy();
+    this.gz = w ? new GzPanel(this) : null;
+    if (this.gz) this.top(this.gz.el, true);
   }
   /** Switches a layer of the 3D view, and its button. */
   layer(name, on) {
@@ -410,10 +434,10 @@ export class RobotView {
       map: !!st.mapMsg,
       costmap: !!st.costMsg,
       path: !!st.path,
-      trail: !!this.sys.robot,
+      trail: !!st.driver,
     };
-    const nav = has.map || !!g.get('/initialpose')?.subs.size;
-    const key = JSON.stringify(has) + nav;
+    const nav = (!!this.sys.robot || !!st.gazebo) && (has.map || !!g.get('/initialpose')?.subs.size);
+    const key = JSON.stringify(has) + nav + !!st.driver;
     if (key === this.offered) return;
     this.offered = key;
     this.layerBar.querySelectorAll('[data-layer]').forEach((b) => {
@@ -421,7 +445,7 @@ export class RobotView {
     });
     this.layerBar.firstElementChild.hidden = !Object.values(has).some(Boolean);
     const home = this.layerBar.querySelector('[data-view="follow"]');
-    if (home) home.textContent = this.sys.robot ? 'Follow' : 'Fit';
+    if (home) home.textContent = st.driver ? 'Follow' : 'Fit';
     const t = this.layerBar.querySelector('[data-tools]');
     if (t) t.hidden = !nav;
   }
@@ -503,7 +527,9 @@ export class RobotView {
     for (const p of this.panes.values()) p.draw();
     if (this.stage && !this.stageBox.hidden) {
       this.keepFree();
+      this.gazebo();
       this.stage.render(dt);
+      this.gz?.frame();
       if (this.asRviz) {
         const text = `Fixed Frame: ${this.stage.root() || 'none yet'}`;
         if (this.frameName.textContent !== text) this.frameName.textContent = text;

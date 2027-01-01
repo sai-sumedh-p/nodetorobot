@@ -6,12 +6,13 @@ import { ALL_IDS } from '../content/tracks.js';
 import { partGeometry, partMatrix } from './parts.js';
 import { L1 } from '../sim/control.js';
 import { TfBuffer } from '../engine/tf.js';
-import { quatYaw } from '../engine/util.js';
+import { quatYaw, tfMul, yawQuat } from '../engine/util.js';
 import { jointTf, parseUrdf } from '../sim/urdf.js';
 import { floorUnder, stands } from '../sim/ground.js';
 import { findFile } from '../data/gather.js';
 import { PhysicsView } from './physicsview.js';
 import { ReachView } from './reachview.js';
+import { GzView } from './gzview.js';
 
 const Q = (q) => new T.Quaternion(q.x, q.y, q.z, q.w);
 
@@ -44,8 +45,16 @@ function matTexture(theme) {
 export const MATS = {
   green: { mat: '#1f5d4f', line: '#d9efe6', fine: '#9fd1bf' },
   dark: { mat: '#26302f', line: '#8fb3a8', fine: '#5d7d74' },
+  gazebo: { mat: '#9ba0a5', line: '#e4e7ea', fine: '#c6cacf' },
 };
-const KIND = { wall: '#ece7dc', bench: '#c99a63', crate: '#d8a24a', post: '#c9c4b8', shelf: '#8c9aa6' };
+const KIND = {
+  wall: '#ece7dc',
+  bench: '#c99a63',
+  crate: '#d8a24a',
+  post: '#c9c4b8',
+  shelf: '#8c9aa6',
+  cone: '#ee6a2c',
+};
 
 // An articulated version of Kit's arm for the control levels.
 class ArmModel extends T.Group {
@@ -142,6 +151,7 @@ export class Stage {
       path: true,
       tf: false,
       trail: false,
+      rays: false,
       ...layers,
     };
     this.tf = new TfBuffer();
@@ -235,6 +245,16 @@ export class Stage {
     ];
   }
 
+  /** The world of Gazebo, when it runs with a window. */
+  get gazebo() {
+    const w = this.sys.gz;
+    return w?.gui && !this.sys.robot ? w : null;
+  }
+  /** Who drives here: Kit in its own simulator, or the robot in Gazebo. */
+  get driver() {
+    return this.sys.robot || this.gazebo?.robot || null;
+  }
+
   resize() {
     const b = this.canvas.parentElement.getBoundingClientRect();
     if (!b.width || !b.height || this.dead) return;
@@ -268,6 +288,11 @@ export class Stage {
     const { robot, arm, bench, physics, trip } = this.sys;
     if (trip) {
       this.frameTrip();
+      return;
+    }
+    if (this.gazebo) {
+      if (this.framed !== this.gazebo) this.overview(0.9);
+      this.framed = this.gazebo;
       return;
     }
     const what = robot ? null : physics || bench || (arm && this.armModel) || this.model;
@@ -310,7 +335,8 @@ export class Stage {
   /** Back to the usual view. */
   usual() {
     this.touched = false;
-    if (this.sys.robot) this.look({ follow: true, pitch: 0.62, dist: 2.6 });
+    if (this.driver) this.look({ follow: true, pitch: 0.62, dist: 2.6 });
+    else if (this.gazebo) this.overview(0.9);
     else {
       this.look({ ...this.first, target: this.first.target.clone() });
       this.framed = null;
@@ -349,7 +375,10 @@ export class Stage {
         last = middle();
         return;
       }
-      if (!e.button && !e.shiftKey) holder = [this.phys, this.hand].find((x) => x?.grab(e)) || null;
+      if (!e.button && !e.shiftKey)
+        holder =
+          [this.phys, this.hand].find((x) => x?.grab(e)) ||
+          (this.gazebo && this.gz?.grab(e) ? this.gz : null);
       this.holding = !!holder;
       if (holder) c.style.cursor = 'grabbing';
       last = { x: e.clientX, y: e.clientY, pan: !!e.button || e.shiftKey };
@@ -546,7 +575,7 @@ export class Stage {
   }
   // The whole room in view, from above (1.5) or at an angle.
   overview(pitch = 1.5, jump = false) {
-    const b = this.sys.robot?.world.bounds || [-1, -1, 1, 1];
+    const b = this.sys.robot?.world.bounds || this.gazebo?.bounds || [-1, -1, 1, 1];
     const w = b[2] - b[0];
     const d = b[3] - b[1];
     const t = 2 * Math.tan((17 * Math.PI) / 180);
@@ -554,12 +583,15 @@ export class Stage {
       (Math.max((d * Math.sin(pitch) + 0.9) / t, (w + 0.3) / (t * this.cam.aspect)) +
         (d / 2) * Math.cos(pitch)) *
       1.03;
+    // A bar over the upper edge: the room moves down and a little away.
+    const over = this.h ? Math.min(0.4, (this.above || 0) / this.h) : 0;
+    const far = dist / (1 - over);
     this.look({
       pitch,
       yaw: 0,
-      dist,
+      dist: far,
       follow: false,
-      target: new T.Vector3((b[0] + b[2]) / 2, 0, -(b[1] + b[3]) / 2 + 0.3),
+      target: new T.Vector3((b[0] + b[2]) / 2, 0, -(b[1] + b[3]) / 2 + 0.3 - (over * far * t) / 2),
     });
     this.wide = pitch;
     this.shadows(Math.max(w, d) * 0.62);
@@ -657,20 +689,22 @@ export class Stage {
     this.world.position.set(...(this.floorAt || [0, 0, 0]));
     this.ros.add(this.world);
     const { robot, arm } = this.sys;
+    const gz = this.gazebo;
     this.kit = null;
     this.armModel = null;
-    this.model = null;
+    this.dropModel();
     this.urdfDirty = !!this.urdf;
-    const tex = matTexture(MATS[this.theme]);
+    const look = MATS[gz ? 'gazebo' : this.theme];
+    const tex = matTexture(look);
     const wide = this.sys.physics || this.sys.recording;
-    const b = robot?.world.bounds || (wide ? [-20, -20, 20, 20] : [-3.2, -3.2, 3.2, 3.2]);
+    const b = robot?.world.bounds || gz?.bounds || (wide ? [-20, -20, 20, 20] : [-3.2, -3.2, 3.2, 3.2]);
     const [w, h] = arm && !robot ? [2, 2] : [b[2] - b[0], b[3] - b[1]];
     const [cx, cy] = arm && !robot ? [0, 0] : [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
     tex.repeat.set(w / 2, h / 2);
     tex.offset.set((cx - w / 2) / 2, (cy - h / 2) / 2);
     const mat = new T.Mesh(
       new T.RoundedBoxGeometry(w + 0.3, h + 0.3, 0.05, 3, 0.024),
-      new T.MeshStandardMaterial({ color: MATS[this.theme].mat, roughness: 0.9 }),
+      new T.MeshStandardMaterial({ color: look.mat, roughness: 0.9 }),
     );
     mat.position.set(cx, cy, -0.027);
     mat.receiveShadow = true;
@@ -729,7 +763,7 @@ export class Stage {
       stand(arm.bin, '#1f4fe0');
       this.armLift = up;
     }
-    if (!robot) {
+    if (!robot && !gz) {
       this.scan = null;
       this.mapMsg = null;
       this.costMsg = null;
@@ -816,16 +850,19 @@ export class Stage {
     return g;
   }
 
+  dropModel() {
+    if (!this.model) return;
+    this.ros.remove(this.model);
+    this.model.traverse((x) => {
+      if (x.geometry && !x.geometry.userData.shared) x.geometry.dispose();
+      x.material?.dispose();
+    });
+    this.model = null;
+  }
+
   buildUrdf() {
     this.urdfDirty = false;
-    if (this.model) {
-      this.ros.remove(this.model);
-      this.model.traverse((x) => {
-        if (x.geometry && !x.geometry.userData.shared) x.geometry.dispose();
-        x.material?.dispose();
-      });
-    }
-    this.model = null;
+    this.dropModel();
     let m;
     try {
       m = parseUrdf(this.urdf);
@@ -948,7 +985,7 @@ export class Stage {
   }
   root() {
     for (const f of ['map', 'odom', 'world']) if (this.tf.has(f)) return f;
-    return this.parsed && !this.sys.robot ? this.parsed.root : this.tf.names()[0];
+    return this.parsed && !this.sys.robot && !this.gazebo ? this.parsed.root : this.tf.names()[0];
   }
 
   render(dt = 0.016) {
@@ -957,7 +994,14 @@ export class Stage {
     const { robot, arm } = this.sys;
     const root = this.root();
     const L = this.layers;
-    const at = (f) => root && this.tf.try(root, f);
+    // Odometry begins where the robot was put down, and that is not always the middle of the world.
+    const home = root === 'odom' && (this.sys.robot?.start || this.gazebo?.robot?.first);
+    const away = home && { t: { x: home.x, y: home.y, z: 0 }, q: yawQuat(home.yaw) };
+    const at = (f) => {
+      const k = root && this.tf.try(root, f);
+      return k && away ? { ...k, tf: tfMul(away, k.tf) } : k;
+    };
+    this.atRoot = at;
     if (this.holder && robot) {
       this.holder.position.set(robot.x, robot.y, 0);
       this.holder.rotation.z = robot.yaw;
@@ -988,10 +1032,14 @@ export class Stage {
       this.reach ??= new ReachView(this);
       this.reach.frame();
     }
-    if (this.urdfDirty && !this.armModel && !robot) this.buildUrdf();
+    if (this.sys.gz || this.gz) {
+      this.gz ??= new GzView(this);
+      this.gz.frame();
+    }
+    if (this.urdfDirty && !this.armModel && !robot && !this.gazebo) this.buildUrdf();
     if (this.model) {
-      this.model.visible = !robot;
-      if (!robot && this.parsed)
+      this.model.visible = !robot && !this.gazebo;
+      if (this.model.visible && this.parsed)
         for (const [n, g] of this.linkGroups) {
           const f = this.tf.try(this.parsed.root, n) || staticPose(this.parsed, n);
           g.visible = !!f;
@@ -1100,11 +1148,15 @@ export class Stage {
       }
       for (const [n, g] of this.frames) if (!names.includes(n)) g.visible = false;
     } else for (const g of this.frames.values()) g.visible = false;
-    if (L.trail && robot && robot.trail.length > 1 && robot.trail.length !== this.trailN) {
-      this.trailN = robot.trail.length;
+    const { driver } = this;
+    const way = L.trail && driver?.trail.length > 1 ? driver.trail : null;
+    if (this.trailMesh) this.trailMesh.visible = !!way;
+    if (way && (way !== this.trailOf || way.length !== this.trailN)) {
+      this.trailOf = way;
+      this.trailN = way.length;
       if (this.trailMesh) this.ros.remove(this.trailMesh);
       this.trailMesh = new T.Line(
-        new T.BufferGeometry().setFromPoints(robot.trail.map(([x, y]) => new T.Vector3(x, y, 0.012))),
+        new T.BufferGeometry().setFromPoints(way.map(([x, y]) => new T.Vector3(x, y, 0.012))),
         new T.LineBasicMaterial({ color: '#ffc21a' }),
       );
       this.ros.add(this.trailMesh);
@@ -1120,6 +1172,9 @@ export class Stage {
       const drop = Math.min(0.06, (P.size || 1) * 0.07);
       w.target = new T.Vector3(o.x, this.still ? o.z : Math.max(1.5 * drop, o.z - drop), -o.y);
       this.world.position.set(2 * Math.round(o.x / 2), 2 * Math.round(o.y / 2), 0);
+    } else if (w.follow && this.gazebo?.robot) {
+      const { x, y } = this.gazebo.robot.at;
+      w.target = new T.Vector3(x, 0.16 + Math.max(0, 2.2 - w.dist) * 0.13, -y);
     } else if (w.follow && robot)
       w.target = new T.Vector3(robot.x, 0.16 + Math.max(0, 2.2 - w.dist) * 0.13, -robot.y);
     else if (w.follow && (arm || this.model))
@@ -1221,7 +1276,7 @@ export class Stage {
 
   /** No robot stands in the floor: it goes down to the feet, or turns to glass under an arm. */
   clearFloor(dt) {
-    if (!this.model || this.sys.robot || !this.floor) return;
+    if (!this.model || this.sys.robot || this.gazebo || !this.floor) return;
     const of = this.collisions ? 'collisions' : 'visuals';
     // The places come from this very frame. The matrices of the scene would be one frame too old.
     const at = new Map();
@@ -1314,7 +1369,7 @@ export class Stage {
       .names()
       .sort((a, b) => still.has(a) - still.has(b))
       .map((n) => {
-        const f = this.tf.try(root, n);
+        const f = this.atRoot?.(n);
         if (!f) return null;
         const p = new T.Vector3().copy(f.tf.t).applyMatrix4(this.ros.matrixWorld).project(this.cam);
         return p.z < 1 ? { n, x: ((p.x + 1) / 2) * this.w, y: ((1 - p.y) / 2) * this.h } : null;
@@ -1324,6 +1379,7 @@ export class Stage {
   destroy() {
     this.reach?.dispose();
     this.phys?.dispose();
+    this.gz?.dispose();
     this.off?.forEach((f) => f());
     this.ro?.disconnect();
     this.r?.dispose();

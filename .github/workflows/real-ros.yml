@@ -9,7 +9,7 @@ on:
         {
           description: What to test,
           type: choice,
-          options: [all, exam, commands, compare, programs, workspaces, exercises, home, ways],
+          options: [all, exam, commands, compare, programs, workspaces, exercises, home, ways, gazebo],
           default: all,
         }
       word:
@@ -176,3 +176,38 @@ jobs:
       - run: node tests/real/ways.mjs out
       - name: From an empty folder on the real ROS 2
         run: docker run --rm -v "$PWD:/w" -w /w osrf/ros:${{ matrix.distro }}-desktop bash -c "apt-get update -q > /dev/null; rosdep update > /dev/null 2>&1; python3 tests/real/ways.py out/ways.json ${{ matrix.part }}/3"
+  gazebo:
+    if: inputs.part == 'all' || inputs.part == 'gazebo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [jazzy, lyrical]
+    name: The whole way with Gazebo on ${{ matrix.distro }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node tests/real/ways.mjs out
+      - name: From an empty folder on the real ROS 2
+        run: docker run --rm -v "$PWD:/w" -w /w osrf/ros:${{ matrix.distro }}-desktop bash -c "apt-get update -q > /dev/null; rosdep update > /dev/null 2>&1; python3 tests/real/ways.py out/ways.json 1/1 gazebo"
+  gazebo-answers:
+    if: inputs.part == 'gazebo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [cli, paused, bridge, launch, model, faults, drive]
+    name: Ask the real Gazebo, ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node tests/real/gazebo.mjs out/gz
+      - name: Write down what it says
+        run: docker run --rm -v "$PWD:/w" -w /w ros:lyrical bash -c "apt-get update -q > /dev/null && apt-get install -yq ros-lyrical-ros-gz ros-lyrical-xacro ros-lyrical-robot-state-publisher ros-lyrical-tf2-ros ros-lyrical-simulation-interfaces mesa-utils libgl1-mesa-dri procps > /tmp/apt.txt 2>&1 || tail -20 /tmp/apt.txt; source /opt/ros/lyrical/setup.bash; python3 tests/real/gazebo.py out/gz-${{ matrix.part }}.txt ${{ matrix.part }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'gazebo-${{ matrix.part }}', path: 'out/gz-*.txt' }

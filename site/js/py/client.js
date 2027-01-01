@@ -328,6 +328,9 @@ export class PyClient {
     params.push(...ra.params);
     if (net.secure) checkEnclave(p, net, ra);
     this.sync(p.fs);
+    // Python knows the folders of the learner. A program from anywhere else is given to it on its own.
+    if (path && !/^\/(home|tmp)\//.test(path))
+      this.send({ t: 'files', files: { [path]: p.fs.read(path) }, gone: [] });
     const m = {
       t: 'spawn',
       ...this.base(p),

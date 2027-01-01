@@ -7,7 +7,7 @@ import { explained, saveMade } from '../write.js';
 import { go } from '../../core/go.js';
 import { pack, unpack } from '../../core/pack.js';
 import { pathOf } from '../../core/routes.js';
-import { FLOORS, FloorRobot } from '../../labs/floor.js';
+import { FLOORS, FloorRobot, clamp, collision, fix } from '../../labs/floor.js';
 import {
   EXAMPLES,
   KINDS,
@@ -19,6 +19,7 @@ import {
   check,
   clean,
   example,
+  flagOf,
   pass,
   place,
   tryOut,
@@ -37,12 +38,13 @@ const WIDE = 34; // a block, in percent of the board
 const HIGH = 19;
 
 export default function blocks(root, rest, actions) {
-  let f = clean(unpack(rest)) || kept() || example('wall');
+  let f = clean(unpack(rest)) || kept() || example('flag');
   let chosen = f.nodes[1]?.id ?? null;
   let from = null; // the block whose output was pressed
   let before = [];
   let way = 'py';
-  let floor = 'runway';
+  let floor = f.floor || 'runway';
+  let memory = new Map(); // what the blocks remember while the robot drives
   let result = check(f);
   let lines = [];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,13 +54,26 @@ export default function blocks(root, rest, actions) {
   let robot = new FloorRobot(FLOORS[floor]);
   const plan = floorplan('The floor from above, with Kit and the boxes');
   const read = h('dl', { class: 'lab-read' });
+  /** The block with the flag, and where the flag stands on this floor. */
+  const goal = () => f.nodes.find((n) => n.type === 'goal');
+  const flag = () => {
+    const [n, [x, y]] = [goal(), FLOORS[floor].start];
+    return n ? [x + n.ahead, y + n.left] : null;
+  };
   const draw = () => {
-    plan.draw(robot, { trace: robot.trace, rays: result.chain?.[0].type === 'laser' });
+    const to = flag();
+    const far = to && Math.hypot(to[0] - robot.x, to[1] - robot.y);
+    plan.draw(robot, {
+      trace: robot.trace,
+      rays: result.chain?.[0].type === 'laser',
+      flag: to,
+      there: !!to && far < 0.25,
+    });
     fill(
       read,
       [
         ['Speed', `${robot.v.toFixed(2)} m/s`],
-        ['Turn', `${robot.w.toFixed(2)} rad/s`],
+        to ? ['Flag', `${far.toFixed(2)} m`] : ['Turn', `${robot.w.toFixed(2)} rad/s`],
         ['Ahead', `${robot.front.toFixed(2)} m`],
         ['Bumps', String(robot.hits)],
       ].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))),
@@ -68,7 +83,7 @@ export default function blocks(root, rest, actions) {
   const time = clock(() => {
     if (robot.steps % 5 === 0) {
       if (result.chain) {
-        const out = pass(result.chain, robot.scan);
+        const out = pass(result.chain, robot.scan, robot.pose, memory);
         lines = out.lines;
         robot.command(out.v, out.w);
       } else {
@@ -80,8 +95,9 @@ export default function blocks(root, rest, actions) {
   }, draw);
   const again = () => {
     robot = new FloorRobot(FLOORS[floor]);
+    memory = new Map();
     plan.map(FLOORS[floor]);
-    lines = result.chain ? pass(result.chain, robot.scan).lines : [];
+    lines = result.chain ? pass(result.chain, robot.scan, robot.pose).lines : [];
     draw();
   };
   const playing = (on) => {
@@ -95,9 +111,35 @@ export default function blocks(root, rest, actions) {
     floor,
     (id) => {
       floor = id;
+      f.floor = id;
+      if (goal()) Object.assign(goal(), flagOf(id)); // every floor has a flag of its own
+      changed();
       again();
     },
   );
+  // A press on the floor puts the flag there, and Kit turns to it at once.
+  const tip = h(
+    'p',
+    { class: 'fine' },
+    'Press anywhere on the floor. The flag moves there, and Kit follows.',
+  );
+  plan.el.addEventListener('click', (e) => {
+    const n = goal();
+    if (!n) return;
+    const m = FLOORS[floor];
+    const [x, y] = plan.where(e);
+    if (collision(m, x, y, 0.42)) {
+      tell('Kit does not fit there. Choose a place with more room.');
+      return;
+    }
+    remember();
+    const at = { ahead: x - m.start[0], left: y - m.start[1] };
+    for (const [k, , lo, hi] of PARAMS.goal) if (k in at) n[k] = fix(clamp(at[k], lo, hi), 1);
+    chosen = n.id;
+    memory.delete(n.id);
+    changed();
+    if (result.chain) playing(true);
+  });
 
   // ---- the board ----
   const wires = h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
@@ -161,7 +203,7 @@ export default function blocks(root, rest, actions) {
       say.className = 'bl-say no';
       say.textContent =
         KINDS[n.type][3] === 'scan'
-          ? `The lidar sends distances, and "${KINDS[m.type][0]}" wants a speed. Put "Stop in front" or "Go around" between them.`
+          ? `The lidar sends distances, and "${KINDS[m.type][0]}" wants a speed. Put "Drive to the flag", "Go around" or "Stop in front" between them.`
           : `"${KINDS[n.type][0]}" sends a speed, and "${KINDS[m.type][0]}" wants the distances of a lidar.`;
       return null;
     }
@@ -324,7 +366,7 @@ export default function blocks(root, rest, actions) {
       (p) => !f.nodes.some((n) => Math.abs(n.x - p.x) < 30 && Math.abs(n.y - p.y) < 18),
     );
     const { x, y } = free || spots[0];
-    f.nodes.push(block(type, id, x, y));
+    f.nodes.push({ ...block(type, id, x, y), ...(type === 'goal' && flagOf(floor)) });
     chosen = id;
     return changed();
   };
@@ -400,7 +442,10 @@ export default function blocks(root, rest, actions) {
             p.map(FLOORS[r.id]);
             const last = r.trace.at(-1);
             const old = r.trace.at(-2) || last;
-            p.draw({ ...last, t: Math.atan2(last.y - old.y, last.x - old.x) }, { trace: r.trace });
+            p.draw(
+              { ...last, t: Math.atan2(last.y - old.y, last.x - old.x) },
+              { trace: r.trace, flag: r.flag, there: r.good },
+            );
             return h(
               'figure',
               { class: r.good ? 'good' : 'bad' },
@@ -424,7 +469,7 @@ export default function blocks(root, rest, actions) {
   const drawCode = () => {
     code.classList.toggle('old', !result.chain);
     if (!result.chain) return;
-    const made = madeOf(result.chain, way);
+    const made = madeOf(result.chain, way, { floor });
     fill(
       code,
       h(
@@ -435,6 +480,16 @@ export default function blocks(root, rest, actions) {
           { type: 'button', class: 'btn big run', onclick: () => go(`#sandbox/blocks/${pack(f)}/${way}`) },
           icon('play', 18),
           'Run it with ROS 2',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn big ghost',
+            onclick: () => go(`#sandbox/blocks/${pack(f)}/${way}/gazebo`),
+          },
+          icon('cube', 18),
+          'Run it in Gazebo',
         ),
         h(
           'button',
@@ -467,7 +522,9 @@ export default function blocks(root, rest, actions) {
   function changed(all = true) {
     const could = !!result.chain;
     result = check(f);
-    lines = result.chain ? pass(result.chain, robot.scan).lines : [];
+    lines = result.chain ? pass(result.chain, robot.scan, robot.pose).lines : [];
+    plan.el.classList.toggle('pick', !!goal());
+    tip.hidden = !goal();
     // The last line is drawn: now something can happen.
     if (!could && result.chain && !calm) {
       again();
@@ -488,11 +545,12 @@ export default function blocks(root, rest, actions) {
     f = next;
     chosen = f.nodes[1]?.id ?? null;
     from = null;
-    changed();
     if (on) {
       floor = on;
       floors.set(on);
     }
+    f.floor = floor;
+    changed();
     again();
     playing(!!result.chain);
   };
@@ -539,6 +597,7 @@ export default function blocks(root, rest, actions) {
         'section',
         { 'aria-label': 'The robot' },
         h('div', { class: 'lab-floor' }, plan.el, read),
+        tip,
         h('div', { class: 'row' }, play, mini('reset', 'Start again', again), floors),
         tryAll,
         tries,
@@ -560,7 +619,10 @@ export default function blocks(root, rest, actions) {
       code,
     ),
   );
+  f.floor = floor;
   plan.map(FLOORS[floor]);
+  plan.el.classList.toggle('pick', !!goal());
+  tip.hidden = !goal();
   drawBoard();
   drawSettings();
   drawCode();

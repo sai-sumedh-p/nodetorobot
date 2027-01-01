@@ -178,6 +178,8 @@ export function nodeClock(n) {
 export const staleClock = (now, stamp) => Math.abs(now() - stampMs(stamp)) > 5000;
 
 export const truePose = (robot) => tf2d(robot.x, robot.y, robot.yaw);
+/** The robot that really drives: Kit in its own simulator, or the one in Gazebo. */
+export const realRobot = (sys) => sys.robot || sys.gz?.truth || null;
 
 async function slamToolbox(p) {
   const { sys } = p;
@@ -205,7 +207,7 @@ async function slamToolbox(p) {
     topic,
     'sensor_msgs/msg/LaserScan',
     (s) => {
-      const { robot } = sys;
+      const robot = realRobot(sys);
       if (!robot) return;
       if (staleClock(now, s.header.stamp)) {
         if (++count % 10 === 1)
@@ -241,6 +243,7 @@ async function slamToolbox(p) {
       const yaw = quatYaw(ml.q);
       const [ci, cj] = g.cell(ml.t.x, ml.t.y);
       s.ranges.forEach((r, k) => {
+        if (r < s.range_min) return; // too near to be measured
         const hit = Number.isFinite(r) && r < s.range_max;
         const a = yaw + s.angle_min + k * s.angle_increment;
         const d = hit ? r : s.range_max;
@@ -414,7 +417,7 @@ async function amcl(p) {
   let last = null;
   let warn = 0;
   const put = (x, y, yaw) => {
-    const r = sys.robot;
+    const r = realRobot(sys);
     n.log(
       'info',
       `Setting pose (${(now() / 1000).toFixed(6)}): ${x.toFixed(3)} ${y.toFixed(3)} ${yaw.toFixed(3)}`,
@@ -467,7 +470,7 @@ async function amcl(p) {
     topic,
     'sensor_msgs/msg/LaserScan',
     (s) => {
-      if (n.state !== 'active' || !haveMap || !sys.robot) return;
+      if (n.state !== 'active' || !haveMap || !realRobot(sys)) return;
       if (staleClock(now, s.header.stamp)) {
         if (warn++ % 20 === 0)
           n.log(
@@ -481,7 +484,7 @@ async function amcl(p) {
           n.log('warn', 'AMCL cannot publish a pose or update the transform. Please set the initial pose...');
         return;
       }
-      const r = sys.robot;
+      const r = realRobot(sys);
       const ob = buf.try(odomF, baseF);
       if (!ob) {
         if (warn++ % 20 === 0)

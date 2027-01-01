@@ -7834,6 +7834,28 @@ html.js #view[data-bench] > .page {
 .fp-stop.done circle {
   fill: #9ff0dc;
 }
+.fp-flag circle {
+  fill: #ffffff66;
+  stroke: #ffffff;
+  stroke-width: 2.5;
+}
+.fp-flag .pole {
+  stroke: #17181a;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.fp-flag .cloth {
+  fill: #ffc21a;
+  stroke: #17181a;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.fp-flag.there circle {
+  fill: #9ff0dc;
+}
+.floorplan.pick {
+  cursor: pointer;
+}
 .fp-stop text {
   font: 800 17px var(--body);
   fill: #17181a;

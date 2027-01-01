@@ -203,9 +203,38 @@ These parts are still missing: `AsyncNode` and other programs with `asyncio`, an
 Exercises can be solved in C++, too. Four complete solutions (three nodes, a service, an action, and the safety system) reach every
 goal in the simulator, and they also work on the real Lyrical, Jazzy and Humble.
 
+## Gazebo
+
+The site has a small Gazebo of its own. It reads the same world, robot and bridge files as the real one and answers
+to the same commands, but it moves things on the floor only. On 1 January 2027, the real Gazebo Jetty (Lyrical)
+answered 65 commands, from `gz topic -l` to `ros2 run ros_gz_sim create`: [gazebo.py](../tests/real/gazebo.py).
+
+| | |
+|:--|--:|
+| Answers that agree, after corrections | 62 of 65 |
+| The same at the first try | 48 of 65 |
+
+It was the first round of questions, so there is no fresh set yet that nobody had seen. The three that differ are a
+fault of `gz msg` in Jetty itself, and two answers that depend on the moment.
+
+Beyond the words, we compared what happens:
+
+- Kit pushes a crate to the wall and stands behind it at 2.33 m, in both. The wheels go on turning, so the odometry
+  tells of more than that, in both.
+- Ten robots with a mistake in their files did the same in both: wheels that are swapped or have the wrong radius, a
+  lidar that is blind near by, a world without the sensors system, plugins with old names, a joint that does not exist.
+- Programs of the site find their way in the real physics, too: [go_to_point.py](../site/js/sim/navprograms.js) from
+  one room into the other through a door, 7.4 m in 18 seconds, and the program that comes out of the block editor
+  around three boxes to its flag.
+- The [whole way](../site/js/content/workflows/gazebo.md) from an empty folder to an own robot in Gazebo is walked on
+  the real Lyrical and Jazzy, too.
+
+What it does not have: falling and tipping over, grippers and legs, most plugins (it says so when a file asks for
+one), and `.dae` or `.stl` shapes for collisions.
+
 ## What is not compared
 
-- **Nav2, MoveIt 2, SLAM and Gazebo.** The site has simplified models of them. The commands and settings look like
+- **Nav2, MoveIt 2 and SLAM.** The site has simplified models of them. The commands and settings look like
   the originals. Paths, times and numbers do not.
 - **Behaviour under load**, real networks, drivers and real hardware.
 - The same people wrote the simulator and most of the commands. Blind spots are possible. If you find one, please

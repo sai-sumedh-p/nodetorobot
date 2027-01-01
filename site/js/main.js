@@ -48,7 +48,6 @@ const PAGES = {
   exercises: ['Exercises', () => import('./ui/exercises.js').then((m) => m.exercises)],
   exam: ['Practise for a lab exam', () => import('./ui/exam.js').then((m) => m.exam)],
   tools: ['Tools', () => import('./ui/tools.js').then((m) => m.tools)],
-  cheatsheet: ['Cheat sheets', () => import('./ui/cheatsheet.js').then((m) => m.cheatsheet)],
   reference: ['Reference', () => import('./ui/reference.js').then((m) => m.reference)],
   cheatsheet: ['Cheat sheet', () => import('./ui/cheatsheet.js').then((m) => m.cheatsheet)],
   progress: ['Your progress', () => import('./ui/progress.js').then((m) => m.progress)],

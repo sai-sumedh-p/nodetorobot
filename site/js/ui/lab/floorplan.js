@@ -29,6 +29,13 @@ export function floorplan(label) {
   const other = h('g', { hidden: true }, h('polyline', { class: 'fp-trail other' }), kit('other'));
   const mates = h('g');
   const stops = h('g');
+  const flag = h(
+    'g',
+    { class: 'fp-flag', hidden: true },
+    h('circle', { r: 12 }),
+    h('path', { d: 'M0 0V-38', class: 'pole' }),
+    h('path', { d: 'M1 -38L27 -29L1 -20Z', class: 'cloth' }),
+  );
   const robot = kit();
   const svg = h(
     'svg',
@@ -43,6 +50,7 @@ export function floorplan(label) {
     trail,
     mates,
     stops,
+    flag,
     robot,
   );
   let m = null;
@@ -93,6 +101,7 @@ export function floorplan(label) {
     /**
      * s: the robot, or one of its frames. trace: where it was. paths: the way that it wants to go. goals, done:
      * the stops, and how many were reached. seen: the cells that the search looked at. rays: show the lidar.
+     * flag: a place [x, y] to go to, and there: is the robot at it?
      * second: { s, trace } of a robot to compare with. others: { s, trace, paths, goal } of robots on the same floor.
      */
     draw(
@@ -104,11 +113,18 @@ export function floorplan(label) {
         done = 0,
         seen = [],
         rays = false,
+        flag: to = null,
+        there = false,
         second = null,
         mates: others = [],
       } = {},
     ) {
       put(robot, s);
+      flag.toggleAttribute('hidden', !to);
+      if (to) {
+        flag.setAttribute('transform', `translate(${at(...to)})`);
+        flag.classList.toggle('there', there);
+      }
       if (mates.childElementCount !== others.length)
         mates.replaceChildren(
           ...others.map((_, i) =>

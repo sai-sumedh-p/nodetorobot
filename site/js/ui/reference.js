@@ -5,7 +5,12 @@ import { ERRORS, decodeAll } from '../content/errors.js';
 import { GROUPS, MAN } from '../content/man.js';
 import { code, titleOf } from '../content/levels.js';
 
-const go = (id) => h('a', { class: 'lv', href: `#${id}` }, `${code(id)} ${titleOf(id)}`);
+const go = (id) =>
+  h(
+    'a',
+    { class: 'lv', href: `#${id}` },
+    id.startsWith('concepts/') ? 'Read about it' : `${code(id)} ${titleOf(id)}`,
+  );
 const TRACK = {
   'Find your way': 'l1',
   'Files and folders': 'l2',

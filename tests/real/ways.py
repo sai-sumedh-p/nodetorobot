@@ -1,6 +1,6 @@
 """Goes the whole way of every page on a real ROS 2, as a reader would.
 
-python3 tests/real/ways.py out/ways.json [PART/PARTS]      (inside a container osrf/ros:DISTRO-desktop)
+python3 tests/real/ways.py out/ways.json [PART/PARTS] [WORD]      (inside a container osrf/ros:DISTRO-desktop)
 """
 import json
 import os
@@ -14,13 +14,16 @@ import time
 
 DISTRO = os.environ['ROS_DISTRO']
 HOME = '/root'
-ENV = {**os.environ, 'HOME': HOME, 'QT_QPA_PLATFORM': 'offscreen', 'TERM': 'dumb', 'PS1': '',
+ENV = {**os.environ, 'HOME': HOME, 'QT_QPA_PLATFORM': 'offscreen', 'LIBGL_ALWAYS_SOFTWARE': '1', 'TERM': 'dumb', 'PS1': '',
        'PROMPT_COMMAND': 'echo "@@$?@@"'}
 DONE = re.compile(r'@@(\d+)@@')
 FAULT = re.compile(r'Traceback \(most recent|command not found|No such file|error:|core dumped')
 
 
 def fit(text):
+    # There is no screen here, so Gazebo runs without its window.
+    text = text.replace("f'-r {world}'", "f'-r -s --headless-rendering {world}'")
+    text = text.replace('sudo apt', 'apt-get')  # root has no sudo here
     # The page says so itself: until Kilted, the types of the turtle were in turtlesim.
     text = text if DISTRO == 'lyrical' else text.replace('turtlesim_msgs', 'turtlesim')
     if DISTRO == 'humble':
@@ -109,7 +112,7 @@ def go(name, steps):
                         break
                     sees.append(fit(y['see']))
                 t.run(line)
-                slow = re.search('colcon|rosdep', line)
+                slow = re.search('colcon|rosdep|apt install', line)
                 stays = not sees and re.search(r'ros2 (run|launch)', line)
                 ready = (lambda: all(s in t.text for s in sees)) if sees else t.idle
                 t.wait(lambda: ready() or t.idle(), 600 if slow else 4 if stays else 40)
@@ -144,10 +147,13 @@ def main():
     with open(sys.argv[1]) as f:
         ways = json.load(f)
     part, parts = (int(n) for n in (sys.argv[2] if len(sys.argv) > 2 else '1/1').split('/'))
+    word = sys.argv[3] if len(sys.argv) > 3 else ''
     bad = 0
     for k, (name, steps) in enumerate(ways.items()):
-        if k % parts != part - 1:
+        if k % parts != part - 1 or word not in name:
             continue
+        if 'gazebo' in name and not word:
+            continue  # it has a job of its own, without Humble, where Gazebo still has other names
         t0 = time.time()
         try:
             problems = go(name, steps)

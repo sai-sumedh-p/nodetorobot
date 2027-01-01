@@ -325,7 +325,10 @@ export async function obstacleMonitor(p) {
           pub.publish({ data: Math.fround(d) });
           if (n.sys.sched.now - last > 2000) {
             last = n.sys.sched.now;
-            n.log('info', `Nearest obstacle: ${d.toFixed(2)} m`);
+            n.log(
+              'info',
+              `Nearest obstacle: ${Number.isFinite(d) ? d.toFixed(2) : d < 0 ? '-inf' : 'inf'} m`,
+            );
           }
         },
         { reliability: rel, durability: 'volatile', depth: 5 },

@@ -1,4 +1,4 @@
-// node tests/sandbox.mjs   Runs every recipe of the sandbox on a fresh
+// node tests/sandbox.mjs [From|Gazebo|rest]   Runs every recipe of the sandbox on a fresh
 // computer, and "git clone" against a pretend GitHub.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -12,9 +12,11 @@ import sandbox from '../site/js/content/sandbox.js';
 // Node 24 needs a flag for C++ programs.
 if (!process.execArgv.includes('--experimental-wasm-jspi') && typeof WebAssembly.Suspending !== 'function')
   process.exit(
-    spawnSync(process.execPath, ['--experimental-wasm-jspi', fileURLToPath(import.meta.url)], {
-      stdio: 'inherit',
-    }).status ?? 1,
+    spawnSync(
+      process.execPath,
+      ['--experimental-wasm-jspi', fileURLToPath(import.meta.url), ...process.argv.slice(2)],
+      { stdio: 'inherit' },
+    ).status ?? 1,
   );
 let bad = 0;
 const check = (name, ok, more = '') => {
@@ -162,8 +164,27 @@ const WANT = {
   'Record and look at it later': /Messages: +\d+/,
   'Two robots that do not hear each other': /Publishing/,
   'Show me the frames of an arm': /Translation/,
+  'Without a map': /Arrived at \(6\.\d+, 2\.\d+\)/,
+  'Without a map, in Gazebo': /Arrived at \(6\.\d+, 2\.\d+\)/,
+  'Kit draws the map by itself (SLAM)': /The map is ready[^]*Map saved successfully/,
+  'Kit draws the map by itself (SLAM), in Gazebo': /The map is ready[^]*Map saved successfully/,
+  'With a map (Nav2)': /Arrived at B[^]*Arrived at A/,
+  'With a map (Nav2), in Gazebo': /Arrived at B[^]*Arrived at A/,
 };
-for (const r of sandbox.groups.flatMap((x) => x.recipes)) {
+// Where a step says "or", the recipe is done twice: once without that step, and once with it instead.
+const both = (r) => {
+  const k = r.cmds.findIndex((c) => c.or);
+  if (k < 0) return [r];
+  return [
+    { ...r, cmds: r.cmds.filter((c) => !c.or) },
+    { ...r, t: `${r.t}, in Gazebo`, cmds: r.cmds.filter((_, i) => i !== k - 1) },
+  ];
+};
+const only = process.argv[2];
+for (const r of sandbox.groups
+  .filter((g) => !only || (only === 'rest' ? !/^From A|^Gazebo/.test(g.t) : g.t.startsWith(only)))
+  .flatMap((x) => x.recipes)
+  .flatMap(both)) {
   const l = await Lab.withPython();
   if (/C\+\+/.test(r.t)) attachCpp(l.sys);
   const terms = [];
@@ -185,7 +206,7 @@ for (const r of sandbox.groups.flatMap((x) => x.recipes)) {
     }
     x.submit(c.c);
     await l.wait(100);
-    await slow(l, x, /colcon|git clone/.test(c.c) ? 90000 : 900);
+    await slow(l, x, /colcon|git clone|a_to_b\/\w+\.py/.test(c.c) ? 90000 : 900);
     await l.wait(1500);
   }
   const all = terms.map((x) => x.log.map((e) => `$ ${e.line}\n${strip(e.out)}`).join('\n')).join('\n');

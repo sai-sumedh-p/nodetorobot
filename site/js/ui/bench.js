@@ -25,7 +25,7 @@ import { ALL_IDS, TRACKS, partName, trackOf, skin } from '../content/tracks.js';
 import { code, goalOf, minutesOf, nickOf, titleOf } from '../content/levels.js';
 import { level } from '../content/index.js';
 import { anyQuestion } from '../content/exerciselist.js';
-import { decode } from '../content/errors.js';
+import { decodeAll } from '../content/errors.js';
 import { explain } from '../content/why.js';
 import { foldersOf, short, strayed } from '../core/folders.js';
 import { TrialPane } from './trialpane.js';
@@ -93,8 +93,8 @@ export async function bench(root, id, given, rest = '') {
 /** The computer without a task. It may come with a node that somebody has made on the page "Write". */
 async function sandbox(rest) {
   const def = (await import('../content/sandbox.js')).default;
-  const [what, packed, way] = rest.split('/');
-  if (what === 'blocks') return fromBlocks(def, packed, way);
+  const [what, packed, way, where] = rest.split('/');
+  if (what === 'blocks') return fromBlocks(def, packed, way, where === 'gazebo');
   if (what !== 'make') return def;
   const [{ unpackSpec }, { define, make }] = await Promise.all([
     import('../core/nodespec.js'),
@@ -117,7 +117,7 @@ async function sandbox(rest) {
 }
 
 /** The same with a program from the block editor. */
-async function fromBlocks(def, packed, way) {
+async function fromBlocks(def, packed, way, gazebo) {
   const [{ check, clean }, { madeOf }, { unpack }] = await Promise.all([
     import('../labs/blocks.js'),
     import('../labs/blockswork.js'),
@@ -128,7 +128,7 @@ async function fromBlocks(def, packed, way) {
   if (!chain) return def;
   return {
     ...def,
-    made: madeOf(chain, way),
+    made: madeOf(chain, way, { floor: flow.floor, gazebo }),
     back: `#tools/blocks/${packed}`,
     title: 'Your blocks as a program',
     goal: 'Let all steps run, or go from one to the next. Then the robot does what your blocks say, and you can change the program in Files.',
@@ -2059,7 +2059,8 @@ class Bench {
     }
     this.told = e.tty;
     if (this.astray(e)) return;
-    const d = decode(e.out.slice(-3000));
+    // A remark that asks for nothing is no reason to speak up.
+    const d = decodeAll(e.out.slice(-3000)).find((x) => x.fix !== 'Nothing');
     if (!d || (this.boss && (e.code === null || e.code === 0))) return;
     e.told = true;
     if (this.decoded === d.id && performance.now() - this.decodedAt < 15000) return;

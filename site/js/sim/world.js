@@ -1,3 +1,5 @@
+import { FLOORS } from '../labs/floor.js';
+
 // The depot: a workshop and a storage room joined by one narrow door.
 // Boxes are [x0, y0, x1, y1, height, kind], in metres.
 export const DEPOT = {
@@ -43,7 +45,35 @@ export const ROOM = {
   places: { dock: [0, 0, 0] },
 };
 
-export const WORLDS = { depot: DEPOT, room: ROOM };
+/** A floor of the block editor as a world, so that a program drives where its blocks have driven before. */
+const fromFloor = (name, { w, h, boxes, start, flag }) => {
+  const [x, y, d] = [w / 2, h / 2, 0.1];
+  const r = (v) => Math.round(v * 1000) / 1000;
+  return {
+    name,
+    bounds: [-x - 0.2, -y - 0.2, x + 0.2, y + 0.2].map(r),
+    boxes: [
+      [-x - d, -y - d, x + d, -y, 0.5, 'wall'],
+      [-x - d, y, x + d, y + d, 0.5, 'wall'],
+      [-x - d, -y, -x, y, 0.5, 'wall'],
+      [x, -y, x + d, y, 0.5, 'wall'],
+      ...boxes.map(([a, b, c, e, , cone]) => [
+        ...[a - c / 2, b - e / 2, a + c / 2, b + e / 2].map(r),
+        0.5,
+        cone ? 'cone' : 'crate',
+      ]),
+    ],
+    places: { dock: [...start], flag: [...flag, 0] },
+  };
+};
+/** The names of the floors as worlds. There is a depot already, so the small one is called hall. */
+export const WORLD_OF = { runway: 'runway', depot: 'hall', yard: 'yard', empty: 'plain' };
+
+export const WORLDS = {
+  depot: DEPOT,
+  room: ROOM,
+  ...Object.fromEntries(Object.entries(WORLD_OF).map(([f, w]) => [w, fromFloor(w, FLOORS[f])])),
+};
 
 // Distance along a ray to the nearest box, or Infinity.
 export function raycast(boxes, x, y, a, max) {

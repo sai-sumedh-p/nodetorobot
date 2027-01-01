@@ -27,6 +27,7 @@ export const WORKFLOWS = {
   cameras: 'Finding edges with OpenCV',
   lifecycle: 'A managed node of your own',
   composition: 'A component of your own',
+  gazebo: 'Your own robot in your own world',
 };
 export function parseWorkflows(src) {
   const out = {};

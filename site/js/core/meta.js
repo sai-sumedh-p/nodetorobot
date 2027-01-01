@@ -39,10 +39,6 @@ const FIXED = {
     'Free online tools for ROS 2',
     'URDF viewer, rosbag2 viewer, MuJoCo physics lab, QoS checker, quaternion converter and more. They run in your browser, and your files stay on your computer.',
   ],
-  cheatsheet: [
-    'Cheat sheets for ROS 2',
-    'Copy commands and programs for ten ROS 2 labs, or download the A4 sheets and the two-sided command index.',
-  ],
   reference: [
     'ROS 2 commands: a reference with errors and words',
     'All important ros2 and colcon commands with examples, message types, error messages with what helps, and a glossary in plain English.',

@@ -1370,7 +1370,7 @@ class RosGate(importlib.abc.MetaPathFinder):
 
 # Modules of the original that nobody has asked for here yet. An honest word is better than "No module named".
 RCLPY_ONLY = {f'rclpy.{m}' for m in ('logging_service', 'parameter_service',
-                                     'service_introspection', 'signals', 'time_source', 'topic_endpoint_info', 'type_description_service', 'type_support',
+                                     'service_introspection', 'time_source', 'topic_endpoint_info', 'type_description_service', 'type_support',
                                      'waitable', 'action.graph', 'lifecycle.managed_entity', 'lifecycle.node', 'lifecycle.publisher')}
 
 
@@ -1725,7 +1725,7 @@ def signal(pid, sig):
     prev = enter(p)
     try:
         for c in p.contexts:
-            c._sigint()
+            c._signal(sig)
     finally:
         enter(prev)
     if p.main and not p.main.dead:
@@ -2075,6 +2075,7 @@ def init(*, args=None, context=None, domain_id=None, signal_handler_options=None
     ctx = context or get_default_context()
     if ctx._started:
         raise _rt.inner(RuntimeError('Context.init() must only be called once'), 'init', 'init2', 'init3')
+    ctx._signals = getattr(signal_handler_options, 'name', 'ALL')
     ctx._start()
     return InitContextManager(ctx)
 
@@ -2267,8 +2268,9 @@ class Context:
     def on_shutdown(self, fn):
         self._hooks.append(fn)
 
-    def _sigint(self):
-        if self.ok():
+    def _signal(self, sig):
+        # With SignalHandlerOptions.NO, the program itself has to deal with Ctrl+C, and ROS 2 goes on.
+        if self.ok() and getattr(self, '_signals', 'ALL') in (sig, 'ALL'):
             self._stop()
 
     def __enter__(self):
@@ -2283,6 +2285,15 @@ def get_default_context(*, shutting_down=False):
     if not hasattr(p, 'context'):
         p.context = Context()
     return p.context
+#=== rclpy/signals.py
+from enum import Enum
+
+
+class SignalHandlerOptions(Enum):
+    NO = 0
+    SIGINT = 1
+    SIGTERM = 2
+    ALL = 3
 #=== rclpy/task.py
 import n2r_rt as _rt
 

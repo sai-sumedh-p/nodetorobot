@@ -46,6 +46,7 @@ export function complete(sys, sh, line) {
   if (cmd === 'export' && 'ROS_DOMAIN_ID='.startsWith(word))
     return pick(['ROS_DOMAIN_ID=', 'ROS_AUTOMATIC_DISCOVERY_RANGE=', 'RMW_IMPLEMENTATION='], '');
   if (cmd === 'ssh') return pick(Object.keys(sys.hosts).filter((h) => h !== sh.host));
+  if (cmd === 'gz') return gazebo(sys, sh, words, word, pick, files);
   if (cmd !== 'ros2') return files();
   if (words.length === 2) return pick(Object.keys(commands));
   const c = commands[words[1]];
@@ -174,4 +175,33 @@ function pathItems(sh, word, from, only) {
     })
     .filter((x) => !only || x.d);
   return { from, items };
+}
+
+/** gz sim, gz topic -t, gz service -s, gz model -m. */
+function gazebo(sys, sh, words, word, pick, files) {
+  if (words.length === 2) return pick(['sim', 'topic', 'service', 'model', 'sdf', 'msg', 'help']);
+  const net = sys.gzNets?.get(`${sh.host}:${sh.env.GZ_PARTITION || ''}`);
+  const before = words.at(-2);
+  const sub = words[1];
+  if (/^(-t|--topic)$/.test(before)) return pick([...(net?.topics.keys() || [])]);
+  if (/^(-s|--service)$/.test(before) && sub === 'service') return pick([...(net?.services.keys() || [])]);
+  if (/^(-m|--model)$/.test(before) && sub === 'model') return pick([...(sys.gz?.bodies.keys() || [])]);
+  if (/^(-m|--msgtype|--reqtype|--reptype)$/.test(before))
+    return pick(
+      ['Twist', 'StringMsg', 'Boolean', 'WorldControl', 'EntityFactory', 'Entity', 'Pose', 'Double'].map(
+        (t) => `gz.msgs.${t}`,
+      ),
+    );
+  if (word.startsWith('-'))
+    return pick(
+      {
+        sim: ['-r', '-s', '-v', '--iterations', '--headless-rendering'],
+        topic: ['-l', '-i', '-e', '-f', '-t', '-m', '-p', '-n'],
+        service: ['-l', '-i', '-s', '--reqtype', '--reptype', '--timeout', '--req'],
+        model: ['--list', '-m', '-p', '-l', '-j'],
+        sdf: ['-k', '-p'],
+        msg: ['-i', '-l'],
+      }[sub] || [],
+    );
+  return files();
 }

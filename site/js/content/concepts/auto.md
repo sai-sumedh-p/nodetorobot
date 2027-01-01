@@ -736,6 +736,18 @@ print('arrived' if nav.getResult() == TaskResult.SUCCEEDED else 'did not work')
 ```
 @end
 
+## From A to B, in three steps
+
+A robot can find its way without a map. But it gets lost in a dead end, because it only sees what is near. Try all three in the [simulator](#sandbox), under **Samples**, *From A to B by itself*. They run with Kit and in [Gazebo](#concepts/gazebo), and every program is a Python file that you can read and change.
+
+| Program | What it knows | What it can do |
+|---|---|---|
+| `go_to_point.py` | its lidar and `/odom` | goes to a point, around boxes and through a door |
+| `draw_map.py` | its lidar | drives around alone while [SLAM](#concepts/slam) draws the map |
+| `nav2_a_to_b.py` | the map, with Nav2 | plans the whole way, to B and back to A |
+
+You would rather begin without code? The [block editor](#tools/blocks) has the first one as a block: *Drive to the flag*.
+
 ## The four numbers that matter most
 
 | Parameter | What it means | Typical fault |
@@ -1035,7 +1047,7 @@ With one difference: a simulator brings its own time.
 
 For all of them there is a connection to [ros2_control](#concepts/control), so that the controllers stay the same.
 
-You can try real MuJoCo physics here in the browser, in the [physics lab](#tools/physics).
+You can try two of them here in the browser: MuJoCo in the [physics lab](#tools/physics), and a [small Gazebo](#concepts/gazebo) with the same files and commands as the real one.
 
 ## Mistakes people make
 
@@ -1087,6 +1099,8 @@ Each ROS version has one matching Gazebo. The package takes care of it:
 ```sh
 sudo apt install ros-lyrical-ros-gz
 ```
+
+Open a new terminal afterwards. The old one does not know the command `gz` yet.
 
 | ROS 2 | Gazebo |
 |---|---|
@@ -1181,22 +1195,55 @@ And the bridge says which topics cross over, in which direction:
 ros2 run ros_gz_bridge parameter_bridge --ros-args -p config_file:=bridge.yaml
 ```
 
+For a quick try, the same goes on one line: **topic@ROS type**, a sign, **Gazebo type**.
+
+| Sign | Direction | For |
+|---|---|---|
+| `[` | from Gazebo to ROS 2 | sensors, `/clock`, `/odom` |
+| `]` | from ROS 2 to Gazebo | commands |
+| `@` | both | rarely needed |
+
+The flat side of the bracket is where the data goes.
+
 @lab robot
-Gazebo itself does not run in a browser. The small simulator of this site sends the same topics.
-@try 1 ros2 launch kit_sim world.launch.py world:=room
-Start a world.
-@try 2 ros2 param get /robot_state_publisher use_sim_time
-All nodes must follow the time of the simulator.
-@see True
-@try 2 ros2 topic info /cmd_vel
-Whoever sends here drives the robot, real or not.
-@see geometry_msgs/msg/Twist
+This page has a small Gazebo of its own. It understands the same files and commands as the real one, but it moves robots on the floor only: nothing tips over, and it has no grippers.
+@bg gz sim -r /opt/ros/lyrical/share/kit_gazebo/worlds/arena.sdf
+@try 1 gz model --list
+These things are in the world. A robot is not among them yet.
+@see crate_1
+@try 1 xacro /opt/ros/lyrical/share/kit_gazebo/urdf/kit.urdf.xacro > kit.urdf
+First make one file out of the model.
+@try 1 ros2 run ros_gz_sim create -name kit -file ~/kit.urdf -z 0.01
+Then put it into the world.
+@see Entity creation successful
+@try 1 gz topic -l
+Gazebo knows `/scan`. Ask `ros2 topic list`, and you will not find it there.
+@see /scan/points
+@try 2 ros2 run ros_gz_bridge parameter_bridge /scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan /cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist
+The bridge opens: the scan comes over, and commands go the other way.
+@see Creating GZ->ROS Bridge
+@try 1 ros2 topic echo /scan --once --no-arr
+Now ROS 2 has it, too.
+@see range_max
+@try 1 ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.2}, angular: {z: 0.4}}"
+Kit drives in circles until the next command comes.
+@see publishing #1
 @end
+
+With the buttons above the picture you can pause the world, put a box in the way of Kit, and see what its lidar and its camera see. All of it together, with one command: `ros2 launch kit_gazebo sim.launch.py`.
+
+Fifteen robots in Gazebo have something wrong with them, and [you can repair them](#drills).
+
+@work gazebo
 
 ## Mistakes people make
 
+- **Nothing moves and no sensor speaks.** Gazebo starts paused. Press play, or start it with `-r`.
 - **The topic exists in Gazebo but not in ROS.** The bridge lacks a line. `gz topic -l` lists one side, `ros2 topic list` the other.
-- **No laser data.** The world lacks the plugin `gz-sim-sensors-system`, or the computer has no graphics support (try `--render-engine ogre`).
+- **The topic is on both sides and stays empty.** The direction is the wrong way round. `ros2 topic info` shows that nobody sends.
+- **No laser data.** The world lacks the plugin `gz-sim-sensors-system`. The world `empty.sdf` that comes with Gazebo does not have it. Or the computer has no graphics support (try `--render-engine ogre`).
+- **The scan has a strange frame**, such as `my_robot/base_footprint/lidar`. Write `<gz_frame_id>laser</gz_frame_id>` into the sensor.
+- **"Entity creation successful", and nothing is there.** `create` only knows that Gazebo has received the wish. The reason is in the terminal of Gazebo, often a name that is taken.
 - **The robot falls through the floor or explodes.** A link has no `collision` or no `inertial`, or parts overlap at the start.
 - **`/clock` is not bridged.** Then all nodes with `use_sim_time` stand still.
 
