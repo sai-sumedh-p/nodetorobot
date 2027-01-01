@@ -291,10 +291,19 @@ const PARTS = {
     await p.waitForSelector('.bl-node');
     await p.press('Drive to a flag, around the boxes');
     const far = async () => Number(/Flag\s*([\d.]+) m/.exec(await p.say('.lab-read'))?.[1]);
+    // Until Kit is there, not for a fixed time: a slow computer without a graphics card needs longer.
     const from = await far();
-    await sleep(6000);
-    const then = await far();
-    check('blocks: Kit comes nearer to the flag', from > 7 && then < from - 1.5, `${from} m, then ${then} m`);
+    const began = Date.now();
+    let then = from;
+    while (then > 0.4 && Date.now() - began < 90000) {
+      await sleep(500);
+      then = await far();
+    }
+    check(
+      'blocks: Kit drives all the way to the flag',
+      from > 7 && then <= 0.4,
+      `${from} m, then ${then} m after ${((Date.now() - began) / 1000).toFixed(0)} s`,
+    );
     const plan = await p.locator('.lab-floor .floorplan').boundingBox();
     await p.mouse.click(plan.x + plan.width * 0.1, plan.y + plan.height * 0.3);
     await sleep(900);
