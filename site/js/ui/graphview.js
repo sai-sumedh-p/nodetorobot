@@ -1,3 +1,4 @@
+import { emptyView } from './view-help.js';
 // The live computation graph: nodes, topics, and a dot for every message.
 import { h, icon } from './dom.js';
 import { cmp, qosClash } from '../engine/graph.js';
@@ -45,7 +46,11 @@ export class GraphView {
       'aria-label': 'Live graph of nodes and topics',
     });
     this.canvas = h('canvas', { class: 'graph-dots', 'aria-hidden': 'true' });
-    this.empty = h('p', { class: 'graph-empty' }, 'No nodes are running. Start one and it appears here.');
+    this.empty = h(
+      'div',
+      { class: 'graph-empty' },
+      emptyView(el, 'No nodes are running. Start a node to see its topics here.'),
+    );
     el.classList.add('graph');
     el.append(this.svg, this.canvas, this.empty);
     this.off = [

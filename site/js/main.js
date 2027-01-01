@@ -48,6 +48,7 @@ const PAGES = {
   exercises: ['Exercises', () => import('./ui/exercises.js').then((m) => m.exercises)],
   exam: ['Practise for a lab exam', () => import('./ui/exam.js').then((m) => m.exam)],
   tools: ['Tools', () => import('./ui/tools.js').then((m) => m.tools)],
+  cheatsheet: ['Cheat sheets', () => import('./ui/cheatsheet.js').then((m) => m.cheatsheet)],
   reference: ['Reference', () => import('./ui/reference.js').then((m) => m.reference)],
   cheatsheet: ['Cheat sheet', () => import('./ui/cheatsheet.js').then((m) => m.cheatsheet)],
   progress: ['Your progress', () => import('./ui/progress.js').then((m) => m.progress)],
@@ -67,6 +68,8 @@ const atBench = (id, title) => [
   title,
   () =>
     import('./ui/bench.js').then((m) => async (root, rest) => {
+      if (CONFIG.classes && id === 'sandbox' && rest === 'review')
+        return (await import('./ui/class-replay.js')).replayWork(root, m.bench);
       if (CONFIG.classes && id === 'sandbox' && rest.startsWith('own/'))
         return (await import('./ui/attempt.js')).attempt(root, rest.slice(4), m.bench);
       return m.bench(root, id, null, rest);
@@ -165,6 +168,14 @@ async function show(y = 0) {
     scrollTo(0, 0);
   }
 
+  // Keep feedback visible while an asynchronous page draws or replaces its static text.
+  const waiting = h('span', { class: 'route-wait', role: 'status' });
+  const timer = setTimeout(() => {
+    if (mine !== visit) return;
+    const note = box.querySelector(':scope > .loading') || waiting;
+    if (note === waiting) view.append(waiting);
+    note.textContent = 'Opening ' + title + '…';
+  }, 650);
   try {
     const draw = await load();
     if (mine !== visit) return;
@@ -202,13 +213,16 @@ async function show(y = 0) {
     box.replaceChildren(
       message(
         'This page did not load',
-        `Something went wrong while loading it: ${e.message}`,
-        h('button', { class: 'btn big', type: 'button', onclick: () => show() }, 'Try again'),
+        'The browser could not open part of this page. Check your connection or local server, then reload the page.',
+        h('button', { class: 'btn big', type: 'button', onclick: () => location.reload() }, 'Reload page'),
         h('a', { class: 'btn big ghost', href: up }, label),
       ),
     );
     view.replaceChildren(box);
     box.hidden = false;
+  } finally {
+    clearTimeout(timer);
+    waiting.remove();
   }
 }
 

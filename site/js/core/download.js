@@ -95,3 +95,26 @@ export function sturdy(
     return new Response(body, { headers: first.headers });
   };
 }
+
+// Count bytes delivered to the reader, including cached responses. The server
+// may compress them in transit, so this isn't a network traffic measurement.
+export const mb = (bytes) => ((bytes || 0) / 1e6).toFixed(1) + ' MB';
+export function meter(update, step = 100000) {
+  let got = 0,
+    last = 0;
+  return (n) => {
+    got += n;
+    if (got - last >= step) {
+      last = got;
+      update?.(got);
+    }
+  };
+}
+
+export function runtimeLabel(name, state, bytes) {
+  if (state === 'failed') return name + ' could not load. Check the connection and run again.';
+  if (state === 'modules') return name + ' is starting…';
+  if (state === 'package') name = 'NumPy';
+  else if (state !== 'loading' && state !== 'runtime') return '';
+  return bytes ? name + ' · ' + mb(bytes) : 'Loading ' + name + '…';
+}

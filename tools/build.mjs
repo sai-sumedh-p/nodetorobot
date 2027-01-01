@@ -15,8 +15,10 @@ import { build } from 'esbuild';
 import './site/browser.mjs';
 import { allPages } from './site/pages.mjs';
 import { shell, urlOf } from './site/shell.mjs';
+import { writeSheets } from './site/sheet-pdf.mjs';
 import { weigh } from './site/weigh.mjs';
 import { CONFIG } from '../site/config.js';
+import { runtimePolicy } from './site/runtime-policy.mjs';
 
 const root = new URL('../', import.meta.url);
 const site = new URL('site/', root);
@@ -90,6 +92,7 @@ const styles = await build({
 const css = styles.outputFiles[0];
 const fingerprint = css.hash.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
 await mkdir(at('css/'), { recursive: true });
+await cp(new URL('css/sheets.css', site), at('css/sheets.css'));
 if (CONFIG.classes) await cp(new URL('css/classes.css', site), at('css/classes.css'));
 await writeFile(at(`css/site-${fingerprint}.css`), css.text);
 
@@ -138,6 +141,10 @@ function needs(modules) {
   return [...got].map(web);
 }
 
+// The original download keeps its address. Rebuild all lab editions from source.
+await writeSheets(at('files/'));
+await cp(new URL('files/ros2-cheat-sheet.pdf', site), at('files/ros2-cheat-sheet.pdf'));
+
 // ---- files that stay as they are ----
 
 for (const f of [
@@ -156,6 +163,8 @@ for (const f of [
   await cp(new URL(f, site), at(f), { recursive: true }).catch((e) => {
     if (e.code !== 'ENOENT') throw e;
   });
+if (CONFIG.runtimeBase && !CONFIG.offline)
+  await writeFile(at('_headers'), runtimePolicy(await readFile(at('_headers'), 'utf8')));
 await cp(new URL('js/py/shim.py', site), at('js/py/shim.py'));
 await cp(new URL('js/content/', site), at('js/content/'), {
   recursive: true,

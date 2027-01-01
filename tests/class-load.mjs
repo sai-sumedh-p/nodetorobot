@@ -80,6 +80,7 @@ async function run(db, count, n) {
     'migrations/001_classes',
     'migrations/002_open_classes',
     'migrations/003_assignments',
+    'migrations/004_rooms_and_copies',
   ])
     await db.exec(await readFile('supabase/' + path + '.sql', 'utf8'));
   await db.exec(invoke);

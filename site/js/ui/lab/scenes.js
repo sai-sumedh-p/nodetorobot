@@ -12,7 +12,7 @@ import { ArmHand, Picker } from '../../sim/armhand.js';
 import { Balance, Hover, Trot, attitude } from '../../sim/labbrains.js';
 import { modelFrom } from '../../sim/physics.js';
 import { asset } from '../../core/where.js';
-import { sturdy } from '../../core/download.js';
+import { meter, sturdy } from '../../core/download.js';
 
 const degrees = (x) => `${((x * 180) / Math.PI).toFixed(0)}°`;
 const say = (...text) => h('p', { class: 'lab-say' }, ...text);
@@ -23,10 +23,12 @@ const free = (ph, i) => ph.d.qpos[i];
 
 let armFiles = null;
 /** The files of the SO-101: 1.1 MB, once. */
-const loadArm = () =>
+const loadArm = (update) =>
   (armFiles ??= (async () => {
     const { openPack } = await import('../../data/pack.js');
-    const r = await sturdy((...a) => fetch(...a))(asset('vendor/robots/so101.bin.gz'));
+    const r = await sturdy((...a) => fetch(...a), { tell: meter(update) })(
+      asset('vendor/robots/so101.bin.gz'),
+    );
     const raw = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const pack = openPack(new Uint8Array(raw));
     const files = new Map();
@@ -51,8 +53,8 @@ const arm = {
   look: { yaw: 0.95, pitch: 0.42, dist: 0.92, target: [0.14, 0.09, 0.02], follow: false },
   topic: '/position_controller/commands',
   unit: 'angles in rad: shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_roll, gripper',
-  async model(mj) {
-    const files = await loadArm();
+  async model(mj, update) {
+    const files = await loadArm(update);
     return modelFrom(mj, files, 'scene.xml');
   },
   start(d) {

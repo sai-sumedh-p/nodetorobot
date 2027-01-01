@@ -242,20 +242,30 @@ function reportForm() {
         class: 'row',
         onsubmit: async (e) => {
           e.preventDefault();
-          const r = await makeReport(who.value, store.data);
-          const { save } = await import('../data/zip.js');
-          save(
-            `ros2-report-${
-              (who.value.trim() || 'me')
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/^-|-$/g, '') || 'me'
-            }.html`,
-            await reportPage(r, `${location.origin}${location.pathname}`),
-            'text/html',
-          );
-          const n = Object.keys(r.work).length;
-          say.textContent = `Saved. ${n ? `It contains your programs for ${n} ${n === 1 ? 'challenge' : 'challenges'}.` : 'It has no programs yet. They come from challenges with a medal.'} Open it once yourself before you send it.`;
+          const button = e.currentTarget.querySelector('button[type=submit]');
+          button.disabled = true;
+          say.textContent = 'Preparing your report…';
+          try {
+            const r = await makeReport(who.value, store.data);
+            const { save } = await import('../data/zip.js');
+            save(
+              `ros2-report-${
+                (who.value.trim() || 'me')
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, '-')
+                  .replace(/^-|-$/g, '') || 'me'
+              }.html`,
+              await reportPage(r, `${location.origin}${location.pathname}`),
+              'text/html',
+            );
+            const n = Object.keys(r.work).length;
+            say.textContent = `Saved. ${n ? `It contains your programs for ${n} ${n === 1 ? 'challenge' : 'challenges'}.` : 'It has no programs yet. They come from challenges with a medal.'} Open it once yourself before you send it.`;
+          } catch {
+            say.textContent =
+              'The browser could not prepare your report. Check your connection or local server and try Save my report again. You can also save your progress as a file below.';
+          } finally {
+            button.disabled = false;
+          }
         },
       },
       globalThis.isSecureContext === false &&

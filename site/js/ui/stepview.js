@@ -3,7 +3,8 @@ import { h, icon, paint, fill } from './dom.js';
 import { basename } from '../engine/vfs.js';
 
 export class StepView {
-  constructor(el, sys, { path }) {
+  constructor(el, sys, { path, openFiles }) {
+    this.filesButton = h('button', { type: 'button', class: 'mini', onclick: openFiles }, 'Open Files');
     this.el = el;
     this.sys = sys;
     this.path = path;
@@ -87,7 +88,10 @@ export class StepView {
   frame() {
     const p = this.path();
     if (!p?.endsWith('.py')) {
-      if (!this.cur) this.say('Open a Python file in Files. Then you can go through it here, line by line.');
+      if (!this.cur && this.msg.hidden) {
+        this.say('Choose a Python file to step through it line by line. ');
+        this.msg.append(this.filesButton);
+      }
       return;
     }
     if (p !== this.cur || (this.old && performance.now() - this.old > 700)) {
@@ -113,7 +117,12 @@ export class StepView {
     r.texts[p] ??= text;
     this.shown = null;
     if (!r.steps.length) {
-      this.say(r.error?.trim() || 'There is nothing to run in this file yet.');
+      this.say(
+        r.error?.trim()
+          ? r.error.trim() + ' Check the code in Files and save your changes to try again. '
+          : 'This file has no steps yet. Add a line such as print(42) in Files. ',
+      );
+      this.msg.append(this.filesButton);
       this.draw(p, 0);
       this.vars.replaceChildren();
       this.out.textContent = '';

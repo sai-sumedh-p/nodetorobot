@@ -10,6 +10,24 @@ import { CHALLENGE_IDS } from '../site/js/content/challenges.js';
 import { KIND_IDS } from '../site/js/content/drills.js';
 import { nameAt } from '../site/js/core/routes.js';
 
+// Static generation uses a DOM without a GPU. It must never try to allocate a renderer.
+{
+  const { studio } = await import('../site/js/kit/studio.js');
+  let attempted = false;
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  try {
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      get() {
+        attempted = true;
+      },
+    });
+    if (studio() !== null || attempted) throw new Error('Static build attempted WebGL');
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'document', before);
+    else delete globalThis.document;
+  }
+}
 let bad = 0;
 const fail = (t) => {
   bad++;

@@ -18,7 +18,6 @@ const sessions = new Map();
 const refresh = new Map();
 const secrets = new Map();
 const grants = [];
-let life = 3600;
 let down = false;
 let n = 0;
 const uid = (mail) => {
@@ -35,7 +34,7 @@ const uid = (mail) => {
   return users.get(mail);
 };
 const b64 = (x) => Buffer.from(JSON.stringify(x)).toString('base64url');
-const session = (user) => {
+const session = (user, life = 3600) => {
   const exp = Math.floor(Date.now() / 1000) + life;
   const access_token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, exp, n: ++n })}.sig`;
   const refresh_token = `r${++n}`;
@@ -266,7 +265,11 @@ async function device({ url: at, box, search = '', path = '/', hash = '', tab = 
         await account.start();
         await wait(() => account.synced || account.error, a[0] || 3000);
       } else if (what === 'join' || what === 'enter' || what === 'rescue') {
-        out.key = await account[what](...a);
+        if (what !== 'enter') {
+          out.key = await account[what](...a);
+          if (!out.key || account.user) throw Error('Expected a rescue key before sign-in');
+        }
+        await account.enter(a[0], what === 'rescue' ? a[2] : a[1]);
         await wait(() => account.synced || account.error);
       } else if (what === 'oauth') await account.signIn(a[0]);
       else if (what === 'sync') {
@@ -409,16 +412,23 @@ check(
   bo.data,
 );
 check("the second person's progress was saved at sign-out", levels(row(B)) === 'b1', levels(row(B)));
-life = 1;
+// Begin with a genuinely expired session. A replacement has its normal lifetime,
+// so a slow test machine cannot expire it between refresh and the progress write.
+const expired = session(users.get(addressOf(B)), -1);
+const grantsBefore = grants.length;
 const short = await run({
-  script: [['enter', B, 'good-password'], ['sleep', 1300], ['finish', 'b2', true], ['sync']],
+  box: { 'nodetorobot.auth': JSON.stringify(expired) },
+  script: [['start'], ['finish', 'b2', true], ['sync']],
 });
 check(
   'an expired key is renewed',
-  short.synced && !short.errors.length && grants.includes('refresh_token') && levels(row(B)) === 'b1 b2',
+  short.synced &&
+    !short.errors.length &&
+    grants.slice(grantsBefore).includes('refresh_token') &&
+    JSON.parse(short.box['nodetorobot.auth']).expires_at > Date.now() / 1000 &&
+    levels(row(B)) === 'b1 b2',
   short,
 );
-life = 3600;
 down = true;
 const off = await run({ box: one.box, script: [['start', 1200], ['finish', 'a2', true], ['sync']] });
 down = false;

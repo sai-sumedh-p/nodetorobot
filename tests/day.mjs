@@ -185,6 +185,12 @@ const jobs = {
   },
   async teach() {
     const p = await visitor(null);
+    if (['localhost', '127.0.0.1'].includes(new URL(home).hostname))
+      await p
+        .context()
+        .route('**/*', (r) =>
+          new URL(r.request().url()).origin === new URL(home).origin ? r.continue() : r.abort(),
+        );
     await p.goto(`${home}/teachers#lecture`);
     await p.waitForSelector('.teach-lecture li');
     // The text is there at once. The buttons work when the living page has taken its place.
@@ -194,12 +200,16 @@ const jobs = {
     });
     const links = await p.locator('.teach-lecture a.btn').evaluateAll((l) => l.map((a) => a.href));
     check('teachers: five things for a lecture', links.length === 5);
-    check('teachers: the builder is closed', !(await p.locator('#builder').evaluate((e) => e.open)));
+    check('teachers: the builder is closed', !(await p.locator('#builder').count()));
+    await p.locator('.teach-back').click();
+    await p.locator('.teach-index a').filter({ hasText: 'Ready-made courses' }).click();
     await p.getByRole('button', { name: 'Change it' }).nth(1).click();
+    await p.locator('.tb-part').first().waitFor();
     check(
       'teachers: and opens with a course',
-      (await p.locator('#builder').evaluate((e) => e.open)) && (await p.locator('.tb-part').count()) > 5,
+      (await p.locator('#builder').isVisible()) && (await p.locator('.tb-part').count()) > 5,
     );
+    await p.goBack();
     await p.getByRole('button', { name: 'Look at it' }).nth(1).click();
     await p.waitForSelector('.course-part');
     check(

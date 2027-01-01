@@ -106,12 +106,13 @@
   box-shadow: inset 0 0 0 2px var(--line);
 }
 .py-chip {
+  max-width: min(48vw, 26rem);
   font-size: 14.5px;
   font-weight: 650;
   background: color-mix(in srgb, var(--run-ink) 15%, transparent);
   padding: 5px 12px;
-  border-radius: 99px;
-  white-space: nowrap;
+  border-radius: 12px;
+  white-space: normal;
 }
 .bench-tools {
   display: flex;
@@ -255,12 +256,13 @@
     padding: 4px 8px;
     font-size: 13px;
   }
+  .bench-bar:has(.py-chip:not([hidden])) {
+    flex-wrap: wrap;
+  }
   .bench .py-chip:not([hidden]) {
-    position: absolute;
-    z-index: 7;
-    top: 100px;
-    left: 0;
-    background: var(--run);
+    order: 1;
+    flex: 1 0 100%;
+    text-align: center;
     max-width: 100%;
     white-space: normal;
   }
@@ -824,7 +826,15 @@ ul.tree {
   font-size: 14.5px;
   max-width: 230px;
 }
+.plot-box > .view-guide {
+  position: absolute;
+  inset: 0;
+  height: fit-content;
+  max-height: 100%;
+  overflow: auto;
+}
 .plot-box {
+  position: relative;
   flex: 1;
   min-height: 0;
 }
@@ -2796,11 +2806,6 @@ dialog.sheet.versions {
   margin-top: 12px;
 }
 @media (max-width: 560px) {
-  /* While Python is loading, the note about it needs the room of the title. */
-  .bench-bar:has(.py-chip:not([hidden])) .bench-title,
-  .bench-bar .py-chip:not([hidden]) + .timer {
-    display: none;
-  }
   .py-chip {
     min-width: 0;
     padding: 5px 10px;

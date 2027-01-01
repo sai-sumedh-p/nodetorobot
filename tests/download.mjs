@@ -2,13 +2,27 @@
 // Large files over a weak line: breaks, silence and faults of the server.
 import { createServer } from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
-import { LOST, sturdy } from '../site/js/core/download.js';
+import { LOST, mb, meter, runtimeLabel, sturdy } from '../site/js/core/download.js';
 
 let bad = 0;
 const check = (name, ok, more = '') => {
   if (!ok) bad++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${more ? `   ${more}` : ''}`);
 };
+const samples = [];
+const count = meter((n) => samples.push(n));
+for (const n of [20000, 80000, 70500, 1000000]) count(n);
+check(
+  'meter accumulates small chunks without counting a second time',
+  String(samples) === '100000,1170500' && mb(samples[1]) === '1.2 MB',
+);
+check(
+  'startup, optional package, ready and failure labels',
+  runtimeLabel('Python', 'loading', 0) === 'Loading Python…' &&
+    runtimeLabel('Python', 'package', 5000000) === 'NumPy · 5.0 MB' &&
+    !runtimeLabel('C++', 'ready', 5000000) &&
+    runtimeLabel('C++', 'failed').includes('run again'),
+);
 const file = Uint8Array.from({ length: 400000 }, (_, i) => (i * 31 + (i >> 8)) & 255);
 const same = (a) => a.length === file.length && a.every((x, i) => x === file[i]);
 let hits = 0;

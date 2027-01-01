@@ -5,7 +5,7 @@ import { LEVELS } from '../engine/graph.js';
 import { bagsOf } from '../engine/cli2.js';
 import { makeLifecycle } from '../engine/packages.js';
 import { Lockstep } from '../engine/sched.js';
-import { LOST } from '../core/download.js';
+import { LOST, mb } from '../core/download.js';
 import { asset } from '../core/where.js';
 import { notFound, startOf } from '../engine/startscript.js';
 import { imports } from './host.js';
@@ -47,6 +47,7 @@ export class WorkerLink {
   }
 
   begin() {
+    this.bytes = 0;
     this.set('loading', 0);
     return new Promise((resolve, reject) => {
       this.w = new Worker(asset('js/py/worker.js'), { type: 'module' });
@@ -58,7 +59,10 @@ export class WorkerLink {
             this.version = m.ready;
             this.set('ready');
             resolve();
+          } else if (m.packageBytes !== undefined) {
+            this.onState?.(m.packageBytes ? 'package' : this.state, this.part, m.packageBytes);
           } else if (m.progress) {
+            this.bytes = m.bytes;
             if (this.state !== 'modules') this.set(this.state, m.progress);
           } else if (m.stage) this.set(m.stage, this.part);
           else if (m.ops) this.onOps?.(m.ops, m.ep);
@@ -86,7 +90,7 @@ export class WorkerLink {
   set(s, x) {
     this.state = s;
     this.part = x;
-    this.onState?.(s, x);
+    this.onState?.(s, x, this.bytes);
   }
   send(m) {
     if (m.t !== 'speed') this.step.ask();
@@ -212,10 +216,7 @@ export class PyClient {
     while (!done) {
       await (p ? p.wait(sched.sleep(50)) : sched.sleep(50));
       if (p && !done && performance.now() - t0 > 5000) {
-        const s =
-          this.link.state === 'modules'
-            ? 'Starting it'
-            : `Loading it, once: ${Math.round((this.link.part || 0) * 100)} %`;
+        const s = this.link.state === 'modules' ? 'Starting it' : `Loading Python · ${mb(this.link.bytes)}`;
         if (s !== line) {
           p.err(`\r\x1b[2K\x1b[2m[lab] ${s}\x1b[0m`);
           line = s;
@@ -225,7 +226,9 @@ export class PyClient {
     if (line) p.err('\r\x1b[2K');
     await boot;
     if (failed) {
-      p?.err(`[lab] Python could not start: ${failed.message}\n`);
+      p?.err(
+        `[lab] Python could not start: ${failed.message}. Check your connection or local server and run again.\n`,
+      );
       return false;
     }
     this.synced.clear();

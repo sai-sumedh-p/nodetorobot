@@ -128,7 +128,7 @@ export function accountBox() {
                 onclick: () =>
                   dialog(
                     'Delete your account?',
-                    'Your account and the progress that is kept in it will be deleted on the server at once. This cannot be undone. The progress in this browser stays.',
+                    'This permanently deletes your account and its saved progress. Your class drafts and unsent results will be removed from this browser. Your personal progress here stays.',
                     [
                       'Delete my account',
                       () =>
@@ -194,15 +194,21 @@ export function fileBox() {
       input.value = '';
       if (!f) return;
       try {
+        say.classList.remove('keep-err');
+        say.textContent = 'Reading your progress…';
         const x = fromFile(await f.text());
         const old = store.fitted().size;
         store.take(x.progress);
         const n = store.takeFiles(x.files, also.checked);
         const now = store.fitted().size;
-        say.textContent = `Loaded. You now have ${now} ${now === 1 ? 'level' : 'levels'}${now > old ? `, ${now - old} of them new here` : ''}${n ? `, and files of ${n} ${n === 1 ? 'level' : 'levels'} or the sandbox` : ''}.`;
+        say.textContent = `Loaded. You now have ${now} ${now === 1 ? 'level' : 'levels'}${now > old ? `, ${now - old} of them new here` : ''}${n ? `, and files of ${n} ${n === 1 ? 'level' : 'levels'} or the simulator` : ''}.`;
         say.classList.remove('keep-err');
       } catch (e) {
-        say.textContent = e.message;
+        say.textContent =
+          e.message +
+          (e.message.includes('newer version')
+            ? ' Open the file on the newer site.'
+            : ' Choose the JSON from “Save to a file” on Your progress.');
         say.classList.add('keep-err');
       }
     },
@@ -225,12 +231,21 @@ export function fileBox() {
           type: 'button',
           class: 'btn',
           onclick: async () => {
-            const { save } = await import('../data/zip.js');
-            save(
-              `nodetorobot-progress-${day()}.json`,
-              toFile(store.data, store.data.files),
-              'application/json',
-            );
+            say.classList.remove('keep-err');
+            say.textContent = 'Preparing your progress file…';
+            try {
+              const { save } = await import('../data/zip.js');
+              save(
+                `nodetorobot-progress-${day()}.json`,
+                toFile(store.data, store.data.files),
+                'application/json',
+              );
+              say.textContent = 'Check your browser’s downloads for the progress file.';
+            } catch {
+              say.classList.add('keep-err');
+              say.textContent =
+                'The browser could not prepare your file. Check your connection or local server, then choose Save to a file again.';
+            }
           },
         },
         icon('save', 18),

@@ -139,6 +139,12 @@ export async function privacy(root) {
           'When you open a task from Today, your teacher sees when work reaches us, completion, active minutes, hints and tries. Solve tasks also send files, commands and any written answer from that task. Your teacher can mark an answer or ask for a revision. Drafts may stay in this browser. On a shared computer, use a separate browser profile and remove it when all work has been sent. Keep secrets out of your work. Results come from your browser. Important marks need work done in the room.',
         ),
         p(
+          'Your teacher can compare programs, see short completion times and replay submitted work in the simulator. These are clues for a conversation. They cannot prove who did the work.',
+        ),
+        p(
+          'If your teacher starts a room check, we keep your check-in and a count of attempts for the current number. The projector shows a total without names. Stopping the check deletes these records. Expired checks are removed at cleanup.',
+        ),
+        p(
           'If the connection drops, results wait in this browser. Sign back in with the same account to send them. Check Today before clearing this browser. On a shared computer, sign out and delete local work after sending it.',
         ),
         p(

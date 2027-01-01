@@ -2,7 +2,6 @@
 import { $, copy, fill, h, icon, toast } from './dom.js';
 import { account, lastWay, ways, words } from '../core/account.js';
 import { save } from '../data/zip.js';
-import { store } from '../core/store.js';
 
 const NAME = '[A-Za-z][A-Za-z0-9_\\-]{2,19}';
 // The signs as their owners want them to be shown:
@@ -19,7 +18,7 @@ const PROVIDERS = {
 };
 
 /** Buttons such as "Continue with GitHub", for the ones that are switched on. */
-export const providerButtons = (fail) =>
+export const providerButtons = (fail, start = (p) => account.signIn(p)) =>
   ways.providers.map((p) => {
     const [name, sign] = PROVIDERS[p];
     const button = h(
@@ -30,7 +29,7 @@ export const providerButtons = (fail) =>
         onclick: async () => {
           button.disabled = true; // it takes a moment until the other page is there
           try {
-            await account.signIn(p);
+            await start(p);
           } catch (e) {
             fail(e);
             button.disabled = false;
@@ -48,7 +47,7 @@ export const providerButtons = (fail) =>
  * Opens the dialog. view: 'in' (sign in), 'join' (new account) or 'rescue'
  * (forgotten password).
  */
-export function signIn(view = 'in', classLink) {
+export function signIn(view = 'in', classLink, joiningClass = false) {
   if ($('dialog.signin')) return;
   const dialog = h('dialog', { class: 'sheet signin', 'aria-labelledby': 'si-title' });
   const close = h(
@@ -58,6 +57,20 @@ export function signIn(view = 'in', classLink) {
   );
   let keep = false; // while the rescue key is shown, only the button closes the dialog
   const error = h('p', { class: 'si-error', role: 'alert', hidden: true });
+  const status = h('p', { role: 'status', hidden: true });
+  async function waitForClass() {
+    if (joiningClass) {
+      status.hidden = false;
+      status.textContent = 'Signing in your class a few at a time. Please wait a few seconds.';
+      await new Promise((resolve) => setTimeout(resolve, 1000 + Math.random() * 2500));
+    }
+    status.hidden = false;
+    status.textContent = 'Signing in…';
+  }
+  async function enter(name, password) {
+    await waitForClass();
+    await account.enter(name, password);
+  }
   const fail = (e) => {
     error.textContent = words(e);
     error.hidden = false;
@@ -126,7 +139,12 @@ export function signIn(view = 'in', classLink) {
         class: 'si-form',
         onsubmit: async (e) => {
           e.preventDefault();
+          if (keep) return;
           const f = new FormData(e.target);
+          // Do not dismiss or switch forms while a one-time key is on its way.
+          keep = true;
+          const controls = dialog.querySelectorAll('button,input');
+          controls.forEach((control) => (control.disabled = true));
           const get = (k) => String(f.get(k) ?? '');
           error.hidden = true;
           button.disabled = true;
@@ -136,12 +154,17 @@ export function signIn(view = 'in', classLink) {
           } catch (x) {
             fail(x);
           } finally {
-            button.disabled = false;
-            button.textContent = label;
+            if (dialog.contains(button)) {
+              keep = false;
+              status.hidden = true;
+              controls.forEach((control) => (control.disabled = false));
+              button.textContent = label;
+            }
           }
         },
       },
       fields,
+      status,
       error,
       button,
     );
@@ -160,7 +183,7 @@ export function signIn(view = 'in', classLink) {
       providers(),
       ways.names &&
         form([nameField(), passwordField('Password')], 'Sign in', async (get) => {
-          await account.enter(get('username'), get('password'));
+          await enter(get('username'), get('password'));
           done(`Welcome back, ${account.user?.name || get('username')}`);
         }),
       ways.names && h('p', { class: 'si-foot' }, 'New here? ', link('Create an account', 'join')),
@@ -181,7 +204,8 @@ export function signIn(view = 'in', classLink) {
         'Create my account',
         async (get) => {
           const name = get('username').trim();
-          showKey(name, await account.join(name, get('password'), classLink), true);
+          const password = get('password');
+          showKey(name, await account.join(name, password, classLink), true, password);
         },
       ),
       h('p', { class: 'si-foot' }, 'Do you have one already? ', link('Sign in', 'in')),
@@ -204,14 +228,30 @@ export function signIn(view = 'in', classLink) {
         'Set the new password',
         async (get) => {
           const name = get('username').trim();
-          showKey(name, await account.rescue(name, get('key'), get('password')), false);
+          const password = get('password');
+          showKey(name, await account.rescue(name, get('key'), password), false, password);
         },
       ),
       h('p', { class: 'si-foot' }, link('Back', 'in')),
     ],
   };
   const providers = () => {
-    const list = providerButtons(fail);
+    const list = providerButtons(fail, async (provider) => {
+      if (!joiningClass) return account.signIn(provider);
+      if (keep) return;
+      keep = true;
+      const controls = dialog.querySelectorAll('button,input');
+      controls.forEach((control) => (control.disabled = true));
+      error.hidden = true;
+      try {
+        await waitForClass();
+        await account.signIn(provider);
+      } finally {
+        keep = false;
+        status.hidden = true;
+        controls.forEach((control) => (control.disabled = false));
+      }
+    });
     return (
       list.length > 0 &&
       h('div', { class: 'si-providers' }, list, ways.names && h('span', { class: 'si-or' }, 'or'))
@@ -221,20 +261,38 @@ export function signIn(view = 'in', classLink) {
   function draw(to) {
     error.hidden = true;
     fill(dialog, close, VIEWS[to]());
+    if (!dialog.contains(status)) dialog.append(status, error);
     dialog.querySelector('.si-way, input')?.focus();
   }
 
   /** The only moment in which somebody can see the rescue key. */
-  function showKey(name, key, isNew) {
+  function showKey(name, key, isNew, password) {
     const text = `NodeToRobot\nUser name: ${name}\nRescue key: ${key}\n\nWith this key you can set a new password. It works once.\n`;
     keep = true;
-    const finish = () => {
-      dialog.close();
-      toast(isNew ? `Welcome, ${name}` : 'Your new password works', 'good');
+    const finish = async (event) => {
+      event.currentTarget.disabled = true;
+      try {
+        await enter(name, password);
+        done(isNew ? `Welcome, ${name}` : 'Your new password works');
+      } catch (e) {
+        // The account change succeeded. Retry only the login, never the change.
+        keep = false;
+        close.disabled = false;
+        status.hidden = true;
+        draw('in');
+        dialog.querySelector('input[name=username]').value = name;
+        dialog.querySelector('input[name=password]').focus();
+        error.textContent =
+          (isNew ? 'Your account was created.' : 'Your password was changed.') +
+          ' Sign-in did not finish. ' +
+          words(e) +
+          ' Sign in with your new password.';
+        error.hidden = false;
+      }
     };
     fill(
       dialog,
-      h('h2', { id: 'si-title' }, isNew ? `Welcome, ${name}` : 'Your new password works'),
+      h('h2', { id: 'si-title' }, isNew ? `Account created for ${name}` : 'Your password was changed'),
       h(
         'p',
         {},
@@ -258,10 +316,10 @@ export function signIn(view = 'in', classLink) {
           'Save it as a file',
         ),
       ),
-      h('button', { type: 'button', class: 'btn big run', onclick: finish }, 'I have kept it'),
-      store.fitted().size > 0 &&
-        h('p', { class: 'fine' }, 'The progress that was in this browser is now in your account.'),
+      status,
+      h('button', { type: 'button', class: 'btn big run', onclick: finish }, 'I have kept it. Sign in'),
     );
+    dialog.querySelector('button').focus();
   }
 
   dialog.addEventListener('close', () => dialog.remove());

@@ -1,9 +1,11 @@
+import { connectTerminal } from './view-help.js';
 // The workbench: lesson on one side, robot, graph, code and terminals on the other.
-import { $, copy, h, icon, inline, md, paint, sound, toast, fill } from './dom.js';
+import { clearSearch, $, copy, h, icon, inline, md, paint, sound, toast, fill } from './dom.js';
 import { createMachine } from '../engine/index.js';
 import '../sim/index.js';
 import { PyClient } from '../py/client.js';
 import { CppClient } from '../cpp/client.js';
+import { runtimeLabel } from '../core/download.js';
 import { cplusplus as cpp, python as link } from '../core/links.js';
 import { handoff } from '../core/notes.js';
 import { Session } from '../core/session.js';
@@ -253,8 +255,10 @@ class Bench {
       this.el.querySelector('.bench-bar').after(tip);
       store.set('benchHint', true);
     }
-    link.onState = (s, x) => this.loading('py', s, x);
-    cpp.onState = (s, x) => this.loading('cpp', s, x);
+    link.onState = (s, x, bytes) => this.loading('Python', s, bytes);
+    cpp.onState = (s, x, bytes) => this.loading('C++', s, bytes);
+    link.onState(link.state, link.part, link.bytes);
+    cpp.onState(cpp.state, 0, cpp.bytes);
     this.ro = new ResizeObserver(() => this.fitViews());
     this.ro.observe(this.panes);
     await this.begin(saved);
@@ -407,7 +411,7 @@ class Bench {
               : `level_${code(this.id).replace('.', '_')}`,
     });
     if (!files) {
-      toast('There is no package yet');
+      toast('There is no package to download. Create one with ros2 pkg create, then try again.');
       return;
     }
     const { save, zip } = await import('../data/zip.js');
@@ -475,10 +479,12 @@ class Bench {
     handoff.recording = null;
     const { importRecording } = await import('../data/bagfile.js');
     const { saveBag } = await import('../engine/cli2.js');
-    const dir = `${this.sys.fs.home}/${rec.name.replace(/\.(mcap|db3)$/, '').replace(/\W+/g, '_')}`;
-    if (this.sys.fs.exists(dir)) this.sys.fs.rm(dir, { recursive: true });
+    const name = rec.name.replace(/\.(mcap|db3)$/, '').replace(/\W+/g, '_') || 'recording';
+    const base = this.sys.fs.home + '/' + name;
+    let dir = base;
+    for (let n = 2; this.sys.fs.exists(dir); n++) dir = base + '_' + n;
     saveBag(this.sys, this.sys.fs, dir, importRecording(this.sys, rec));
-    toast('Your recording is here. Play it with ros2 bag play.');
+    toast('Playing your recording from ~/' + dir.split('/').pop());
     this.runIn(1, `ros2 bag play ~/${dir.split('/').pop()} --clock`);
   }
 
@@ -536,15 +542,26 @@ class Bench {
     const files = this.sys.fs.export();
     for (const k of Object.keys(files))
       if (
-        /\/(build|log|\.ros)\//.test(k) ||
-        k.endsWith('.mcap') ||
+        (!this.sandbox && (/\/(build|log|\.ros)\//.test(k) || k.endsWith('.mcap'))) ||
         (this.mode === 'level' && k.includes('/install/'))
       )
         delete files[k];
     const drafts = this.views.get('files')?.view.models.get(this.sys.fs)?.recovery() || [];
-    const key = JSON.stringify([files, drafts]);
+    let key = JSON.stringify([files, drafts]);
+    // Prefer the learner's source if generated files put a workspace over the limit.
+    let partial = false;
+    if (this.sandbox && key.length > 900000) {
+      for (const k of Object.keys(files)) {
+        if (/\/(build|log|\.ros)\//.test(k) || k.endsWith('.mcap')) {
+          delete files[k];
+          partial = true;
+        }
+      }
+      key = JSON.stringify([files, drafts]);
+    }
     const at = this.strict ? 'exam' : this.S.at;
-    if (key === this.lastSave && this.lastAt === at) return;
+    if (key === this.lastSave && this.lastAt === at && this.partialSave === partial && !this.saveFailed)
+      return;
     if (!(this.S.at || this.sandbox || this.def.custom || this.touched || this.paper || drafts.length))
       return;
     if (
@@ -556,10 +573,18 @@ class Bench {
         ...(this.paper && { paper: this.paper }),
       })
     ) {
+      this.saveFailed = true;
+      this.storageWarning.textContent =
+        'Browser storage is full or unavailable. Download your files before leaving.';
       this.storageWarning.hidden = false;
       return;
     }
-    this.storageWarning.hidden = true;
+    this.saveFailed = false;
+    this.partialSave = partial;
+    this.storageWarning.hidden = !partial;
+    if (partial)
+      this.storageWarning.textContent =
+        'Workspace too large. Download build, log, .ros and recording files before leaving. They will not reload.';
     this.lastSave = key;
     this.lastAt = at;
   }
@@ -769,20 +794,8 @@ class Bench {
     d.showModal();
   }
   // Says in the bar what is still on its way: Python, or the C++ compiler.
-  loading(what, s, x) {
-    const pct = (v) => `${Math.round(Math.min(1, v || 0) * 100)} %`;
-    const starts = matchMedia('(max-width: 560px)').matches ? 'Python …' : 'Python is starting';
-    const t =
-      what === 'py'
-        ? x > 0.995 && s !== 'failed' && s !== 'ready' && s !== 'off'
-          ? starts
-          : {
-              loading: `Python ${pct(x)}`,
-              runtime: `Python ${pct(x)}`,
-              modules: starts,
-              failed: 'Python could not load',
-            }[s]
-        : { loading: `C++ compiler ${pct(x)}`, failed: 'The C++ compiler could not load' }[s];
+  loading(what, s, bytes) {
+    const t = runtimeLabel(what, s, bytes);
     const w = (this.waits ??= {});
     if (t) w[what] = t;
     else delete w[what];
@@ -829,6 +842,26 @@ class Bench {
   make(name) {
     const el = h('div', { class: `view v-${name}`, role: 'region', 'aria-label': VIEWS[name][0] });
     this.panes.append(el);
+    if (name === 'robot' && this.sandbox && !this.def.made)
+      connectTerminal(
+        el,
+        () => {
+          this.panel(true);
+          const search = this.lesson.querySelector('.sample-search');
+          if (search) {
+            search.value = 'turtlesim_node';
+            search.dispatchEvent(new Event('input'));
+            search.focus();
+          }
+        },
+        'Find the turtle in Samples',
+      );
+    else
+      connectTerminal(el, () => {
+        if (this.large) this.zoom(null);
+        this.pane('term');
+        this.terms.get(this.active)?.ui?.focus();
+      });
     const { sys } = this;
     const o = this.def.stage || {};
     const view =
@@ -850,6 +883,7 @@ class Bench {
                   ? new MORE[name](el, sys, {
                       tty: () => this.active || this.S.ttys[0],
                       path: () => this.views.get('files')?.view.open,
+                      openFiles: () => this.show('files', true),
                     })
                   : new Files(el, sys, {
                       drafts: this.drafts,
@@ -1397,11 +1431,17 @@ class Bench {
       const none = h(
         'p',
         { class: 'fine', hidden: true, role: 'status' },
-        'No samples match. Try a command like ros2 run.',
+        'No samples match. Try a command like ros2 run. ',
+        clearSearch(search),
       );
       const maker = def.made ? this.made(def.made) : this.offerMaker();
       if (!def.made) head.replaceChildren(h('h1', {}, 'Samples'));
-      L.append(search, none, ...(def.made ? [maker, recipes] : [recipes, maker]));
+      L.append(
+        h('a', { href: '#cheatsheet', class: 'mini' }, icon('file', 17), 'Cheat sheets'),
+        search,
+        none,
+        ...(def.made ? [maker, recipes] : [recipes, maker]),
+      );
       search.oninput = () => {
         const q = search.value.toLowerCase().trim();
         let group,
@@ -2570,7 +2610,11 @@ class Bench {
       if (this.closed || this.S !== session) return;
       await this.runIn(x.t, x.c, x);
     };
-    this.sampleQueue = (this.sampleQueue || Promise.resolve()).then(run).catch((e) => toast(e.message));
+    this.sampleQueue = (this.sampleQueue || Promise.resolve())
+      .then(run)
+      .catch((e) =>
+        toast('This sample stopped. ' + e.message + ' Check the terminal before running it again.'),
+      );
   }
   recipes() {
     const one = (r) =>

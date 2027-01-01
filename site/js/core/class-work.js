@@ -14,6 +14,10 @@ export function pending() {
     .map(read)
     .filter(Boolean);
 }
+export function draftKeys(owner, data) {
+  const suffix = [data.mid, data.sid, data.item.slice('solve/'.length)].join('.');
+  return ['nodetorobot.draft.' + owner + '.' + suffix, 'nodetorobot.own.' + suffix];
+}
 let timer, sending;
 const schedule = (delay = 800 + Math.random() * 1900) => {
   if (!timer)
@@ -38,8 +42,16 @@ export function flush() {
       batch.forEach((r, i) => {
         const k = keys[i];
         if (localStorage.getItem(k) !== JSON.stringify(r)) return;
-        if (status[i] === 'saved') localStorage.removeItem(k);
-        else {
+        if (status[i] === 'saved') {
+          localStorage.removeItem(k);
+          if (r.done && r.item.startsWith('solve/own-')) {
+            for (const draft of draftKeys(owner, r)) {
+              localStorage.removeItem(draft + '.words');
+              // A teacher may return written work for revision.
+              if (!r.answer) localStorage.removeItem(draft);
+            }
+          }
+        } else {
           localStorage.setItem(k, JSON.stringify({ ...r, error: status[i] || 'No confirmation' }));
           toast('Class work not saved. ' + status[i] + '. See Today for your copy.');
         }
@@ -54,6 +66,15 @@ export function flush() {
       sending = null;
     });
   return sending;
+}
+// A teacher can start a room check while a student is working offline.
+export function retryRoom(mid, sid) {
+  for (const job of pending()) {
+    if (job.mid !== mid || job.sid !== sid || job.error !== 'Room check required') continue;
+    delete job.error;
+    localStorage.setItem(storageKey(job), JSON.stringify(job));
+    schedule();
+  }
 }
 export function forget(entry) {
   localStorage.removeItem(storageKey(entry));
@@ -101,8 +122,9 @@ export async function startAssignment(m, s, item, route, journey, replace = fals
   go('#' + route);
 }
 function evidence(data, S) {
-  const files = Object.entries(workFiles(S.sys.fs)).filter(([path]) =>
-    /\.(py|cpp|hpp|h|c|msg|srv|action|xml|yaml|urdf|xacro|launch|md|txt)$/.test(path),
+  const own = data.item.startsWith('solve/own-');
+  const files = Object.entries(workFiles(S.sys.fs, { sizeLimit: !own })).filter(([path]) =>
+    /\.(py|cpp|hpp|h|c|msg|srv|action|xml|ya?ml|urdf|xacro|launch|md|txt)$/.test(path),
   );
   const commands = S.ttys
     .flatMap((t) => t.log)
@@ -114,10 +136,16 @@ function evidence(data, S) {
   const source = files.map(([p, v]) => '# ' + p + '\n' + (typeof v === 'string' ? v : v.d)).join('\n\n');
   const bytes = (x) => enc.encode(x).length;
   const budget = 20000 - bytes(data.answer || '');
+  if (own && bytes(source) + 2 > budget)
+    return (
+      'Your files and answer exceed the 20 kB limit by ' +
+      (bytes(source) + 2 - budget) +
+      ' bytes. Download large files in Files, then shorten or remove them and try again. Nothing was sent.'
+    );
   let shortened = commands.length > 80;
   while (
     lines.length &&
-    bytes(JSON.stringify(lines)) > Math.min(6000, Math.max(512, budget - bytes(source)))
+    bytes(JSON.stringify(lines)) > Math.min(6000, Math.max(own ? 2 : 512, budget - bytes(source)))
   ) {
     lines.shift();
     shortened = true;
@@ -131,12 +159,19 @@ function evidence(data, S) {
   data.source_text = text;
   data.lines = lines;
   if (shortened)
-    toast('The hand-in reached its limit. Only part of your program or commands fits. Keep a local copy.');
+    toast(
+      own
+        ? 'Only the most recent commands that fit were included. Your full program is included.'
+        : 'The hand-in reached its limit. Only part of your program or commands fits. Keep a local copy.',
+    );
 }
 export async function track(route, box) {
   const task = JSON.parse(sessionStorage.getItem(slot) || 'null');
   if (!task) return;
-  if (task.route !== route && (route.split('/')[0] !== 'sandbox' || route.startsWith('sandbox/own/'))) {
+  if (
+    task.route !== route &&
+    (route.split('/')[0] !== 'sandbox' || route.startsWith('sandbox/own/') || route === 'sandbox/review')
+  ) {
     sessionStorage.removeItem(slot);
     return;
   }
@@ -262,7 +297,10 @@ export async function track(route, box) {
     removeEventListener('class-sent', paint);
     observer.disconnect();
     banner.remove();
-    if (bench) bench.classFinish = null;
+    if (bench) {
+      bench.classFinish = null;
+      bench.queueAssignment = null;
+    }
     const current = JSON.parse(sessionStorage.getItem(slot) || 'null');
     if (
       current?.route === task.route &&
@@ -276,6 +314,42 @@ export async function track(route, box) {
     banner.insertBefore(h('a', { href: '#' + task.route }, 'Resume task'), forward);
     return cleanup;
   }
+  // A custom exercise must still be editable if its final hand-in cannot be stored.
+  // Commit the tab snapshot first. Only the durable outbox can trigger a network send.
+  if (bench && data.item.startsWith('solve/own-'))
+    bench.queueAssignment = (S) => {
+      if (account.user?.id !== task.owner || S !== bench.S || data.done)
+        return 'Reopen this task from My class.';
+      const result = { ...data, done: true };
+      if (S.shortAnswer) result.answer = S.shortAnswer;
+      const tooLarge = evidence(result, S);
+      if (tooLarge) return tooLarge;
+      try {
+        const current = read(key);
+        const previous = sessionStorage.getItem(slot);
+        const snapshot = JSON.parse(previous);
+        if (
+          current?.error ||
+          current?.done ||
+          snapshot?.owner !== task.owner ||
+          storageKey(snapshot.data) !== key
+        )
+          return 'This attempt changed. Check My class before sending again.';
+        sessionStorage.setItem(slot, JSON.stringify({ ...task, data: result }));
+        try {
+          localStorage.setItem(key, JSON.stringify(result));
+        } catch (error) {
+          sessionStorage.setItem(slot, previous);
+          throw error;
+        }
+      } catch {
+        return 'Could not save your hand-in. Keep this page open, free browser space and try again.';
+      }
+      Object.assign(data, result);
+      schedule();
+      paint();
+      return '';
+    };
   function update() {
     if (account.user?.id !== task.owner) return;
     const current = read(key);

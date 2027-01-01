@@ -148,8 +148,9 @@ export function simulatorButton(get) {
       if (sys.beforeCommand && !(await sys.beforeCommand())) return;
       const fs = terms[0].shell.fs;
       const files = fs.export();
-      for (const path in files)
-        if (/\/(?:build|install|log|\.git|\.ros)\/|\/\.bashrc$|\.mcap$/.test(path)) delete files[path];
+      // Include build output, Git history and recordings. Never activate an imported startup file.
+      const startup = fs.home + '/.bashrc';
+      if (files[startup] === fs.defaultStartup) delete files[startup];
       const programs = terms
         .filter((t) => t.shell.fs.root === fs.root && t.busy && t.current)
         .map((t) => ({ line: t.current.line, cwd: t.shell.cwd }));
@@ -169,23 +170,33 @@ export async function receiveDemo(bench) {
   let dest = fs.home;
   const entries = Object.entries(files);
   const conflicts = entries.filter(([path, v]) => {
+    if (path === home + '/.bashrc') return true;
     const parts = path.split('/');
     while (parts.length > 2) {
       parts.pop();
       if (fs.isFile(parts.join('/'))) return true;
     }
     if (path.endsWith('/')) return fs.isFile(path);
-    return fs.exists(path) && (!fs.isFile(path) || fs.read(path) !== (typeof v === 'string' ? v : v.d));
+    if (!fs.exists(path)) return false;
+    if (!fs.isFile(path)) return true;
+    const node = fs.node(path);
+    return node.data !== (typeof v === 'string' ? v : v.d) || node.m !== (v?.m ?? 0o644);
   });
   const remap = (p) => (p === home || p.startsWith(home + '/') ? dest + p.slice(home.length) : p);
   if (conflicts.length) {
     let i = 1;
     while (fs.exists((dest = fs.home + '/demo-' + i))) i++;
     const choice = await ask(
-      'Some names are taken',
+      files[home + '/.bashrc'] !== undefined ? 'Keep startup commands separate' : 'Some names are taken',
       h(
         'div',
         {},
+        files[home + '/.bashrc'] !== undefined &&
+          h(
+            'p',
+            {},
+            'Your .bashrc will be copied into a folder. Its commands will not run when a terminal starts.',
+          ),
         h('pre', {}, conflicts.map(([p]) => p).join('\n')),
         h('p', {}, 'Open the incoming files in ' + dest + ' and keep the originals?'),
       ),
@@ -201,14 +212,22 @@ export async function receiveDemo(bench) {
       if (to.endsWith('/')) fs.mkdir(to, { parents: true });
       else {
         fs.mkdir(to.slice(0, to.lastIndexOf('/')), { parents: true });
-        fs.write(to, typeof v === 'string' ? v : v.d, { exec: !!(v?.m & 0o111) });
+        fs.write(to, typeof v === 'string' ? v : v.d);
+        if (Number.isInteger(v?.m)) fs.node(to).m = v.m;
       }
     }
     if (entries.length) {
       bench.touched = true;
       bench.persist();
       bench.show('files', true);
-      toast('Your files are in ' + dest + '.');
+      toast(
+        'Your files are in ' +
+          dest +
+          '.' +
+          (entries.some(([p]) => p.includes('/install/'))
+            ? ' Rebuild and source the package before running it.'
+            : ''),
+      );
     }
   } catch (e) {
     toast('Could not copy all files. ' + e.message + '. Check Files.');
@@ -260,9 +279,20 @@ export function unsupported(entry) {
           roscore: 'ros2 node list',
           roslaunch: 'ros2 launch',
           rostopic: 'ros2 topic list',
+          rosnode: 'ros2 node list',
+          rosparam: 'ros2 param list',
+          rosservice: 'ros2 service list',
+          rosbag: 'ros2 bag --help',
+          rosmsg: 'ros2 interface list',
+          rosrun: 'ros2 run --help',
+          catkin_make: 'colcon build',
+          rviz: 'rviz2',
+          vim: 'nano',
+          vi: 'nano',
           code: 'nano',
           gedit: 'nano',
         }[word] ||
-        nearest(word.slice(0, 64), Object.keys(tty.sys.bin), 64);
-  return 'This command is unavailable here. Try ' + (alt || 'ros2 --help') + '.';
+        nearest(word.slice(0, 64), Object.keys(tty.sys.bin), 3);
+  const verb = choices && bad && line.includes(bad) ? line.slice(0, line.indexOf(bad)).trim() : '';
+  return 'This command is unavailable here. Try ' + (verb ? verb + ' ' : '') + (alt || 'ros2 --help') + '.';
 }

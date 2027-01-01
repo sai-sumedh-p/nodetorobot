@@ -2,7 +2,7 @@
 // computers are opened one after the other. Both are loaded when first needed.
 import { WorkerLink } from '../py/client.js';
 import { CppLink } from '../cpp/client.js';
-import { asset } from './where.js';
+import { runtime } from './runtime.js';
 
-export const python = new WorkerLink(asset('vendor/pyodide/').href);
+export const python = new WorkerLink(runtime('vendor/pyodide/').href);
 export const cplusplus = new CppLink();

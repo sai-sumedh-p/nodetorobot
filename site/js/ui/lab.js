@@ -1,3 +1,4 @@
+import { connectTerminal } from './view-help.js';
 // A live demo inside a page: a small simulated computer with a view, one or
 // more terminals, and a list of things to try.
 import { h, icon, inline, md, paint } from './dom.js';
@@ -5,6 +6,7 @@ import { createMachine } from '../engine/index.js';
 import '../sim/index.js';
 import { PyClient } from '../py/client.js';
 import { CppClient } from '../cpp/client.js';
+import { runtimeLabel } from '../core/download.js';
 import { cplusplus, python } from '../core/links.js';
 import { drive, watch } from '../core/drive.js';
 import { available, inlineWindows, simulatorButton } from './terminal-actions.js';
@@ -17,12 +19,6 @@ const VIEWS = {
   frames: ['Frames', FramesView],
   plot: ['Plot', PlotView],
   log: ['Log', LogView],
-};
-const WAIT = {
-  loading: 'Python is loading (once, about 10 MB)',
-  runtime: 'Python is loading (once, about 10 MB)',
-  modules: 'Python is starting',
-  failed: 'Python could not load',
 };
 
 export class LiveLab {
@@ -39,6 +35,12 @@ export class LiveLab {
       { class: 'view-panes', 'data-n': Math.min(2, names.length) },
       names.map((v) => {
         const el = h('div', { class: `view v-${v}`, role: 'region', 'aria-label': VIEWS[v][0] });
+        connectTerminal(el, () => {
+          if (this.terms[this.active]) {
+            this.pick(this.active);
+            this.boxes.scrollIntoView({ block: 'nearest' });
+          }
+        });
         this.views.push({ name: v, el });
         return el;
       }),
@@ -136,11 +138,19 @@ export class LiveLab {
     const sys = (this.sys = createMachine());
     sys.py = new PyClient(sys, python);
     sys.cpp = new CppClient(sys, cplusplus);
-    python.onState = (s) => {
-      const t = WAIT[s];
-      this.state.hidden = !t;
-      if (t) this.state.textContent = t;
-    };
+    const labels = new Map();
+    for (const [name, link] of [
+      ['Python', python],
+      ['C++', cplusplus],
+    ]) {
+      link.onState = (s, x, bytes) => {
+        labels.set(name, runtimeLabel(name, s, bytes));
+        const text = [...labels.values()].filter(Boolean).join(' · ');
+        this.state.hidden = !text;
+        this.state.textContent = text;
+      };
+      link.onState(link.state, 0, link.bytes);
+    }
     for (const f of this.files)
       for (const c of f.code)
         if (c.file.startsWith('~/')) sys.fs.put(c.file.replace('~', sys.fs.home), c.text, { sys: false });
@@ -203,6 +213,7 @@ export class LiveLab {
       this.sys.py?.dispose?.();
       this.sys.cpp?.dispose?.();
       python.onState = null;
+      cplusplus.onState = null;
     }
     this.sys = null;
   }

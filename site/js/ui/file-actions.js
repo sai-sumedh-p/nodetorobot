@@ -33,7 +33,7 @@ export function compare(model, t) {
           d.close('refresh');
         } else d.close('resolved');
       } catch (e) {
-        message.textContent = e.message;
+        message.textContent = e.message + ' Choose Decide later and download your draft before trying again.';
       }
     };
     const d = sheet(

@@ -51,7 +51,8 @@ export class Files {
     this.none = h(
       'div',
       { class: 'files-none' },
-      h('p', {}, 'Choose a file from the list or select New file to write code.'),
+      h('p', {}, 'Choose a file from the list or start writing in a new file.'),
+      button('Create a file', () => create('New file')),
     );
     this.tabs = h('div', { class: 'file-tabs', role: 'group', 'aria-label': 'Open files' });
     this.runBtn = button(

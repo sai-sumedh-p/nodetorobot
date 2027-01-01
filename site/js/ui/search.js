@@ -2,7 +2,7 @@
 // explanations and levels, which is fetched when somebody searches. People also
 // type whole questions and paste error messages. Then the pages are ranked by
 // how many of the rare words they have, and known messages come first.
-import { h, icon } from './dom.js';
+import { clearSearch, h, icon } from './dom.js';
 import { ALL_IDS, TRACKS } from '../content/tracks.js';
 import { LEVELS, code } from '../content/levels.js';
 import { CONCEPTS, GROUPS } from '../content/concepts.js';
@@ -18,6 +18,7 @@ import { go as visit } from '../core/go.js';
 import { asset } from '../core/where.js';
 
 const PAGES = [
+  ['Cheat sheets', 'Commands and programs for ten labs', 'cheatsheet', 'cheat sheet commands A4 PDF print'],
   [
     'Start here',
     'Which way through the site is right for you',
@@ -607,13 +608,15 @@ export function openSearch(first = '') {
   const run = async () => {
     const n = ++my;
     const q = input.value.trim();
+    input.removeAttribute('aria-activedescendant');
     if (!q) {
       hits = [];
       list.replaceChildren();
       note.textContent = 'For example: launch, tf2, cmd_vel, "no message arrives", colcon build';
       return;
     }
-    const put = (l) => {
+    note.textContent = 'Searching…';
+    const put = (l, finished = false) => {
       if (n !== my) return;
       hits = l;
       at = 0;
@@ -643,10 +646,21 @@ export function openSearch(first = '') {
         ? l[0].near
           ? 'No page has all of these words. These fit best:'
           : ''
-        : 'Nothing found. Try another word, or only a part of it.';
+        : finished
+          ? 'No page matches. Try a shorter word.'
+          : 'Searching…';
+      if (finished && !l.length) note.append(' ', clearSearch(input));
     };
-    put(await search(q, { text: false }));
-    if (n === my) put(await search(q));
+    try {
+      put(await search(q, { text: false }));
+      if (n === my) put(await search(q), true);
+    } catch {
+      if (n !== my) return;
+      note.replaceChildren(
+        'Search could not load all the pages. Check the connection to the site. ',
+        h('button', { type: 'button', class: 'mini', onclick: run }, 'Try again'),
+      );
+    }
   };
   dlg = h(
     'dialog',

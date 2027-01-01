@@ -25,7 +25,7 @@ export async function checkClasses({ db, as, server, check }) {
   };
   await migrate(up);
   const later = async () => {
-    for (const step of ['002_open_classes', '003_assignments'])
+    for (const step of ['002_open_classes', '003_assignments', '004_rooms_and_copies'])
       await migrate(
         await readFile(new URL('../supabase/migrations/' + step + '.sql', import.meta.url), 'utf8'),
       );
@@ -64,8 +64,8 @@ export async function checkClasses({ db, as, server, check }) {
     where c.relkind='r' and (s.nspname='classroom' or (s.nspname='public' and
       c.relname in ('classes','class_sessions','class_members','class_results','class_reopens')))`);
   check(
-    'row security active on all fourteen new tables',
-    policyState.rows[0].n === 14 && policyState.rows[0].locked,
+    'row security active on all sixteen new tables',
+    policyState.rows[0].n === 16 && policyState.rows[0].locked,
   );
   check(
     'no privileged class functions in the public API',
@@ -487,6 +487,9 @@ export async function checkClasses({ db, as, server, check }) {
   await (
     await import('./own-database.mjs')
   ).questions({ db, check, one, run, denied, teacher, other, manage });
+  await (
+    await import('./teaching.mjs')
+  ).rules({ db, check, one, run, denied, teacher, other, a, b, cid, sid, foreign, manage, make });
   await run(a, 'select public.class_leave($1)', [cid]);
   await noTask('leaving immediately stops writes', a, am, sid);
   check('leaving immediately stops reads', !(await work(a)).length);

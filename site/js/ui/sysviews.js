@@ -1,3 +1,4 @@
+import { emptyView } from './view-help.js';
 // Views for the Linux levels: the folder map with "you are here", the running
 // programs, and the history of a Git repository.
 import { h, icon } from './dom.js';
@@ -219,11 +220,7 @@ export class GitView {
     if (!r) {
       if (this.key !== 'none')
         this.box.replaceChildren(
-          h(
-            'p',
-            { class: 'files-none' },
-            'No repository yet. git init makes one, and its history appears here.',
-          ),
+          emptyView(this.el, 'No repository yet. In your project folder, run git init to start a history.'),
         );
       this.key = 'none';
       return;
@@ -260,7 +257,13 @@ export class GitView {
               {},
               list.map(([w, k]) => h('li', {}, h('i', {}, w), k)),
             )
-          : h('p', { class: 'nil' }, 'empty'),
+          : h(
+              'p',
+              { class: 'nil' },
+              cls === 'w'
+                ? 'No changes here. Edit a file in Files.'
+                : 'Nothing chosen. Use git add with a file name.',
+            ),
       );
     const work = [
       ...s.conf.map((k) => ['conflict', k]),
@@ -366,7 +369,7 @@ export class GitView {
               ),
             ),
           )
-        : h('p', { class: 'files-none' }, 'No commit yet.'),
+        : emptyView(this.el, 'No commits yet. Use git status to see which files you can add.'),
     );
   }
   destroy() {}

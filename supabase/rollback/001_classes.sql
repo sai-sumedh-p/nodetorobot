@@ -3,6 +3,15 @@ begin;
 create or replace function public.awake() returns timestamptz language sql stable security invoker set search_path = '' as $$
   select now();
 $$;
+drop function classroom.copy_lessons(uuid,uuid,uuid,text,timestamptz,timestamptz),
+  public.class_copy_lessons(uuid,uuid,uuid,text,timestamptz,timestamptz);
+drop function classroom.room(uuid,text),
+  public.class_room(uuid,text),
+  classroom.checkin(uuid,text),
+  public.class_checkin(uuid,text);
+drop table classroom.checkins,classroom.rooms;
+drop function classroom.programs(uuid,text),
+  public.class_programs(uuid,text);
 drop function private.class_heartbeat();
 drop function classroom.door(uuid,integer,integer),public.class_door(uuid,integer,integer),
   classroom.accept(uuid,uuid[]),public.class_accept(uuid,uuid[]),classroom.name_key(text);

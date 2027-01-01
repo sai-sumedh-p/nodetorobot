@@ -1,0 +1,373 @@
+/* Loaded on /cheat-sheet only. */
+.cs-index,
+.cs-topic {
+  max-width: 1100px;
+  padding-block: clamp(24px, 4vw, 60px) 70px;
+}
+.cs-index > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.cs-label {
+  display: inline-block;
+  padding: 4px 10px;
+  background: var(--run);
+  color: var(--run-ink);
+  font: 700 14px var(--mono);
+  margin: 0 0 12px;
+}
+.cs-index h1,
+.cs-topic h1 {
+  font: 400 clamp(29px, 4vw, 48px)/1.16 var(--display);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cs-index .lede,
+.cs-topic .lede {
+  margin: 12px 0 0;
+  max-width: 66ch;
+}
+.cs-bundle {
+  flex: none;
+  text-align: center;
+}
+.cs-bundle small {
+  display: block;
+  margin-top: 7px;
+  color: var(--mute);
+}
+.cs-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 40px;
+  padding: 0;
+  list-style: none;
+  margin: 32px 0 24px;
+}
+.cs-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  padding: 3px 0;
+  margin: 0;
+  min-width: 0;
+}
+.cs-list li:last-child {
+  grid-column: 1/-1;
+  border-block: 2px solid var(--ink);
+}
+.cs-open {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 56px;
+  flex: 1;
+  text-decoration: none;
+  line-height: 1.32;
+}
+.cs-open > span {
+  font: 650 15px var(--mono);
+  color: var(--mute);
+}
+.cs-open > svg {
+  margin-left: auto;
+  flex: none;
+}
+.cs-open:hover b,
+.cs-open:focus-visible b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.cs-open small {
+  font-weight: 500;
+  color: var(--mute);
+}
+.cs-index .mini,
+.cs-topic .mini {
+  white-space: nowrap;
+}
+.cs-legacy {
+  margin-top: 32px;
+}
+.cs-legacy .wrap {
+  padding: 8px 0;
+  max-width: none;
+  width: auto;
+}
+.cs-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 24px;
+  font-weight: 700;
+}
+.cs-topic header .row,
+.cs-index > .row,
+.cs-topic nav {
+  gap: 12px 20px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.cs-version {
+  font-size: 15px;
+  color: var(--mute);
+  margin: 14px 0 24px;
+}
+.cs-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: clamp(26px, 4vw, 64px);
+  border-top: 2px solid var(--ink);
+  padding-top: 26px;
+}
+.cs-side {
+  min-width: 0;
+}
+.cs-diagram {
+  margin: 0 0 30px;
+  padding: 16px 24px;
+  background: var(--raise);
+  border-radius: 14px;
+}
+.cs-diagram div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 15px;
+}
+.cs-diagram span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  width: 44px;
+  border-radius: 50%;
+  background: var(--sheet);
+  border: 2px solid var(--ink);
+  flex: none;
+}
+.cs-diagram div:nth-child(2) span {
+  background: var(--run);
+  color: var(--run-ink);
+}
+.cs-diagram div + div {
+  padding-top: 20px;
+}
+.cs-diagram div + div:before {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 0;
+  height: 20px;
+  width: 2px;
+  background: var(--ink);
+}
+.cs-diagram div + div:after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 18px;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+}
+.cs-topic h2,
+.cs-part h3 {
+  font: 400 18px/1.35 var(--display);
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.cs-side ul {
+  margin: 0 0 26px;
+  padding-left: 1.2em;
+}
+.cs-side li {
+  margin: 10px 0;
+}
+.cs-qr {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  text-decoration: none;
+  font-size: 14px;
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+}
+.cs-qr svg {
+  background: white;
+  flex: none;
+}
+.cs-qr b {
+  display: block;
+  text-decoration: underline;
+  font-size: 16px;
+}
+.cs-part,
+.cs-source,
+.cs-faults {
+  margin-bottom: 28px;
+  min-width: 0;
+}
+.cs-part ul,
+.cs-faults dl {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.cs-part li,
+.cs-faults dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.cs-part li div,
+.cs-work,
+.cs-part li code,
+.cs-faults dd {
+  min-width: 0;
+}
+.cs-part li code,
+.cs-faults dt code {
+  font: 600 15px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cs-part li span,
+.cs-faults dd {
+  display: block;
+  color: var(--mute);
+  font-size: 15px;
+  margin: 3px 0 0;
+}
+.cs-part .icon-btn,
+.cs-source .icon-btn {
+  flex: none;
+}
+.cs-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cs-source h2,
+.cs-code {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.cs-source pre,
+.cs-code pre {
+  margin: 0;
+  background: var(--raise);
+  padding: 16px;
+  overflow: auto;
+  min-width: 0;
+  font: 14px/1.6 var(--mono);
+  border-radius: 10px;
+  tab-size: 4;
+}
+.cs-faults dl div {
+  display: block;
+}
+.cs-topic .con-ask {
+  margin: 26px 0;
+  min-width: 0;
+}
+.cs-topic nav {
+  justify-content: space-between;
+}
+.cs-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 30px;
+}
+.cs-top,
+.cs-page {
+  margin-bottom: 32px;
+}
+.cs-page dd {
+  margin: 0 0 10px;
+}
+.cs-page dt {
+  font-weight: 700;
+}
+@media (max-width: 940px) {
+  .cs-index > header {
+    display: block;
+  }
+  .cs-bundle {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .cs-bundle small {
+    margin: 0;
+  }
+  .cs-list,
+  .cs-cols,
+  .cs-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cs-layout {
+    gap: 0;
+  }
+  .cs-list li,
+  .cs-open {
+    gap: 8px;
+  }
+  .cs-open {
+    padding: 10px 0;
+  }
+  .cs-open b {
+    font-size: 16px;
+  }
+  .cs-open > svg {
+    display: none;
+  }
+  .cs-diagram {
+    max-width: 410px;
+  }
+  .cs-topic header .row {
+    gap: 8px;
+  }
+  .cs-topic .btn {
+    font-size: 15px;
+  }
+}
+.cs-diagram.tf div:nth-child(2)::after {
+  transform: rotate(225deg);
+}
+.cs-side ul {
+  list-style: disc;
+}
+.cs-compat {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  margin-block: 20px;
+  font-size: 15px;
+}
+.cs-compat caption {
+  font-weight: 800;
+  text-align: left;
+  margin-bottom: 12px;
+}
+.cs-compat th,
+.cs-compat td {
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--line);
+  white-space: normal;
+}
+.cs-compat tr:first-child {
+  background: var(--raise);
+}

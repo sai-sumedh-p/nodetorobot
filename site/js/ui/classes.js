@@ -1,11 +1,13 @@
-import { h, fill, copy, toast } from './dom.js';
+import { clearSearch, h, fill, copy, toast } from './dom.js';
 import { account, available, remembered } from '../core/account.js';
 import { go } from '../core/go.js';
 import { signIn } from './signin.js';
 import { teachingItems } from './teach.js';
 import { COURSES } from '../content/courses.js';
-import { pending, forget, flush, startAssignment } from '../core/class-work.js';
+import { pending, forget, flush, startAssignment, retryRoom } from '../core/class-work.js';
+import { sheetItems } from '../content/sheets.js';
 import { matrix } from '../core/class-qr.js';
+import { handoff } from '../core/notes.js';
 
 const rpc = (name, args) => account.classroom(name, args);
 const href = (part) => (part === 'today' ? '#progress/class' : part ? '#teach/' + part : '#teach');
@@ -40,7 +42,7 @@ const dataFile = (filename, text, type = 'application/json') => {
 };
 let catalog;
 async function items() {
-  const all = await teachingItems();
+  const all = [...(await teachingItems()), ...sheetItems()];
   return new Map(
     all
       .filter(
@@ -144,7 +146,8 @@ export async function classes(root, part) {
   const button = (text, fn, style = 'btn ghost') =>
     h('button', { type: 'button', class: style, onclick: (e) => run(e.currentTarget, fn) }, text);
   const form = (submit, fn, ...kids) => {
-    const b = h('button', { type: 'submit', class: 'btn run' }, submit);
+    const secondary = ['share', 'people'].includes(screen);
+    const b = h('button', { type: 'submit', class: secondary ? 'btn ghost' : 'btn run' }, submit);
     return h(
       'form',
       {
@@ -184,7 +187,9 @@ export async function classes(root, part) {
     });
     if (screen === 'example') {
       catalog ??= await items();
-      return results(ctx, example());
+      const d = example();
+      if (cid === 'sessions' || cid === 'students') return tour(ctx, d);
+      return results(ctx, d);
     }
     if (!screen) {
       const directory = user ? await rpc('directory') : null;
@@ -206,8 +211,8 @@ export async function classes(root, part) {
         ),
         available &&
           row(
-            button('Sign in', () => signIn('in', token), 'btn run'),
-            join && button('Create an account', () => signIn('join', token)),
+            button('Sign in', () => signIn('in', token, join), 'btn run'),
+            join && button('Create an account', () => signIn('join', token, true)),
           ),
       );
       return;
@@ -254,6 +259,7 @@ export async function classes(root, part) {
     questions(data);
     if (screen === 'question' && !data.closed)
       return (await import('./questions.js')).builder(ctx, data, sessionKey(data, sid));
+    if (screen === 'copy') return copyLessons(ctx, data, sid ? (await rpc('directory')).owned : []);
     if (screen === 'session') return session(ctx, data);
     if (screen === 'share') {
       const door = data.closed ? null : await rpc('door', { cid });
@@ -355,19 +361,26 @@ function home({ display }, directory) {
           directory && !directory.teacher && accessNote(),
           row(
             (!directory || directory.teacher) && link('Make a class', 'new', 'btn run big'),
-            link('Look at an example', 'example', 'btn ghost big'),
+            !directory?.teacher && link('Look at an example', 'example', 'btn ghost big'),
           ),
         ),
         !directory && previewTable(),
       ),
-      directory?.owned.map((c) => link(c.title + (c.closed ? ' · Closed' : ''), 'class/' + c.id, 'cl-owned')),
+      directory?.owned.length > 0 &&
+        h(
+          'ul',
+          { class: 'cl-list' },
+          directory.owned.map((c) =>
+            h('li', {}, link(c.title + (c.closed ? ' · Closed' : ''), 'class/' + c.id, 'cl-owned')),
+          ),
+        ),
       h(
         'nav',
-        { class: 'row', 'aria-label': 'More for classes' },
-        link('Join a class', 'join'),
-        link('Today', 'today'),
+        { class: 'row', 'aria-label': 'Teaching resources' },
         link('Teaching resources', 'resources'),
-        directory?.teacher && link('Restore a class', 'restore'),
+        // A student with only the code from the board has to find the way in, also before signing in.
+        !directory?.teacher && link('Join a class', 'join'),
+        directory && !directory.teacher && link('Today', 'today'),
       ),
     ),
   );
@@ -558,9 +571,11 @@ function overview(ctx, d) {
         row(
           link('Results', 'results/' + d.id + '/' + s.id, 'btn ghost small'),
           !d.closed && link('Copy', 'session/' + d.id + '/' + s.id),
+          link('Copy to another class', 'copy/' + d.id + '/' + s.id),
         ),
       ),
     ),
+    fold('Reuse these sessions', link('Copy class without students', 'copy/' + d.id)),
     ...backupControls(ctx, d),
     fold(
       'Class settings',
@@ -570,6 +585,55 @@ function overview(ctx, d) {
         button('Delete class', () => manage('delete')),
       ),
     ),
+  );
+}
+function copyLessons({ display, back, form, sid }, d, owned) {
+  const session = d.sessions.find((s) => s.id === sid);
+  if (sid && !session) throw Error('Session unavailable.');
+  const dest = owned.filter((c) => !c.closed && c.id !== d.id);
+  const select = h(
+    'select',
+    { required: true },
+    option('Choose a class', ''),
+    dest.map((c) => option(c.title, c.id)),
+  );
+  const label = input('', { required: true, value: session?.title || d.title.slice(0, 93) + ' · Copy' });
+  const opening = input('', { type: 'datetime-local' }),
+    closing = input('', { type: 'datetime-local' });
+  display(
+    back(d.title, 'class/' + d.id),
+    title(session ? 'Copy to another class' : 'Copy class without students'),
+    session
+      ? note('Copy the tasks and assignments. The destination class keeps its own access settings.')
+      : note(
+          'Copy sessions, assignments, access rules and retention. The copy gets a new code. No students, lists, results or old deadlines come along.',
+        ),
+    session && !dest.length
+      ? [note('Make another class first.'), link('Make a class', 'new', 'btn run')]
+      : form(
+          session ? 'Copy session' : 'Make a copy',
+          async () => {
+            const id = await rpc('copy_lessons', {
+              cid: d.id,
+              sid: sid || null,
+              target: session ? select.value : null,
+              label: label.value.trim(),
+              opening: opening.value ? new Date(opening.value).toISOString() : null,
+              closing: closing.value ? new Date(closing.value).toISOString() : null,
+            });
+            // A new class is open for everybody with the code, and so is a copy.
+            if (!session) await rpc('door', { cid: id, minutes: -1 });
+            jump('class/' + id);
+          },
+          session && field('Destination class', select),
+          field(session ? 'Session name' : 'New class name', label),
+          fold(
+            'Opening time',
+            field(session ? 'Open at' : 'Open all sessions at', opening),
+            session && field('Close at', closing),
+          ),
+          note('Leave the times blank to open immediately with no deadline.'),
+        ),
   );
 }
 function session({ display, back, form, button, sid }, d) {
@@ -608,6 +672,7 @@ function session({ display, back, form, button, sid }, d) {
     const sel = h('select', { 'aria-label': 'Add ' + group + ' task' });
     const q = input('Search ' + group.toLowerCase(), { type: 'search', 'aria-label': 'Search ' + group });
     const list = h('div', { class: 'cl-picks' });
+    const clear = clearSearch(q);
     function show() {
       const found = Array.from(catalog.values()).filter(
         (t) =>
@@ -616,6 +681,7 @@ function session({ display, back, form, button, sid }, d) {
           t.words.includes(q.value.toLowerCase()) &&
           !chosen.has(t.key),
       );
+      clear.hidden = found.length > 0;
       fill(
         sel,
         option(found.length ? 'Add a task…' : 'No match. Change the search.', ''),
@@ -655,6 +721,7 @@ function session({ display, back, form, button, sid }, d) {
         h('h2', {}, group),
         i === 2 && button('Write an assignment', writeQuestion, 'link'),
         q,
+        clear,
         sel,
         list,
       ),
@@ -898,7 +965,7 @@ function share(ctx, d, door, roster) {
       );
     } catch (e) {
       canvas.hidden = true;
-      toast(e.message);
+      toast('The QR code could not be drawn. ' + e.message + ' Share the link or class code instead.');
     }
     const text = input('', {
       value: url,
@@ -1093,6 +1160,130 @@ function downloadTable(members, s) {
     'text/csv;charset=utf-8',
   );
 }
+function roomPanel({ button, onStop }, s) {
+  const pin = h('strong', { class: 'cl-pin' });
+  const label = h('div', {}, 'Room code');
+  const status = note();
+  const begin = button('Start room code', () => load('start'));
+  const end = button('Stop room code', () => load('stop'));
+  const info = note(
+    'Students enter the number once in My class to send work. It changes every minute. The check ends when you stop it, the session closes or two hours pass.',
+  );
+  const box = h('section', { class: 'cl-room' }, label, pin, status, info, row(begin, end));
+  let timer,
+    stopped = false,
+    serial = 0;
+  async function load(action) {
+    const request = ++serial;
+    clearInterval(timer);
+    pin.textContent = '';
+    status.textContent = 'Checking room…';
+    const start = performance.now();
+    try {
+      const state = await rpc('room', { sid: s.id, action });
+      if (stopped || request !== serial) return;
+      begin.hidden = !!state.pin;
+      end.hidden = !state.pin;
+      info.hidden = !!state.pin;
+      status.textContent = '';
+      if (!state.pin) return;
+      pin.textContent = state.pin;
+      const countdown = () => {
+        const seconds = Math.ceil(state.seconds - (performance.now() - start) / 1000);
+        if (seconds <= 0) {
+          clearInterval(timer);
+          pin.textContent = '';
+          if (!document.hidden) load('read');
+          return;
+        }
+        status.textContent =
+          seconds +
+          ' seconds left · ' +
+          state.count +
+          ' checked in at last update · ends ' +
+          time(state.ends);
+      };
+      timer = setInterval(countdown, 500);
+      countdown();
+    } catch (e) {
+      if (stopped || request !== serial) return;
+      status.textContent = e.message + ' Refresh the projector to check the room.';
+    }
+  }
+  const visible = () => {
+    if (!document.hidden) load('read');
+  };
+  document.addEventListener('visibilitychange', visible);
+  onStop(() => {
+    stopped = true;
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', visible);
+  });
+  begin.hidden = end.hidden = true;
+  load('read');
+  return box;
+}
+function hints(ctx, s, members, detail) {
+  const list = h('div', { class: 'cl-hints' });
+  const solve = s.tasks.filter((t) => t.startsWith('solve/'));
+  const choose = h(
+    'select',
+    {},
+    solve.map((t) => option(name(t), t)),
+  );
+  const show = (m, t) => ctx.button(m.full_name + ' · ' + m.roll, () => detail(m, t), 'link');
+  const compare = ctx.button('Compare programs', async () => {
+    const item = choose.value;
+    fill(list, note('Comparing this task…'));
+    const { similar } = await import('../core/class-review.js');
+    const pairs = await similar(await rpc('programs', { sid: s.id, item }));
+    const map = new Map(members().map((m) => [m.id, m]));
+    const rows = pairs
+      .filter(({ a, b }) => map.has(a) && map.has(b))
+      .map(({ a, b, percent }) =>
+        line(show(map.get(a), item), show(map.get(b), item), note(percent + '% of code groups match')),
+      );
+    fill(
+      list,
+      ...(rows.length
+        ? rows
+        : [note('No close matches in the available programs. Choose another task to compare.')]),
+    );
+  });
+  choose.onchange = () => fill(list);
+  const fast = h('div');
+  const box = fold(
+    'Review hints',
+    note(
+      'Similar solutions can be independent. Offline work can arrive all at once. Ask students to explain their approach before making a decision.',
+    ),
+    h('h3', {}, 'Short times'),
+    fast,
+    solve.length && [
+      h('h3', {}, 'Similar programs'),
+      note(
+        'Compare one task in this browser. We skip short fragments and supplied starter code. A hint means at least 80% of groups of five code tokens match.',
+      ),
+      row(field('Task to compare', choose), compare),
+      list,
+    ],
+  );
+  box.ontoggle = async () => {
+    fill(list);
+    if (!box.open) return;
+    const { quick } = await import('../core/class-review.js');
+    const rows = members().flatMap((m) =>
+      s.tasks.flatMap((t) => {
+        const limit = quick(mark(m, s, t));
+        return limit
+          ? [line(show(m, t), note(name(t) + ' · under ' + limit + ' seconds between server updates'))]
+          : [];
+      }),
+    );
+    fill(fast, ...(rows.length ? rows : [note('No unusually short times in this session.')]));
+  };
+  return box;
+}
 function results(ctx, d) {
   const { screen, sid, button, back, display, onStop, refresh } = ctx;
   const project = screen === 'project' || (screen === 'example' && ctx.cid === 'project');
@@ -1181,6 +1372,19 @@ function results(ctx, d) {
       ),
       r?.program && [strong('Program'), h('pre', {}, r.program)],
       r?.commands?.length > 0 && [strong('Commands'), h('pre', {}, r.commands.join('\n'))],
+      !d.demo &&
+        (r?.commands?.length || r?.program) &&
+        button('Replay in simulator', () => {
+          handoff.classReplay = {
+            owner: account.user.id,
+            program: r.program || '',
+            commands: r.commands || [],
+            title: name(t),
+            back: href(route),
+          };
+          dialog.close();
+          go('#sandbox/review');
+        }),
       r?.finished_at && !d.closed && !d.demo && !d.archive && button('Reopen task', reopen),
       note(warning),
     );
@@ -1261,7 +1465,14 @@ function results(ctx, d) {
             ),
           )
         : all.length
-          ? note('Everyone has finished. Clear the filter to see all students.')
+          ? note(
+              'Everyone has finished. ',
+              button('Show all students', () => {
+                filter.checked = false;
+                paint();
+                filter.focus();
+              }),
+            )
           : note('No approved students yet. ', !d.archive && link('Review requests', 'people/' + d.id)),
     );
     if (active)
@@ -1274,7 +1485,8 @@ function results(ctx, d) {
   display(
     project ? link('Exit projector', route, 'cl-back') : d.demo ? back() : back(d.title, 'class/' + d.id),
     title(s.title),
-    d.demo && note('Example class · All names and work are made up.'),
+    d.demo && !project && exampleTabs('results'),
+    d.demo && !project && note('Select a result to see the student’s work.'),
     d.archive && note('Restored records · Read only'),
     progress,
     !project &&
@@ -1284,6 +1496,8 @@ function results(ctx, d) {
         button('Download CSV', () => downloadTable(visible(), s)),
         !d.archive && link('Projector', projector, 'btn run'),
       ),
+    project && !d.demo && !d.closed && roomPanel(ctx, s),
+    !project && !d.demo && !d.archive && hints(ctx, s, members, detail),
     project ? panel : table,
     report,
     !project && note(warning),
@@ -1374,7 +1588,7 @@ async function student(ctx, directory) {
           'Your teacher sees your name, roll number and account, and your work on the class tasks: when, how long, hints and tries. For Solve tasks also your programs, commands and written answers.',
         ),
         note(
-          'Only join a class you know. Teachers can download records. ',
+          'Your teacher can see how many students checked in, compare programs and run submitted commands in the simulator. These checks cannot prove who did the work. Only join a class you know. Teachers can download records. ',
           h('a', { href: '#privacy' }, 'How your data is kept'),
         ),
         msg,
@@ -1494,6 +1708,39 @@ function today(ctx, d, focus) {
   const { button, refresh } = ctx;
   const m = d.members[0];
   const sessions = d.sessions.map((s) => {
+    if (s.room && !s.checked) {
+      const digits = input('Six digits', {
+        required: true,
+        inputMode: 'numeric',
+        maxLength: 6,
+        pattern: '[0-9]{6}',
+        autocomplete: 'off',
+      });
+      const status = h('p', { role: 'status' });
+      return h(
+        'section',
+        {},
+        h('h3', {}, s.title),
+        note('Enter the number on the projector once for this session.'),
+        ctx.form(
+          'Check in',
+          async () => {
+            const result = await rpc('checkin', { sid: s.id, digits: digits.value });
+            if (result === 'ok' || result === 'closed') return refresh();
+            status.textContent =
+              result === 'wait'
+                ? 'Too many tries. Wait for the next code.'
+                : result === 'expired'
+                  ? 'The code expired. Enter the new number.'
+                  : 'Check the number on the projector and try again.';
+            digits.select();
+          },
+          field('Room code', digits),
+          status,
+        ),
+      );
+    }
+    retryRoom(m.id, s.id);
     const steps = s.tasks.map((item) => {
       const r = mark(m, s, item),
         it = catalog.get(taskId(item));
@@ -1525,6 +1772,7 @@ function today(ctx, d, focus) {
       'section',
       {},
       h('h3', {}, s.title + ' · ' + remaining + ' left' + (waiting ? ' · ' + waiting + ' for review' : '')),
+      s.checked && note('Checked in'),
       s.closes_at && note('Due ' + time(s.closes_at)),
       next && button('Next · ' + next.title, () => open(next), 'btn run big cl-priority'),
       sections.map((group) => {
@@ -1567,7 +1815,12 @@ function today(ctx, d, focus) {
     'section',
     {},
     h('h2', {}, d.title),
-    sessions.length ? sessions : note('No session has opened yet. Check back when your teacher starts one.'),
+    sessions.length
+      ? sessions
+      : note(
+          'No session has opened yet. Check again when your teacher starts one. ',
+          button('Refresh sessions', refresh),
+        ),
     fold(
       'Class details',
       note('Records expire ' + time(d.expires) + '. ' + m.full_name + ' · ' + m.roll),
@@ -1578,6 +1831,55 @@ function today(ctx, d, focus) {
         }
       }),
     ),
+  );
+}
+// The tour uses the same data as the preview and results. No membership or invitations.
+function exampleTabs(active) {
+  return [
+    note('Example class · All names and work are made up.'),
+    h(
+      'nav',
+      { class: 'cl-nav row', 'aria-label': 'Example class' },
+      ['Sessions', 'Students', 'Results'].map((label) => {
+        const page = label.toLowerCase();
+        return h(
+          'a',
+          {
+            href: href(page === 'results' ? 'example' : 'example/' + page),
+            'aria-current': active === page ? 'page' : null,
+          },
+          label,
+        );
+      }),
+    ),
+  ];
+}
+function tour({ display, back, cid }, d) {
+  const s = d.sessions[0];
+  display(
+    back(),
+    title(s.title),
+    exampleTabs(cid),
+    cid === 'sessions'
+      ? [
+          h('h2', {}, 'Session tasks'),
+          s.tasks.map((t, i) =>
+            line(
+              h('div', {}, note(sections[i]), strong(name(t))),
+              h('a', { href: '#' + taskId(t) }, 'Open task'),
+            ),
+          ),
+        ]
+      : [
+          h('h2', {}, 'Students · ' + d.members.length),
+          d.members.map((m) =>
+            line(
+              h('div', {}, strong(m.full_name), note(m.roll)),
+              m.results.filter((r) => r.finished_at).length + ' of ' + s.tasks.length + ' done',
+            ),
+          ),
+        ],
+    row(link('View results', 'example', 'btn run')),
   );
 }
 function example() {

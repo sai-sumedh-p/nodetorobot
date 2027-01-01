@@ -1,5 +1,6 @@
 // Robot model viewer: open a URDF or Xacro file, move its joints with the mouse
 // or with sliders, look at every part, find mistakes, and edit the text.
+import { mb as megabytes } from '../../core/download.js';
 import { fromPack } from '../../data/pack.js';
 import { copy, fill, h, icon, inline } from '../dom.js';
 import { createMachine } from '../../engine/index.js';
@@ -317,7 +318,10 @@ export default async function model(root, given, actions) {
       const s = await fromHub(text, { list: lists?.[0] });
       for (const [i, x] of more.entries()) s.add(await fromHub(x, { list: lists?.[i + 1] }));
       if (mine !== wish) return;
-      if (id) fromPack(s, 'model', id);
+      if (id)
+        fromPack(s, 'model', id, (bytes) => {
+          if (mine === wish) tell('Loading the robot · ' + megabytes(bytes));
+        });
       await join(s, s.path, a);
       if (mine !== wish) return;
       if (lists && (lost || absent.length || trouble.size)) {
@@ -328,8 +332,10 @@ export default async function model(root, given, actions) {
     } catch (e) {
       if (mine !== wish) return;
       tell('');
-      if (cur) tell(e.message);
-      else empty(e.message);
+      const help =
+        e.message + ' Check the project link and your connection or open files from this computer.';
+      if (cur) tell(help);
+      else empty(help);
     }
   }
   async function use(s, path = '', a = '') {
@@ -720,6 +726,7 @@ export default async function model(root, given, actions) {
                       await fromHub(known.link, { list: listOf('model', known.id)?.[0] }),
                       'model',
                       known.id,
+                      (bytes) => tell('Loading the robot · ' + megabytes(bytes)),
                     ),
                   );
                   trouble.clear();

@@ -35,6 +35,7 @@ const LANG = (p) =>
 export async function verify(root) {
   const out = h('div', { class: 'ver-out' });
   const err = h('p', { class: 'keep-err', role: 'alert' });
+  const reading = h('span', { role: 'status' });
   let running = null;
   let group = [];
   const open = async (l) => {
@@ -45,11 +46,18 @@ export async function verify(root) {
     const bad = [];
     for (const f of l)
       try {
+        reading.textContent = `Reading report ${got.length + bad.length + 1} of ${l.length}…`;
         got.push(await readReport(new TextDecoder().decode(await bytesOf(f))));
       } catch (e) {
         bad.push(l.length > 1 ? `${f.name}: ${e.message}` : e.message);
       }
-    err.textContent = bad.join(' ');
+    reading.textContent = '';
+    err.textContent = bad.length
+      ? bad.join(' ') +
+        (bad.some((t) => t.includes('newer version'))
+          ? ' Open the report on the newer site.'
+          : ' Choose the original HTML or JSON from Make my own report.')
+      : '';
     group = got.length > 1 ? got.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })) : [];
     if (got.length > 1) table();
     else if (got[0]) await draw(got[0]);
@@ -79,6 +87,7 @@ export async function verify(root) {
           { class: 'fine' },
           'You can also drop the files on this page. They are not uploaded: everything happens in your browser.',
         ),
+        reading,
         err,
       ),
       out,

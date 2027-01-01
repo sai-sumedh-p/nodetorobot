@@ -78,7 +78,7 @@ export class TrialPane {
         { class: 'best' },
         best
           ? h('span', {}, 'Your best: ', h('b', {}, show(d, best.score)))
-          : h('span', {}, 'You have no result yet.'),
+          : h('span', {}, 'Choose Start the run to get your first result.'),
       ),
     );
   }

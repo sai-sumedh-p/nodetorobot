@@ -1,5 +1,5 @@
 // Recording viewer: opens .mcap and .db3 files and shows them on a timeline.
-import { h, icon, inline, toast, fill } from '../dom.js';
+import { h, icon, toast, fill } from '../dom.js';
 import { createMachine } from '../../engine/index.js';
 import '../../sim/index.js';
 import { Node } from '../../engine/graph.js';
@@ -12,7 +12,7 @@ import { save } from '../../data/zip.js';
 import { RobotView } from '../views.js';
 import { nameOf } from '../../data/gather.js';
 import { bytesOf, drop, pickFiles, pickFolder } from '../tools.js';
-import { go } from '../../core/go.js';
+import { go as navigate } from '../../core/go.js';
 
 const BAG = /\.(mcap|db3)(\.zstd)?$|\.bag$/i;
 
@@ -101,7 +101,9 @@ export default async function recording(root) {
   async function open(list) {
     const all = list.filter((f) => BAG.test(f.name));
     if (!all.length) {
-      if (list.length) state.textContent = 'There is no .mcap and no .db3 file in this place.';
+      if (list.length)
+        state.textContent =
+          'No recording found. Open the folder made by ros2 bag record or choose its .mcap or .db3 file.';
       return;
     }
     const stem = (f) => (f.rel || f.webkitRelativePath || f.name).replace(/_\d+(?=\.\w+(\.zstd)?$)/, '');
@@ -119,7 +121,8 @@ export default async function recording(root) {
       load(await openRecording(name, await Promise.all(mine.map(bytesOf))));
       if (all.length > mine.length) toast(`There are ${all.length} recordings here. This is the first one.`);
     } catch (e) {
-      state.innerHTML = inline(`${name} cannot be opened: ${e.message}`);
+      state.textContent =
+        name + ' could not open. ' + e.message + ' Choose the original recording or open the whole folder.';
     }
   }
   // Lets the simulated robot drive for half a minute and records it.
@@ -204,7 +207,14 @@ export default async function recording(root) {
       play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     };
     const box = h('div', { class: 'rec-panels' });
+    const empty = h(
+      'div',
+      { class: 'fine' },
+      h('p', {}, 'Choose a topic to read its messages or add a window.'),
+      h('button', { class: 'mini', type: 'button', onclick: () => add('msg') }, 'Show messages'),
+    );
     const add = (kind, arg) => {
+      empty.remove();
       const p = new PANELS[kind](
         {
           rec: r,
@@ -216,6 +226,7 @@ export default async function recording(root) {
             panels = panels.filter((x) => x !== p);
             p.destroy?.();
             p.el.remove();
+            if (!panels.length) box.append(empty);
           },
         },
         arg,
@@ -269,7 +280,7 @@ export default async function recording(root) {
             class: 'mini',
             onclick: () => {
               handoff.recording = r;
-              go('#sandbox');
+              navigate('#sandbox');
             },
           },
           icon('term', 16),
@@ -407,8 +418,9 @@ export default async function recording(root) {
   if (handoff.show) {
     const f = handoff.show;
     handoff.show = null;
+    state.textContent = 'Reading your recording…';
     openRecording(f.name, f.bytes).then(load, (e) => {
-      state.textContent = e.message;
+      state.textContent = e.message + ' Open the recording again or choose Show me an example.';
     });
   }
   return () => off?.();
@@ -812,14 +824,26 @@ class Message extends Panel {
   }
   seek(t) {
     const { rec } = this.ctx;
-    const i = rec.before(this.index(this.topic), t);
+    const index = this.index(this.topic);
+    const i = index < 0 ? -1 : rec.before(index, t);
     if (i === this.last) {
       if (i >= 0) this.age(t, i);
       return;
     }
     this.last = i;
     if (i < 0) {
-      this.note.textContent = 'No message has arrived yet at this moment.';
+      const at = rec.by[index]?.[0];
+      if (at !== undefined)
+        fill(
+          this.note,
+          'This topic starts later. ',
+          h(
+            'button',
+            { type: 'button', class: 'mini', onclick: () => this.ctx.go(rec.msgs[at].t) },
+            'Go to first message',
+          ),
+        );
+      else fill(this.note, missingPanel(this.ctx, 'No messages on this topic.'));
       this.pre.textContent = '';
       return;
     }
@@ -836,6 +860,15 @@ class Message extends Panel {
     const k = rec.msgs[i].topic;
     this.note.textContent = `Number ${rec.by[k].indexOf(i) + 1} of ${rec.by[k].length}, ${((t - rec.msgs[i].t) / 1000).toFixed(2)} s old, ${rec.msgs[i].b.length} bytes`;
   }
+}
+
+function missingPanel(ctx, reason) {
+  return h(
+    'span',
+    {},
+    reason + ' Choose another topic or window. ',
+    h('button', { type: 'button', class: 'mini', onclick: () => ctx.close() }, 'Close window'),
+  );
 }
 
 // ---- pictures ----
@@ -856,7 +889,10 @@ class Picture extends Panel {
     this.cv = h('canvas', { role: 'img', 'aria-label': 'Picture' });
     this.note = h('p', { class: 'fine' });
     this.body.append(this.cv, this.note);
-    if (!this.topic) this.note.textContent = 'There are no pictures in this recording.';
+    if (!this.topic) {
+      this.cv.hidden = true;
+      this.note.append(missingPanel(ctx, 'There are no pictures in this recording.'));
+    }
     this.last = -2;
   }
   async seek(t) {
@@ -879,7 +915,7 @@ class Picture extends Panel {
         this.cv.getContext('2d').drawImage(b, 0, 0);
         this.note.textContent = `${b.width} × ${b.height}, ${m.format}`;
       } catch {
-        this.note.textContent = `The browser cannot draw the format '${m.format}'.`;
+        this.note.textContent = `The browser cannot draw the format '${m.format}'. Choose a topic with PNG or JPEG pictures.`;
       }
       return;
     }
@@ -959,7 +995,7 @@ class Log extends Panel {
     this.list.append(
       ...(this.rows.length
         ? this.rows.map((r) => r[1])
-        : [h('p', { class: 'fine' }, 'The topic /rosout was not recorded.')]),
+        : [missingPanel(ctx, 'The topic /rosout was not recorded.')]),
     );
   }
   seek(t) {
@@ -1018,7 +1054,7 @@ class States extends Panel {
     if (text || options[0]) {
       inp.value = text || options[0];
       this.set(inp.value);
-    } else this.strip.append(h('p', { class: 'fine' }, 'There are no texts or switches in this recording.'));
+    } else this.strip.append(missingPanel(ctx, 'There are no texts or switches in this recording.'));
   }
   set(text) {
     const { rec } = this.ctx;

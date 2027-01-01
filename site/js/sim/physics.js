@@ -1,16 +1,18 @@
 // Real physics: MuJoCo (Google DeepMind, Apache 2.0), coupled to the ROS 2
 // graph in the same way as mujoco_ros2_control: commands in, sensors out.
-import { sturdy } from '../core/download.js';
+import { mb, meter, sturdy } from '../core/download.js';
 import { friendly, rosContext } from '../engine/machine.js';
-import { asset } from '../core/where.js';
+import { runtime } from '../core/runtime.js';
 import { MODELS } from '../content/labmodels.js';
 
 let once = null;
-const WASM = asset('vendor/mujoco/mujoco.wasm');
-export const loadMujoco = () =>
+const WASM = runtime('vendor/mujoco/mujoco.wasm');
+export const loadMujoco = (update) =>
   (once ??= Promise.all([
-    import('../../vendor/mujoco/mujoco.js'),
-    WASM.protocol === 'file:' ? null : sturdy(fetch)(WASM).then((r) => r.arrayBuffer()),
+    import(runtime('vendor/mujoco/mujoco.js').href),
+    WASM.protocol === 'file:'
+      ? null
+      : sturdy(fetch, { tell: meter(update) })(WASM).then((r) => r.arrayBuffer()),
   ])
     .then(([m, wasmBinary]) => m.default(wasmBinary ? { wasmBinary } : {}))
     .catch((e) => {
@@ -24,6 +26,15 @@ export { MODELS };
 const falls = (m) =>
   Array.from(m.jnt_type.slice(0, m.njnt)).includes(0) &&
   !Array.from(m.geom_type.slice(0, m.ngeom)).some((t) => t < 2);
+
+function meteredLog(n) {
+  let reported = 0;
+  return (bytes) => {
+    if (bytes - reported < 1000000) return;
+    reported = bytes;
+    n.log('info', 'Loading MuJoCo · ' + mb(bytes));
+  };
+}
 
 // Builds a model from a file and everything it names: files is a Map from path
 // to bytes. The engine reads them from a small file system of its own.
@@ -339,7 +350,8 @@ export async function simulate(p) {
     );
   if (sys.physics) throw friendly('[FATAL] [mujoco]: a physics simulation is already running');
   n.log('info', 'Loading MuJoCo');
-  const mj = await loadMujoco();
+  const mj = await loadMujoco(meteredLog(n));
+
   const ph = (sys.physics = new Physics(mj, own ? own.make : M.xml, own ? { start: own.start } : M));
   ph.kind = which;
   const held = () => {

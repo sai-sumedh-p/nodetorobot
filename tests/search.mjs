@@ -67,6 +67,7 @@ for (const p of pages) if (!main.includes(`${p}`)) fail(`the page ${p} is not kn
 
 // What people type, and what must be among the first results.
 const WANT = [
+  ['cheat sheets', '#cheatsheet', 1],
   ['qos', '#concepts/qos', 1],
   ['topic', '#concepts/topics', 3],
   ['launch file', '#concepts/launch', 3],

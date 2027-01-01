@@ -4,7 +4,7 @@
 // SO-101 that makes 16 MB into less than 2 MB. No triangle is left out.
 import { writeStl } from './meshes.js';
 import { nameOf } from './gather.js';
-import { sturdy } from '../core/download.js';
+import { meter, sturdy } from '../core/download.js';
 import { asset } from '../core/where.js';
 
 const MAGIC = 'N2RP1';
@@ -154,12 +154,14 @@ const HERE = {
     crazyflie: 'physics-crazyflie',
   },
 };
-export function fromPack(src, tool, id) {
+export function fromPack(src, tool, id, update) {
   const name = HERE[tool][id];
   if (!name) return src;
   let once = null;
   const load = () =>
-    (once ??= sturdy((...a) => fetch(...a), { tries: 3 })(asset(`vendor/robots/${name}.bin.gz`))
+    (once ??= sturdy((...a) => fetch(...a), { tries: 3, tell: meter(update) })(
+      asset(`vendor/robots/${name}.bin.gz`),
+    )
       .then(unzip)
       .then(openPack));
   for (const p of src.paths) {

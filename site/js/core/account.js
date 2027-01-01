@@ -42,6 +42,8 @@ let starting = null;
 let timer = 0;
 let running = null;
 let directory = null;
+// Older assignment drafts were keyed by membership alone.
+const memberships = new Map();
 let again = false;
 const listeners = new Set();
 export const account = {
@@ -75,8 +77,6 @@ export const account = {
     }
     check(await auth.signInWithOAuth({ provider, options: { redirectTo: here() } }));
   },
-  // Makes an account with a user name. Returns the rescue key, which nobody can
-  // look up later: with it, a forgotten password can be replaced.
   async classroom(action, args = {}) {
     if (!CONFIG.classes || !account.user) throw Error('Sign in to use classes.');
     if (action !== 'directory') return check(await db.rpc('class_' + action, args));
@@ -86,6 +86,9 @@ export const account = {
       .then(check)
       .then((data) => {
         if (account.user?.id === uid) {
+          const known = memberships.get(uid) || new Set();
+          for (const m of data.requests) known.add(m.id);
+          memberships.set(uid, known);
           const classMember = data.requests.some((m) => m.state === 'approved');
           if (account.classMember !== classMember) tell({ classMember });
         }
@@ -97,9 +100,9 @@ export const account = {
     directory = { uid, request };
     return request;
   },
+  // The key is returned only once. Let the dialog deliver it before calling enter.
   async join(name, password, classLink) {
     const { key } = await server({ do: 'join', name, password, classLink });
-    await account.enter(name, password);
     return key;
   },
   async enter(name, password) {
@@ -109,24 +112,27 @@ export const account = {
   },
   async rescue(name, key, password) {
     const fresh = await server({ do: 'rescue', name, key, password });
-    await account.enter(name, password);
     return fresh.key;
   },
   async signOut({ forget = false } = {}) {
     clearTimeout(timer);
-    if (forget && CONFIG.classes) clearClassWork();
+    const owner = account.user?.id;
     if (!forget) await sync().catch(() => {});
     await auth.signOut({ scope: 'local' });
     tell({ user: null, classMember: false, synced: null, error: null });
-    if (forget) store.reset();
+    if (forget) {
+      store.reset();
+      clearClassWork(owner);
+    }
   },
   // Deletes the account and everything that is kept with it on the server.
   async remove() {
     clearTimeout(timer);
+    const owner = account.user?.id;
     check(await db.rpc('delete_me'));
-    if (CONFIG.classes) clearClassWork();
     await auth.signOut({ scope: 'local' }).catch(() => {});
     store.take({}, { owner: null });
+    clearClassWork(owner);
     tell({ user: null, classMember: false, synced: null, error: null });
   },
   sync: () => sync(),
@@ -135,11 +141,49 @@ export const account = {
     check(await db.from('reports').select('*').order('id', { ascending: false }).limit(200)),
   tick: async (id, state) => check(await db.from('reports').update({ state }).eq('id', id)),
 };
-function clearClassWork() {
-  const prefix = 'nodetorobot.class.' + account.user?.id + '.';
-  for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
-  sessionStorage.removeItem('nodetorobot.assignment');
+// A second tab has its own sessionStorage. Signal only explicit deletion, never a normal sign-out.
+const erase = 'nodetorobot.forget';
+function clearClassWork(owner, notify = true) {
+  if (!owner) return;
+  const queue = 'nodetorobot.class.' + owner + '.';
+  const members = memberships.get(owner) || new Set();
+  const keys = Object.keys(localStorage);
+  for (const key of keys) {
+    if (key.startsWith(queue)) members.add(key.slice(queue.length).split(':')[0]);
+    if (key.startsWith(queue) || key.startsWith('nodetorobot.draft.' + owner + '.'))
+      localStorage.removeItem(key);
+  }
+  let editing = false;
+  for (const key of Object.keys(sessionStorage)) {
+    if (key.startsWith('nodetorobot.session.' + owner + '.')) sessionStorage.removeItem(key);
+    if (key !== 'nodetorobot.assignment' && key !== 'nodetorobot.preview') continue;
+    try {
+      const task = JSON.parse(sessionStorage.getItem(key));
+      if (task?.owner !== owner) continue;
+      editing = true;
+      if (task.data?.mid) members.add(task.data.mid);
+    } catch {
+      // A broken active task cannot be resumed.
+    }
+    sessionStorage.removeItem(key);
+  }
+  for (const key of keys)
+    if (key.startsWith('nodetorobot.own.') && members.has(key.split('.')[2])) localStorage.removeItem(key);
+  memberships.delete(owner);
+  if (!notify && editing && (!account.user || account.user.id === owner)) {
+    // Stop the old editor before pagehide can save it again.
+    if (account.user) tell({ user: null, classMember: false });
+    location.replace('/progress');
+  }
+  if (notify) {
+    localStorage.setItem(erase, owner);
+    localStorage.removeItem(erase);
+  }
 }
+if (globalThis.document)
+  globalThis.addEventListener?.('storage', (e) => {
+    if (e.key === erase && e.newValue) clearClassWork(e.newValue, false);
+  });
 const tell = (x) => {
   Object.assign(account, x);
   listeners.forEach((f) => f(account));
@@ -165,11 +209,13 @@ const check = ({ data, error }) => {
 function words(e) {
   const t = String(e?.message || e);
   if (/failed to fetch|fetch failed|NetworkError|Load failed/i.test(t))
-    return 'The account server does not answer. Your progress is safe in this browser and will be sent later.';
+    return 'The account server does not answer. Check your connection. Your progress stays in this browser until it can sync.';
   if (/classes_owner_id_fkey/.test(t))
     return 'You still own classes. Delete them or wait for expiry and cleanup before deleting your account.';
-  if (/rate limit/i.test(t)) return 'Too many tries in a short time. Please wait five minutes and try again.';
-  if (/invalid login credentials/i.test(t)) return 'This name and this password do not match.';
+  if (e?.status === 429 || /rate limit/i.test(t))
+    return 'Too many tries in a short time. Please wait five minutes and try again.';
+  if (/invalid login credentials/i.test(t))
+    return 'This name and this password do not match. Check your user name and Caps Lock, then try again.';
   if (/is not enabled|unacceptable audience|nonces? mismatch|bad_jwt|bad id token/i.test(t))
     return 'This way of signing in did not work. Please try again, or use a user name and a password.';
   return t;

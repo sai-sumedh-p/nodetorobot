@@ -7,7 +7,8 @@ import { PARTS, makeParts, partGeometry, partMatrix } from './parts.js';
 let gl = null;
 let failed = false;
 export function studio() {
-  if (gl || failed) return gl;
+  // The static page builder has a document but no WebGL context.
+  if (gl || failed || typeof WebGL2RenderingContext === 'undefined') return gl;
   try {
     const r = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     r.toneMapping = T.NeutralToneMapping;

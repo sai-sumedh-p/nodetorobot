@@ -1,9 +1,12 @@
 // The compiler in a worker of its own, so that the page stays quick.
 import { Toolchain } from './toolchain.js';
-import { sturdy } from '../core/download.js';
-import { asset } from '../core/where.js';
-self.fetch = sturdy(self.fetch.bind(self));
-const at = (f) => asset(`vendor/clang/${f}`);
+import { meter, sturdy } from '../core/download.js';
+import { runtime } from '../core/runtime.js';
+let fraction = 0;
+self.fetch = sturdy(self.fetch.bind(self), {
+  tell: meter((bytes) => postMessage({ progress: fraction, bytes })),
+});
+const at = (f) => runtime(`vendor/clang/${f}`);
 const unzip = async (f, how) => {
   const r = await fetch(at(f));
   if (!r.ok) throw new Error(`${f}: ${r.status}`);
@@ -12,7 +15,9 @@ const unzip = async (f, how) => {
 const tc = new Toolchain({
   load: async () => {
     const m = await import(at('bundle.js'));
-    m.progress.tell = ({ done, total }) => postMessage({ progress: total ? done / total : 0 });
+    m.progress.tell = ({ done, total }) => {
+      fraction = total ? done / total : 0;
+    };
     return m.commands;
   },
   pack: () => unzip('rclcpp.json.gz', 'json'),

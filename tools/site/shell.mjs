@@ -1,6 +1,7 @@
 // Puts the content of a page into the frame of the site: head, menu, footer.
 import { CONFIG } from '../../site/config.js';
 import { indexHtml, parse } from './browser.mjs';
+import { runtimePolicy } from './runtime-policy.mjs';
 
 const home = CONFIG.home.replace(/\/$/, '');
 export const urlOf = (path) => `${home}${path}`;
@@ -82,7 +83,7 @@ const READ = [
   ['/guides/ros2-course-plan', 'Course plan'],
 ];
 export function shell(page, assets) {
-  const d = parse(indexHtml);
+  const d = parse(runtimePolicy(indexHtml));
   if (CONFIG.offline) {
     d.documentElement.setAttribute('data-offline', '');
     const policy = d.querySelector('meta[http-equiv="Content-Security-Policy"]');

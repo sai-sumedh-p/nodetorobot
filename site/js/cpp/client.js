@@ -22,7 +22,7 @@ export class CppLink {
   }
   set(s, x) {
     this.state = s;
-    this.onState?.(s, x);
+    this.onState?.(s, x, this.bytes);
   }
   get local() {
     return true;
@@ -33,9 +33,11 @@ export class CppLink {
   tool(tool, args, files) {
     if (!this.b) {
       this.b = new Worker(asset('js/cpp/build-worker.js'), { type: 'module' });
+      this.bytes = 0;
       this.set('loading', 0);
       this.b.onmessage = ({ data: d }) => {
         if (d.progress !== undefined) {
+          this.bytes = d.bytes;
           this.set('loading', d.progress);
           return;
         }
@@ -165,8 +167,7 @@ export class CppClient extends PyClient {
         ok: false,
         err: 'C++ programs need a newer browser: Chrome or Edge 137, Firefox 153 or Safari 27.\n',
       };
-    if (this.link.state === 'off')
-      p.err('\x1b[2m[lab] Loading the C++ compiler, about 40 MB. This happens once.\x1b[0m\n');
+    if (this.link.state === 'off') p.err('\x1b[2m[lab] Loading the C++ compiler for the first run…\x1b[0m\n');
     const T = this.sys.types;
     const abs = (f) => p.fs.abs(f, cwd);
     const texts = {};

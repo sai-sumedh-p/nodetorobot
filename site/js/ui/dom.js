@@ -340,3 +340,20 @@ export function sound(kind, on = true) {
     /* sound is optional */
   }
 }
+
+/** Reuse the input handler, including filtered groups and keyboard selection. */
+export function clearSearch(input) {
+  return h(
+    'button',
+    {
+      class: 'mini',
+      type: 'button',
+      onclick: () => {
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+      },
+    },
+    'Clear search',
+  );
+}

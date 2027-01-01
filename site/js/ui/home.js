@@ -141,18 +141,27 @@ export function mountHome(part = 'home') {
     started = true;
     draw();
     panels();
-    requestAnimationFrame(async () => {
-      const [{ Runner }, { studio }] = await Promise.all([
-        import('../kit/runner.js'),
-        import('../kit/studio.js'),
-      ]);
-      await calm();
-      if (!studio()) document.body.classList.add('no-3d');
-      else new Runner($('#hero-frame'), { color: '#ffc21a', shade: 0.34, tints: true });
-      // A picture of the robot is there already. The living one takes a while on a phone, so it comes
-      // when somebody can see it, and when nothing else is going on.
-      near($('.hero-demo'), '60px').then(calm).then(hero);
-      near($('#proof'), '400px').then(calm).then(proof);
+    const failed = () =>
+      fill(
+        $('#hero-status'),
+        'Kit could not start. Check the connection to the site. ',
+        h('button', { type: 'button', class: 'mini', onclick: () => location.reload() }, 'Reload page'),
+      );
+    requestAnimationFrame(() => {
+      async function prepare() {
+        const [{ Runner }, { studio }] = await Promise.all([
+          import('../kit/runner.js'),
+          import('../kit/studio.js'),
+        ]);
+        await calm();
+        if (!studio()) document.body.classList.add('no-3d');
+        else new Runner($('#hero-frame'), { color: '#ffc21a', shade: 0.34, tints: true });
+        // A picture of the robot is there already. The living one takes a while on a phone, so it comes
+        // when somebody can see it, and when nothing else is going on.
+        near($('.hero-demo'), '60px').then(calm).then(hero).catch(failed);
+        near($('#proof'), '400px').then(calm).then(proof);
+      }
+      prepare().catch(failed);
     });
     road();
   }
@@ -207,6 +216,7 @@ async function hero() {
     }),
   );
   const bar = $('#hero-term .term-hint');
+  const status = $('#hero-status');
   const t = await smallTerminals($('#hero-xterm'), tty, bar, {
     size: innerWidth < 500 ? 12.5 : 14,
     label: 'Live ROS 2 terminal',
@@ -244,6 +254,7 @@ async function hero() {
     type(target, cmd, () => mine === turn, 6);
     t.focus();
   };
+  status.textContent = 'Choose Drive in a circle to move Kit, or type a command.';
   $('#hero-chips').append(
     ...chips.map(([label, cmd]) => h('button', { type: 'button', onclick: () => run(cmd) }, label)),
   );
@@ -921,7 +932,7 @@ export const FAQ = [
   ],
   [
     'What do I need?',
-    'A laptop or desktop computer with an up-to-date Chrome, Edge, Firefox or Safari. The levels with C++ need at least Chrome or Edge 137, Firefox 153 or Safari 27. On a phone you can read everything, but typing commands on it is no fun.\n\nThe first level with Python loads about 7 MB, the first one with C++ about 40 MB. After that, your browser keeps them.',
+    'A laptop or desktop computer with an up-to-date Chrome, Edge, Firefox or Safari. The levels with C++ need at least Chrome or Edge 137, Firefox 153 or Safari 27. On a phone you can read everything, but typing commands on it is no fun.\n\nPython and C++ load when you need them. The download shows how many MB have arrived. Your browser can keep these files for next time.',
   ],
   [
     'Is this real ROS 2?',

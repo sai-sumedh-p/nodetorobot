@@ -21,7 +21,9 @@ const commands = [
   ['rqt_plot', '.plot-view canvas'],
   ['rviz2', '.rviz-bar'],
   ['ros2 launch kit_reach view.launch.py', '.joints input'],
-  ['rostopic list', '.terminal-advice'],
+  ['rosnode list', '.terminal-advice', 'ros2 node list'],
+  ['rosservice list', '.terminal-advice', 'ros2 service list'],
+  ['rostopic list', '.terminal-advice', 'ros2 topic list'],
 ];
 const key = async (p, sel, line) => {
   const term = p.locator(sel + ' .xterm:visible').first();
@@ -95,6 +97,10 @@ export async function check({ fresh, work, url }) {
       if (place === 'handoff') {
         await open();
         const t = (line) => key(p, '.lab .term.on', line);
+        await t(
+          'mkdir -p build install log .ros && echo data > build/out && echo ok > install/setup.sh && echo trace > log/test && echo config > .ros/config && echo bytes > one.mcap && git init',
+        );
+        await p.waitForTimeout(400);
         await t('echo lesson > notes.txt');
         await t(turtle);
         await p.locator('.turtle-win canvas:visible').waitFor();
@@ -106,8 +112,23 @@ export async function check({ fresh, work, url }) {
           'lesson\n',
         );
         console.log('ok handoff and opt-in restart');
+        for (const reload of [false, true]) {
+          if (reload) await p.reload();
+          await p.waitForFunction(() =>
+            document.querySelector('.bench')?.bench?.sys?.fs.isFile('/home/kit/notes.txt'),
+          );
+          const copied = await p.evaluate(() => {
+            const fs = document.querySelector('.bench').bench.sys.fs;
+            return ['build/out', 'install/setup.sh', 'log/test', '.ros/config', 'one.mcap', '.git/HEAD'].map(
+              (name) => fs.read(fs.home + '/' + name).trim(),
+            );
+          });
+          assert.deepEqual(copied.slice(0, 5), ['data', 'ok', 'trace', 'config', 'bytes']);
+          assert.ok(copied[5].length);
+        }
+        console.log('ok Git, build, install, log, .ros and recording transferred and reloaded');
         await open();
-        await t('echo changed > notes.txt');
+        await t('echo changed > notes.txt && echo "echo not-started" > .bashrc');
         await p.waitForTimeout(250);
         await btn('Open in the simulator').first().click();
         await btn('Keep both').click();
@@ -118,7 +139,13 @@ export async function check({ fresh, work, url }) {
           await p.evaluate(() => document.querySelector('.bench').bench.sys.fs.read('/home/kit/notes.txt')),
           'lesson\n',
         );
-        console.log('ok collision keeps both');
+        const startup = await p.evaluate(() => {
+          const fs = document.querySelector('.bench').bench.sys.fs;
+          return [fs.read(fs.home + '/.bashrc'), fs.read(fs.home + '/demo-1/.bashrc')];
+        });
+        assert.ok(!startup[0].includes('not-started'));
+        assert.equal(startup[1].trim(), 'echo not-started');
+        console.log('ok collision keeps both and imported startup stays inactive');
       } else if (place === 'busy') {
         const { term, $ } = await work(p);
         await term('sleep 180', false);
@@ -153,7 +180,7 @@ export async function check({ fresh, work, url }) {
             console.log('level sourced', PREFIX);
           }
         }
-        for (const [line, target] of commands) {
+        for (const [line, target, advice] of commands) {
           const sel = host.startsWith('.bench') ? '.bench .term:has(.xterm)' : host;
           const box = host.startsWith('.bench')
             ? p.locator('.bench .term').nth(
@@ -171,8 +198,8 @@ export async function check({ fresh, work, url }) {
             .first()
             .waitFor();
           console.log('ok', place, line);
-          if (line === 'rostopic list')
-            assert.match(await p.locator('.terminal-advice:visible').first().innerText(), /ros2 topic list/);
+          if (advice)
+            await p.locator('.terminal-advice:visible').filter({ hasText: advice }).first().waitFor();
           else {
             await box.locator('.xterm:visible').first().click();
             await p.keyboard.press('Control+c');

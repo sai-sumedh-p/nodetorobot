@@ -1,5 +1,5 @@
 // Commands, the error decoder and the glossary, with one search box.
-import { copy, h, icon, paint } from './dom.js';
+import { clearSearch, copy, h, icon, paint } from './dom.js';
 import { COMMANDS, GLOSSARY } from '../content/commands.js';
 import { ERRORS, decodeAll } from '../content/errors.js';
 import { GROUPS, MAN } from '../content/man.js';
@@ -61,6 +61,7 @@ export function reference(root, wanted) {
     oninput: () => filter(),
   });
   const none = h('p', { class: 'none', hidden: true }, 'Nothing matches. Try a shorter word.');
+  none.append(' ', clearSearch(find));
   const cmds = COMMANDS.map(([t, lv, list]) =>
     h(
       'section',
@@ -201,6 +202,7 @@ export function reference(root, wanted) {
           h(
             'nav',
             { class: 'jump', 'aria-label': 'On this page' },
+            h('a', { href: '#cheatsheet', class: 'chip' }, 'Cheat sheets'),
             secs.map((s) =>
               h(
                 'button',

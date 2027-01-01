@@ -1,3 +1,4 @@
+import { emptyView } from './view-help.js';
 // The live views beside the terminals: robot, graph, frames, plot and log.
 import { h, icon } from './dom.js';
 import { GraphView } from './graphview.js';
@@ -168,7 +169,7 @@ export class RobotView {
     this.empty = h(
       'div',
       { class: 'view-empty' },
-      h('p', {}, 'Nothing to see yet. Start a simulator in a terminal and it shows up here.'),
+      emptyView(el, 'No robot is running. Start a robot or turtlesim in a terminal.'),
     );
     el.append(this.grid, this.stageBox, this.empty);
     this.off = [
@@ -588,15 +589,16 @@ export class FramesView {
     const F = this.buf.frames;
     const names = this.buf.names();
     if (!names.length) {
+      if (this.key === 'empty') return;
       this.box.replaceChildren(
         h(
           'div',
           { class: 'view-empty' },
-          h('p', {}, 'No frames yet. They appear when something publishes on /tf or /tf_static.'),
+          emptyView(this.el, 'No frames yet. Start a node that publishes on /tf or /tf_static.'),
         ),
       );
       this.info.textContent = '';
-      this.key = '';
+      this.key = 'empty';
       return;
     }
     const kids = new Map();
@@ -702,11 +704,12 @@ export class PlotView {
         e.target.value = '';
       },
     });
+    this.empty = emptyView(el, 'Start a publisher, then choose a number from Add a value.');
     this.legend = h('div', { class: 'plot-legend' });
     this.cv = h('canvas', { role: 'img', 'aria-label': 'Values over the last 20 seconds' });
     el.append(
       h('div', { class: 'plot-bar' }, this.pick, this.legend),
-      h('div', { class: 'plot-box' }, this.cv),
+      h('div', { class: 'plot-box' }, this.empty, this.cv),
     );
     this.fill();
   }
@@ -764,6 +767,7 @@ export class PlotView {
     this.names();
   }
   names() {
+    this.empty.hidden = this.lines.length > 0;
     this.legend.replaceChildren(
       ...this.lines.map((l) => {
         l.val = h('b');
@@ -806,12 +810,7 @@ export class PlotView {
         }
     c.font = '500 13px "M PLUS 1", system-ui';
     c.fillStyle = '#b1b3b8';
-    if (!this.lines.length) {
-      c.textAlign = 'center';
-      c.font = '500 16px "M PLUS 1", system-ui';
-      c.fillText('Pick a value from the list to draw it over time.', W / 2, H / 2);
-      return;
-    }
+    if (!this.lines.length) return;
     if (lo === Infinity) {
       c.textAlign = 'center';
       c.fillText('Waiting for messages…', W / 2, H / 2);
@@ -873,6 +872,27 @@ export class LogView {
     this.el = el;
     el.classList.add('log-view');
     this.min = 20;
+    this.empty = emptyView(el, 'No messages yet. Start a node that writes to the ROS log.');
+    this.filtered = h(
+      'div',
+      { class: 'view-guide' },
+      h('p', {}, 'The filter hides all the logged messages.'),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'mini',
+          onclick: () => {
+            const pick = el.querySelector('#log-min');
+            pick.value = '10';
+            pick.dispatchEvent(new Event('change'));
+            pick.focus();
+          },
+        },
+        'Show everything',
+      ),
+    );
+    this.filtered.hidden = true;
     this.body = h('div', { class: 'log-body', role: 'log', 'aria-label': 'Log messages', tabindex: 0 });
     el.append(
       h(
@@ -886,6 +906,8 @@ export class LogView {
             onchange: (e) => {
               this.min = Number(e.target.value);
               for (const r of this.body.children) r.hidden = Number(r.dataset.l) < this.min;
+              this.filtered.hidden =
+                !this.body.childElementCount || !!this.body.querySelector('.log-row:not([hidden])');
             },
           },
           [
@@ -895,8 +917,22 @@ export class LogView {
             ['40', 'errors only'],
           ].map(([v, t]) => h('option', { value: v, selected: v === '20' }, t)),
         ),
-        h('button', { type: 'button', class: 'mini', onclick: () => this.body.replaceChildren() }, 'Clear'),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'mini',
+            onclick: () => {
+              this.body.replaceChildren();
+              this.filtered.hidden = true;
+              this.empty.hidden = false;
+            },
+          },
+          'Clear',
+        ),
       ),
+      this.empty,
+      this.filtered,
       this.body,
     );
     const names = { 10: 'debug', 20: 'info', 30: 'warn', 40: 'error', 50: 'fatal' };
@@ -911,8 +947,10 @@ export class LogView {
         );
         r.hidden = m.level < this.min;
         const end = this.body.scrollTop + this.body.clientHeight > this.body.scrollHeight - 30;
+        this.empty.hidden = true;
         this.body.append(r);
         if (this.body.children.length > 400) this.body.firstChild.remove();
+        this.filtered.hidden = !r.hidden || !!this.body.querySelector('.log-row:not([hidden])');
         if (end) this.body.scrollTop = 1e9;
       }),
     ];

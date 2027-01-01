@@ -2,13 +2,14 @@
 // own, and answers to what a school asks.
 import { CODES, TASK_IDS } from '../content/examlist.js';
 import { EXERCISE_IDS } from '../content/exerciselist.js';
-import { copy, h, icon, md, toast } from './dom.js';
+import { toClipboard, h, icon, md, toast } from './dom.js';
 import { ALL_IDS } from '../content/tracks.js';
 import { CONCEPT_IDS, CONCEPTS } from '../content/concepts.js';
 import { TOOLS } from '../content/tools.js';
 import { FAULT_IDS } from '../content/drills.js';
 import { CHALLENGE_IDS } from '../content/challenges.js';
 import { COURSES } from '../content/courses.js';
+import { go } from '../core/go.js';
 import { CONFIG } from '../../config.js';
 import { cleanCourse, pack, toCourseFile } from '../core/course.js';
 import { pathOf } from '../core/routes.js';
@@ -63,7 +64,7 @@ const ASKED = [
   ],
   [
     'Is our Wi-Fi good enough?',
-    'The first Python level loads about 10 MB, the first C++ level about 40 MB. For a lab with slow Wi-Fi, [use it without internet](#offline).',
+    'Allow about 14 MB for the first Python run and 40 MB for the first C++ build. The Simulator shows progress in MB. For a lab with slow Wi-Fi, [use it without internet](#offline).',
   ],
   [
     'What happens to the data of our students?',
@@ -112,7 +113,6 @@ export async function teachingItems() {
     ...TOOLS.map((t) => ['tool', `tools/${t[0]}`]),
     ['tool', 'sandbox'],
     ['tool', 'write'],
-    ['tool', 'cheatsheet'],
   ];
   const stock = [];
   for (const [k, id] of all) {
@@ -127,14 +127,381 @@ export async function teachingItems() {
   }
   return stock;
 }
+const resources = [
+  ['ready', 'Ready-made courses', 'Choose a lesson, workshop or semester.'],
+  ['builder', 'Make a course', 'Put activities and your own links in order.'],
+  ['lecture', 'Lecture demos', 'Show one idea on the projector.'],
+  ['test', 'Make a test', 'Give students three faults to find.'],
+  ['reports', 'Student reports', 'Read work handed in as files.'],
+  ['scorm', 'Export to SCORM', 'Use a course in Moodle or Canvas.'],
+  ['how', 'How courses work', 'Share a course without accounts.'],
+  ['college', 'College questions', 'Check costs, privacy and lab requirements.'],
+];
+
+function resourceHome() {
+  const links = resources.map(([key, label, hint]) =>
+    h(
+      'li',
+      {},
+      h(
+        'a',
+        { href: '#teach/' + key },
+        h('span', {}, h('strong', {}, label), h('small', {}, hint)),
+        icon('right', 20),
+      ),
+    ),
+  );
+  return h(
+    'section',
+    { class: 'wrap teach-index' },
+    CONFIG.classes && h('a', { href: '#teach', class: 'teach-back' }, '‹ My classes'),
+    h('h1', {}, 'Teaching resources'),
+    h('ul', {}, links),
+    h('a', { href: '#cheatsheet', class: 'mini' }, icon('file', 17), 'Cheat sheets'),
+    CONFIG.classes &&
+      h(
+        'nav',
+        { class: 'row', 'aria-label': 'Classes' },
+        h('a', { href: '#teach/example' }, 'Look at an example'),
+        h('a', { href: '#teach/restore' }, 'Restore a class'),
+        h('a', { href: '#teach/join' }, 'Join a class'),
+        h('a', { href: '#progress/class' }, 'Today'),
+      ),
+  );
+}
+
+// Carry the chosen plan to the editor even when the browser blocks local storage.
+let picked;
+function editPlan(course, message) {
+  const draft = load();
+  if (
+    draft?.parts.some((p) => p.items.length) &&
+    !confirm('Replace your saved course draft? Save it as a file first if you want to keep it.')
+  )
+    return;
+  picked = { course: cleanCourse(course), message };
+  go('#teach/builder');
+}
+const courseLink = async (x) => new URL(pathOf(`#course/${await pack(x)}`), location.origin).href;
 export async function teach(root, part) {
-  if (CONFIG.classes && !['ready', 'lecture', 'builder', 'resources'].includes(part))
-    return (await import('./classes.js')).classes(root, part);
-  let c = load() || blank();
+  const page = resources.find(([key]) => key === part);
+  if (!page) {
+    if (CONFIG.classes && part !== 'resources') return (await import('./classes.js')).classes(root, part);
+    root.append(resourceHome());
+    return null;
+  }
+  const header = h(
+    'header',
+    { class: 'wrap teach-head' },
+    h(
+      'a',
+      { class: 'teach-back', href: CONFIG.classes ? '#teach/resources' : '#teach' },
+      '‹ Teaching resources',
+    ),
+    h('h1', {}, page[1]),
+    part === 'builder' && h('p', {}, 'Choose activities, put them in order and copy the course link.'),
+    part === 'scorm' &&
+      h('p', {}, 'Choose a course for Moodle or Canvas. Students need internet to open it.'),
+    part === 'ready' && h('a', { href: '#teach/builder' }, 'Make a course from scratch'),
+  );
+  const body = h('div', { class: 'teach' }, header);
+  root.append(body);
+  if (part === 'builder') return courseEditor(body);
+  if (part === 'scorm') body.append(exportPage());
+  if (part === 'ready') body.append(readyCourses());
+  if (part === 'lecture') body.append(lectures());
+  if (part === 'how') body.append(how());
+  if (part === 'reports')
+    body.append(
+      h(
+        'section',
+        { class: 'wrap teach-ask prose' },
+        h(
+          'p',
+          {},
+          'Ask each student to open ',
+          h('a', { href: '#progress/report' }, 'Your progress'),
+          ', enter their name and save a report. Open one or several files to compare times, hints and scores. You can run recorded challenge programs again.',
+        ),
+        h(
+          'p',
+          {},
+          'A report cannot show who was at the keyboard. For important marks, watch students work in the room.',
+        ),
+        h('a', { class: 'btn run', href: '#verify' }, 'Check a report'),
+      ),
+    );
+  if (part === 'test') body.append(testCourse());
+  if (part === 'college') body.append(college());
+  return null;
+}
+
+function readyCourses() {
+  const card = (x) =>
+    h(
+      'li',
+      {},
+      h('div', {}, h('h3', {}, x.name), h('p', { class: 'teach-time' }, x.time)),
+      h('p', {}, x.who),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn ghost',
+            onclick: async () => {
+              location.href = await courseLink(x.course);
+            },
+          },
+          'Look at it',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn ghost',
+            onclick: () => editPlan(x.course, `"${x.course.title}" is here now. Change whatever you like.`),
+          },
+          'Change it',
+        ),
+      ),
+    );
+  const main = MAIN.map((n) => COURSES.find((x) => x.name === n));
+  const more = COURSES.filter((x) => !MAIN.includes(x.name));
+  return h(
+    'section',
+    { class: 'wrap teach-ready', id: 'ready' },
+
+    h('ul', {}, main.map(card)),
+    h(
+      'details',
+      { class: 'fold' },
+      h('summary', {}, `${more.length} more courses`),
+      h('ul', {}, more.map(card)),
+    ),
+  );
+}
+function lectures() {
+  return h(
+    'section',
+    { class: 'teach-lecture', id: 'lecture', 'aria-labelledby': 'tl-t' },
+    h(
+      'div',
+      { class: 'wrap' },
+      h('h2', { id: 'tl-t' }, 'Five minutes for your next lecture'),
+      h(
+        'p',
+        { class: 'lede' },
+        'Open one of these on the projector, ask the question, and let the robot answer.',
+      ),
+      h(
+        'ul',
+        {},
+        LECTURE.map(([title, ask, act, href]) =>
+          h(
+            'li',
+            {},
+            h('h3', {}, title),
+            h('p', { class: 'ask' }, `“${ask}”`),
+            h('p', {}, act),
+            h('a', { class: 'btn ghost', href }, 'Open it'),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+function how() {
+  return h(
+    'section',
+    { class: 'wrap teach-how', 'aria-label': 'How it works' },
+    h(
+      'ol',
+      {},
+      h(
+        'li',
+        {},
+        h('h2', {}, 'Choose'),
+        h(
+          'p',
+          {},
+          'Choose a ',
+          h('a', { href: '#teach/ready' }, 'ready-made course'),
+          ' or ',
+          h('a', { href: '#teach/builder' }, 'make your own'),
+          '.',
+        ),
+      ),
+      h(
+        'li',
+        {},
+        h('h2', {}, 'Send one link'),
+        h('p', {}, 'It opens on any laptop, without accounts. It also goes into Moodle or Canvas.'),
+      ),
+      h(
+        'li',
+        {},
+        h('h2', {}, 'See the results'),
+        h('p', {}, 'Every student hands in one file. Open all of them together, to compare their work.'),
+      ),
+    ),
+    h(
+      'figure',
+      { class: 'teach-table' },
+      h(
+        'table',
+        {},
+        h(
+          'tr',
+          {},
+          ['Student', 'Levels', 'Broken robots', 'Without hints'].map((t) => h('th', {}, t)),
+        ),
+        [
+          ['Orbit Finch', '12', '3', '10'],
+          ['Rivet Blue', '12', '3', '7'],
+          ['Comet Moss', '9', '1', '4'],
+        ].map((l) =>
+          h(
+            'tr',
+            {},
+            l.map((t) => h('td', {}, t)),
+          ),
+        ),
+      ),
+      h(
+        'figcaption',
+        {},
+        'An example with made-up names. The real one also has times and scores, and can be saved for a spreadsheet. ',
+        h('a', { href: '#verify' }, 'Open reports'),
+      ),
+    ),
+  );
+}
+function testCourse() {
+  return h(
+    'section',
+    { class: 'wrap teach-ask prose' },
+    h(
+      'p',
+      {},
+      'Every broken robot has a number. The same number gives the same fault, another number gives another one. Make a course with three randomly chosen faults. The report of each student says how long it took, and which commands were typed.',
+    ),
+    h(
+      'p',
+      {},
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'btn run',
+          onclick: async () => {
+            const { KIND_IDS: ks } = await import('../content/drills.js');
+            const pick = [...ks].sort(() => Math.random() - 0.5).slice(0, 3);
+            const now = new Date();
+            editPlan(
+              {
+                title: `Test, ${now.toLocaleDateString('en', { day: 'numeric', month: 'long' })}`,
+                text: 'Three robots are broken. Find out why, and repair them. When you are done, make a report on the page "Your progress" and hand it in.',
+                parts: [
+                  {
+                    title: 'Repair these three',
+                    items: pick.map((k) => `drill-${k}-${100 + Math.floor(Math.random() * 899)}`),
+                  },
+                ],
+              },
+              'A new test is ready. Copy the link and give it to your students.',
+            );
+          },
+        },
+        'Make a new test',
+      ),
+    ),
+  );
+}
+function college() {
+  return h(
+    'section',
+    { class: 'wrap teach-ask prose' },
+    h('p', {}, h('a', { href: '#offline' }, 'Use it without internet')),
+    ASKED.map(([q, a]) => h('details', { class: 'fold' }, h('summary', {}, q), h('div', { html: md(a) }))),
+    h(
+      'p',
+      {},
+      'Something else? ',
+      h('a', { href: '#about', 'data-feedback': '' }, 'Ask us'),
+      '. We also like to hear what is missing for your course.',
+    ),
+  );
+}
+async function downloadScorm(x, say) {
+  say.textContent = 'Preparing the course…';
+  try {
+    const [{ scorm }, { save: put }] = await Promise.all([
+      import('../core/scorm.js'),
+      import('../data/zip.js'),
+    ]);
+    const home = new URL(await courseLink(x));
+    if (CONFIG.home && /^(localhost|127\.)/.test(home.hostname)) {
+      const own = new URL(CONFIG.home);
+      home.protocol = own.protocol;
+      home.host = own.host;
+    }
+    put(`${fileName(x.title)}-scorm.zip`, scorm(x, home.href), 'application/zip');
+    say.textContent =
+      'Upload this ZIP as a SCORM activity in Moodle or Canvas. Completion scores come from the browser. Check important work in person.';
+  } catch {
+    say.textContent = 'The ZIP could not be made. Check that the course opens in this browser and try again.';
+  }
+}
+function exportPage() {
+  const draft = load();
+  const choices = COURSES.map((x) => ({ label: x.name, course: x.course }));
+  const hasDraft = draft?.parts.some((p) => p.items.length);
+  if (hasDraft)
+    choices.unshift({ label: 'Your draft · ' + (draft.title || 'Untitled course'), course: draft });
+  const say = h('p', { role: 'status' });
+  const info = h('p', { 'aria-live': 'polite' });
+  const choose = h(
+    'select',
+    { 'aria-label': 'Course to export' },
+    choices.map(({ label }, i) => h('option', { value: String(i) }, label)),
+  );
+  const current = () => choices[choose.selectedIndex].course;
+  choose.onchange = () => {
+    const x = current();
+    info.textContent = x.title + ' · ' + x.parts.reduce((n, p) => n + p.items.length, 0) + ' activities';
+    say.textContent = '';
+  };
+  choose.onchange();
+  return h(
+    'section',
+    { class: 'wrap teach-ask prose teach-export' },
+    h('label', { class: 'field' }, 'Course to export', choose),
+    info,
+    h(
+      'div',
+      { class: 'row' },
+      h(
+        'button',
+        { type: 'button', class: 'btn run', onclick: () => downloadScorm(current(), say) },
+        'Download SCORM ZIP',
+      ),
+      h('a', { href: '#teach/builder' }, hasDraft ? 'Edit your draft' : 'Make a course'),
+    ),
+    say,
+  );
+}
+
+async function courseEditor(root) {
+  const selection = picked;
+  picked = null;
+  let c = selection?.course || load() || blank();
   let at = 0;
   let kind = 'all';
   let query = '';
-  const link = async (x) => new URL(pathOf(`#course/${await pack(x)}`), location.origin).href;
+  const link = courseLink;
   const KINDS = {
     all: 'All',
     level: 'Levels',
@@ -160,7 +527,9 @@ export async function teach(root, part) {
       /* it still works until the page is closed */
     }
     look(cleanCourse(c)).then((x) => {
-      sum.textContent = x.all.length ? `${x.all.length} things to do, ${span(x.min)}` : 'Nothing in it yet';
+      sum.textContent = x.all.length
+        ? `${x.all.length} things to do, ${span(x.min)}`
+        : 'Add an activity from the list to start your course.';
     });
   };
   const field = (label, get, set, { long, max = 90, ph = '' } = {}) => {
@@ -370,7 +739,26 @@ export async function teach(root, part) {
               ),
             ),
           )
-        : [h('li', { class: 'fine' }, 'Nothing has this name.')]),
+        : [
+            h(
+              'li',
+              { class: 'fine' },
+              'No activities match these filters. ',
+              h(
+                'button',
+                {
+                  type: 'button',
+                  onclick: () => {
+                    const input = root.querySelector('.tb-pick input[type=search]');
+                    input.value = query = '';
+                    chips.firstChild.click();
+                    input.focus();
+                  },
+                },
+                'Clear search',
+              ),
+            ),
+          ]),
     );
   };
   const chips = h(
@@ -463,15 +851,14 @@ export async function teach(root, part) {
     at = 0;
     redraw();
     say.textContent = note;
-    const box = document.getElementById('builder');
-    box.open = true;
-    box.scrollIntoView();
+    document.getElementById('builder').scrollIntoView();
   };
   const file = pickFiles(
     'Load a file',
     async (l) => {
       if (!l[0]) return;
       try {
+        say.textContent = 'Reading your course…';
         const t = new TextDecoder().decode(await bytesOf(l[0]));
         let x;
         try {
@@ -488,7 +875,7 @@ export async function teach(root, part) {
         const y = cleanCourse(x, notes);
         take(y, notes.length ? `Loaded. ${notes.slice(0, 4).join(' ')}` : 'Loaded.');
       } catch (e) {
-        say.textContent = e.message;
+        say.textContent = e.message + ' Choose a JSON or YAML course file and try again.';
       }
     },
     { accept: '.json,.yaml,.yml', many: false },
@@ -501,227 +888,58 @@ export async function teach(root, part) {
     await f(cleanCourse(c));
   };
 
-  const card = (x) =>
-    h(
-      'li',
-      {},
-      h('div', {}, h('h3', {}, x.name), h('p', { class: 'teach-time' }, x.time)),
-      h('p', {}, x.who),
-      h(
-        'div',
-        { class: 'row' },
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn',
-            onclick: async () => {
-              location.href = await link(x.course);
-            },
-          },
-          'Look at it',
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn ghost',
-            onclick: () => take(x.course, `"${x.course.title}" is here now. Change whatever you like.`),
-          },
-          'Change it',
-        ),
-      ),
-    );
-  const main = MAIN.map((n) => COURSES.find((x) => x.name === n));
-  const more = COURSES.filter((x) => !MAIN.includes(x.name));
   root.append(
     h(
-      'div',
-      { class: 'teach' },
+      'section',
+      { class: 'teach-build', id: 'builder' },
       h(
-        'header',
-        { class: 'wrap pr-head' },
-        h('h1', {}, 'Teach ROS 2 without the installation day'),
-        h(
-          'p',
-          { class: 'lede' },
-          'Your students open one link and work on a robot in the browser. You see what each of them can do. It is free, for as many students as you like.',
-        ),
+        'div',
+        { class: 'wrap' },
         h(
           'div',
-          { class: 'row' },
-          h('a', { class: 'btn big', href: '#teach/ready' }, 'Choose a course'),
-          h('a', { class: 'btn big ghost', href: '#teach/lecture' }, 'Show it in a lecture'),
-          h('a', { class: 'btn big ghost', href: '#cheatsheet' }, 'Cheat sheet for students'),
-        ),
-      ),
-      h(
-        'section',
-        { class: 'wrap teach-how', 'aria-label': 'How it works' },
-        h(
-          'ol',
-          {},
-          h(
-            'li',
-            {},
-            h('h2', {}, 'Choose'),
-            h('p', {}, 'Take a finished course, from one lesson to a semester. Or put your own together.'),
-          ),
-          h(
-            'li',
-            {},
-            h('h2', {}, 'Send one link'),
-            h('p', {}, 'It opens on any laptop, without accounts. It also goes into Moodle or Canvas.'),
-          ),
-          h(
-            'li',
-            {},
-            h('h2', {}, 'See the results'),
-            h(
-              'p',
-              {},
-              'Every student hands in one file. Open all of them together, and they become this table:',
-            ),
-          ),
-        ),
-        h(
-          'figure',
-          { class: 'teach-table' },
-          h(
-            'table',
-            {},
-            h(
-              'tr',
-              {},
-              ['Student', 'Levels', 'Broken robots', 'Without hints'].map((t) => h('th', {}, t)),
-            ),
-            [
-              ['Asha', '12', '3', '10'],
-              ['Ravi', '12', '3', '7'],
-              ['Meera', '9', '1', '4'],
-            ].map((l) =>
-              h(
-                'tr',
-                {},
-                l.map((t) => h('td', {}, t)),
-              ),
-            ),
-          ),
-          h(
-            'figcaption',
-            {},
-            'An example with made-up names. The real one also has times and scores, and can be saved for a spreadsheet. ',
-            h('a', { href: '#verify' }, 'Open reports'),
-          ),
-        ),
-      ),
-      h(
-        'section',
-        { class: 'wrap teach-ready', id: 'ready', 'aria-labelledby': 'tr-t' },
-        h('h2', { id: 'tr-t' }, 'Ready-made courses'),
-        h('ul', {}, main.map(card)),
-        h(
-          'details',
-          { class: 'fold' },
-          h('summary', {}, `${more.length} more: a workshop, tests, interviews, research`),
-          h('ul', {}, more.map(card)),
-        ),
-      ),
-      h(
-        'section',
-        { class: 'teach-lecture', id: 'lecture', 'aria-labelledby': 'tl-t' },
-        h(
-          'div',
-          { class: 'wrap' },
-          h('h2', { id: 'tl-t' }, 'Five minutes for your next lecture'),
-          h(
-            'p',
-            { class: 'lede' },
-            'Open one of these on the projector, ask the question, and let the robot answer.',
-          ),
-          h(
-            'ul',
-            {},
-            LECTURE.map(([title, ask, act, href]) =>
-              h(
-                'li',
-                {},
-                h('h3', {}, title),
-                h('p', { class: 'ask' }, `“${ask}”`),
-                h('p', {}, act),
-                h('a', { class: 'btn', href }, 'Open it'),
-              ),
-            ),
-          ),
-        ),
-      ),
-      h(
-        'details',
-        { class: 'teach-build', id: 'builder' },
-        h(
-          'summary',
-          { class: 'wrap' },
-          h('h2', {}, 'Put together your own'),
-          h('span', {}, 'Levels, broken robots, challenges and pages of your own, in your order.'),
-        ),
-        h(
-          'div',
-          { class: 'wrap' },
-          top,
+          { class: 'tb-bar' },
+          sum,
           h(
             'div',
-            { class: 'tb' },
-            h('div', { class: 'tb-plan' }, h('h3', {}, 'Your course'), plan),
+            { class: 'row' },
             h(
-              'div',
-              { class: 'tb-pick' },
-              h('h3', {}, 'What you can add'),
-              h('input', {
-                type: 'search',
-                placeholder: 'Search: lidar, launch, python…',
-                'aria-label': 'Search for something to add',
-                oninput: (e) => {
-                  query = e.target.value;
-                  drawFound();
-                },
-              }),
-              chips,
-              found,
-              own,
+              'button',
+              {
+                type: 'button',
+                class: 'btn run',
+                onclick: ready(async (x) => {
+                  const url = await link(x);
+                  if (await toClipboard(url))
+                    say.textContent = 'Link copied. If you change the course, give students the new link.';
+                  else {
+                    const box = h('input', { value: url, readOnly: true, 'aria-label': 'Course link' });
+                    say.replaceChildren('Copying is blocked. Copy the selected course link. ', box);
+                    box.select();
+                  }
+                }),
+              },
+              icon('link', 18),
+              'Copy the link',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'btn ghost',
+                onclick: ready(async (x) => {
+                  location.href = await link(x);
+                }),
+              },
+              'See it as a student',
             ),
           ),
           h(
-            'div',
-            { class: 'tb-bar' },
-            sum,
+            'details',
+            { class: 'fold tb-options' },
+            h('summary', {}, 'Files and SCORM'),
             h(
               'div',
               { class: 'row' },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  class: 'btn',
-                  onclick: ready(async (x) => {
-                    await copy(await link(x));
-                    say.textContent =
-                      'The link is copied. The whole course is in it, so nobody else can change it. If you change the course, give out the new link.';
-                  }),
-                },
-                icon('link', 18),
-                'Copy the link',
-              ),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  class: 'btn ghost',
-                  onclick: ready(async (x) => {
-                    location.href = await link(x);
-                  }),
-                },
-                'See it as a student',
-              ),
               h(
                 'button',
                 {
@@ -739,22 +957,7 @@ export async function teach(root, part) {
                 {
                   type: 'button',
                   class: 'btn ghost',
-                  onclick: ready(async (x) => {
-                    const [{ scorm }, { save: put }] = await Promise.all([
-                      import('../core/scorm.js'),
-                      import('../data/zip.js'),
-                    ]);
-                    const home = new URL(await link(x));
-                    // On a teacher's own computer, the package still has to lead to the public address.
-                    if (CONFIG.home && /^(localhost|127\.)/.test(home.hostname)) {
-                      const own = new URL(CONFIG.home);
-                      home.protocol = own.protocol;
-                      home.host = own.host;
-                    }
-                    put(`${fileName(x.title)}-scorm.zip`, scorm(x, home.href), 'application/zip');
-                    say.textContent =
-                      'Upload this file as a SCORM activity in Moodle, Canvas or another platform. It shows the course and gets the share that is done as a score, without accounts here. The score comes from the browser of the student. When it counts for a mark, ask for the report as well: it proves the work.';
-                  }),
+                  onclick: ready((x) => downloadScorm(x, say)),
                 },
                 CONFIG.offline ? 'SCORM playback needs internet' : 'For Moodle or Canvas (SCORM)',
               ),
@@ -765,6 +968,8 @@ export async function teach(root, part) {
                   type: 'button',
                   class: 'btn ghost',
                   onclick: () => {
+                    if (!confirm('Empty this course draft? Save it as a file first if you need a copy.'))
+                      return;
                     c = blank();
                     at = 0;
                     say.textContent = '';
@@ -775,79 +980,36 @@ export async function teach(root, part) {
               ),
             ),
           ),
-          say,
         ),
-      ),
-      h(
-        'section',
-        { class: 'wrap teach-ask prose' },
-        h('h2', {}, 'See what your students have done'),
+        say,
+        top,
         h(
-          'p',
-          {},
-          'Everything stays with the student. When you want to see it, ask for a report: on the page ',
-          h('a', { href: '#progress/report' }, 'Your progress'),
-          ', they enter their name and save one file. You open it on the page ',
-          h('a', { href: '#verify' }, 'Check a report'),
-          '. It shows the levels, the times and the hints used, and the programs that were written for the challenges. You can let those programs run again and see the score for yourself.',
-        ),
-        h('h2', {}, 'A fair test'),
-        h(
-          'p',
-          {},
-          'Every broken robot has a number. The same number gives the same fault, another number gives another one. The button makes a course with three faults that nobody has seen before. The report of each student says how long it took, and which commands were typed.',
-        ),
-        h(
-          'p',
-          {},
+          'div',
+          { class: 'tb' },
+          h('div', { class: 'tb-plan' }, h('h3', {}, 'Your course'), plan),
           h(
-            'button',
-            {
-              type: 'button',
-              class: 'btn',
-              onclick: async () => {
-                const { KIND_IDS: ks } = await import('../content/drills.js');
-                const pick = [...ks].sort(() => Math.random() - 0.5).slice(0, 3);
-                const now = new Date();
-                take(
-                  {
-                    title: `Test, ${now.toLocaleDateString('en', { day: 'numeric', month: 'long' })}`,
-                    text: 'Three robots are broken. Find out why, and repair them. When you are done, make a report on the page "Your progress" and hand it in.',
-                    parts: [
-                      {
-                        title: 'Repair these three',
-                        items: pick.map((k) => `drill-${k}-${100 + Math.floor(Math.random() * 899)}`),
-                      },
-                    ],
-                  },
-                  'A new test is ready. Copy the link and give it to your students.',
-                );
+            'div',
+            { class: 'tb-pick' },
+            h('h3', {}, 'What you can add'),
+            h('input', {
+              type: 'search',
+              placeholder: 'Search: lidar, launch, python…',
+              'aria-label': 'Search for something to add',
+              oninput: (e) => {
+                query = e.target.value;
+                drawFound();
               },
-            },
-            'Make a new test',
+            }),
+            chips,
+            found,
+            own,
           ),
-        ),
-        h('h2', {}, 'What a college asks'),
-        h('p', {}, h('a', { href: '#offline' }, 'Use it without internet')),
-        ASKED.map(([q, a]) =>
-          h('details', { class: 'fold' }, h('summary', {}, q), h('div', { html: md(a) })),
-        ),
-        h(
-          'p',
-          {},
-          'Something else? ',
-          h('a', { href: '#about', 'data-feedback': '' }, 'Ask us'),
-          '. We also like to hear what is missing for your course.',
         ),
       ),
     ),
   );
   redraw();
   drawFound();
-  if (['ready', 'lecture', 'builder'].includes(part)) {
-    const el = document.getElementById(part);
-    if (part === 'builder') el.open = true;
-    requestAnimationFrame(() => el.scrollIntoView());
-  }
+  if (selection) say.textContent = selection.message;
   return null;
 }

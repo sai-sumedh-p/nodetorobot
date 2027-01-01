@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 import { nameAt } from './site/js/core/routes.js';
+import { CONFIG } from './site/config.js';
+import { runtimePolicy } from './tools/site/runtime-policy.mjs';
 
 const args = process.argv.slice(2);
 const finished = args.includes('--dist');
@@ -35,6 +37,7 @@ const types = {
   '.woff2': 'font/woff2',
   '.wasm': 'application/wasm',
   '.zip': 'application/zip',
+  '.pdf': 'application/pdf',
   '.py': 'text/x-python; charset=utf-8',
   '.ico': 'image/x-icon',
   '.md': 'text/markdown; charset=utf-8',
@@ -85,6 +88,16 @@ async function send(req, res, code, path, file) {
     vary: 'accept-encoding',
   };
   for (const r of await rules()) if (r.re.test(path)) for (const [k, v] of r.set) head[k.toLowerCase()] = v;
+  if (!finished && CONFIG.runtimeBase) {
+    if (head['content-security-policy'])
+      head['content-security-policy'] = runtimePolicy(head['content-security-policy']);
+    if (path === '/index.html') {
+      head['cache-control'] = 'no-store';
+      res.writeHead(code, head);
+      res.end(req.method === 'HEAD' ? undefined : runtimePolicy(await readFile(file, 'utf8')));
+      return;
+    }
+  }
   // On your own computer, changes should show at once.
   if (!network || !head['cache-control']) head['cache-control'] = 'no-cache';
   if (code === 200 && Date.parse(req.headers['if-modified-since'] || '') >= time * 1000) {

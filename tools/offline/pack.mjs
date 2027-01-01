@@ -22,6 +22,7 @@ const mime = {
   woff2: 'font/woff2',
   mp4: 'video/mp4',
   zip: 'application/zip',
+  pdf: 'application/pdf',
   txt: 'text/plain',
   md: 'text/markdown',
   py: 'text/plain',

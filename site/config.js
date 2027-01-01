@@ -2,6 +2,7 @@
 // The first part lets people sign in and find their progress on every device. The
 // rules of that database are in supabase/schema.sql.
 export const CONFIG = {
+  runtimeBase: '', // Optional HTTPS directory containing vendor/{pyodide,clang,mujoco}. Empty uses this site.
   classes: true, // The pages for teachers and their classes. They need the files in supabase/migrations.
   supabase: {
     url: 'https://wthuidnepyxtwhnjxvec.supabase.co', // https://your-project.supabase.co

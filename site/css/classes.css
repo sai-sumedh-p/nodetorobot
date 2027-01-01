@@ -1,3 +1,12 @@
+.cl-pin {
+  display: block;
+  font: clamp(2.6rem, 9vw, 6rem) var(--mono);
+  font-weight: bold;
+  letter-spacing: 0.08em;
+}
+.cl-room {
+  margin-block: 1rem;
+}
 .classrooms {
   padding-block: clamp(24px, 4vw, 60px) 90px;
   overflow-wrap: anywhere;
@@ -46,10 +55,33 @@
   border-top: 1px solid var(--line);
   padding-top: 24px;
 }
+.cl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 .cl-owned {
-  padding: 16px 0;
-  font-size: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 17px 0;
+  font-size: clamp(18px, 2vw, 22px);
   border-top: 1px solid var(--line);
+  text-decoration: none;
+}
+.cl-owned::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+  margin-right: 8px;
+}
+.cl-owned:hover {
+  text-decoration: underline;
 }
 .cl-nav {
   gap: 24px;

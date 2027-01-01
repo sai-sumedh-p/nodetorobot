@@ -1,6 +1,7 @@
 // An assignment uses the normal workbench, workers, Files, session and outbox.
 import { h, fill } from './dom.js';
 import { account } from '../core/account.js';
+import { draftKeys } from '../core/class-work.js';
 import { workFiles } from '../core/report.js';
 import { assignment, instruction } from '../content/exercises/assignment.js';
 
@@ -37,18 +38,24 @@ export async function attempt(root, id, bench) {
     def.ready = (s) => s.background('ros2 launch kit_sim world.launch.py');
     def.views = ['robot', 'files'];
   }
-  const key = !trial && ['nodetorobot.own', saved.data.mid, saved.data.sid, id].join('.');
-  const initial = trial ? null : JSON.parse(localStorage.getItem(key) || 'null');
+  const [key, legacy] = trial ? [] : draftKeys(saved.owner, saved.data);
+  const initial = trial
+    ? null
+    : JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(legacy) ?? 'null');
   def.storage = {
     load: () => initial,
     save(value) {
       if (trial) return true;
+      if (account.user?.id !== saved.owner) return false;
       try {
-        if (value) localStorage.setItem(key, JSON.stringify(value));
-        else {
+        if (value) {
+          localStorage.setItem(key, JSON.stringify(value));
+        } else {
+          localStorage.removeItem(legacy + '.words');
           localStorage.removeItem(key);
           localStorage.removeItem(key + '.words');
         }
+        localStorage.removeItem(legacy);
         return true;
       } catch {
         return false;
@@ -110,16 +117,37 @@ export async function attempt(root, id, bench) {
         'aria-label': 'Your answer',
         oninput: () => {
           last = '';
-          if (!trial)
+          if (!trial && account.user?.id === saved.owner)
             try {
               localStorage.setItem(key + '.words', answer.value);
+              localStorage.removeItem(legacy + '.words');
             } catch {
               b.storageWarning.hidden = false;
             }
         },
       });
     }
-    if (manual && !trial) answer.value = localStorage.getItem(key + '.words') ?? saved.previousAnswer ?? '';
+    if (manual && !trial)
+      answer.value =
+        localStorage.getItem(key + '.words') ??
+        localStorage.getItem(legacy + '.words') ??
+        saved.previousAnswer ??
+        '';
+    const trouble = h('p', { role: 'alert', class: 'cl-status', hidden: true });
+    const retry = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn',
+        hidden: true,
+        onclick: () => {
+          retry.hidden = true;
+          trouble.hidden = true;
+          S.tick();
+        },
+      },
+      'Try sending again',
+    );
     const initialFiles = q.files.map((f) => h('li', {}, f.path));
     L.append(
       h(
@@ -131,6 +159,8 @@ export async function attempt(root, id, bench) {
         initialFiles.length > 0 && [h('strong', {}, 'Open in Files'), h('ul', {}, initialFiles)],
         h('h2', {}, 'Checks'),
         banner,
+        trouble,
+        retry,
         h('ul', { class: 'own-checks' }, rows),
         manual && [
           h('label', {}, 'Your answer', answer),
@@ -146,8 +176,16 @@ export async function attempt(root, id, bench) {
       ),
     );
     def.steps[0].check = (ctx) => {
-      const ok = goal(ctx);
-      return ok && (trial || b.classTask);
+      if (!goal(ctx) || !retry.hidden) return false;
+      if (trial) return true;
+      if (!b.queueAssignment) return false;
+      b.persist();
+      const error = b.queueAssignment(S);
+      trouble.hidden = !error;
+      trouble.textContent = error;
+      retry.hidden = manual || !error;
+      if (error && innerWidth <= 900) b.pane('lesson');
+      return !error;
     };
     if (!trial && saved.data.done) {
       S.over = true;
@@ -173,12 +211,9 @@ export async function attempt(root, id, bench) {
       banner.classList.toggle('cl-status', !!warn);
       banner.textContent = message;
     } else {
-      b.classEvent('finish');
       banner.textContent = manual
         ? 'Answer ready for teacher review. Check the bar for delivery.'
         : 'All checks passed.';
-      if (!manual) b.def.storage.save(null);
-      else localStorage.removeItem(key + '.words');
     }
     if (innerWidth <= 900) b.pane('lesson');
     banner.scrollIntoView({ block: 'nearest' });

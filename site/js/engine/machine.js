@@ -53,6 +53,7 @@ export class Machine extends Emitter {
     for (const f of ['setup.bash', 'local_setup.bash'])
       fs.put(`${PREFIX}/${f}`, '# Adds this ROS 2 installation to the environment of the current shell.\n');
     fs.put('/home/kit/.bashrc', `source ${PREFIX}/setup.bash\n`);
+    fs.defaultStartup = fs.read(fs.home + '/.bashrc');
     return fs;
   }
 

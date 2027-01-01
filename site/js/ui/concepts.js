@@ -1,10 +1,11 @@
 // The concept library: a list of everything, and one short page for each idea.
-import { $$, copy, h, icon, inline, pageMd, paint } from './dom.js';
+import { clearSearch, $$, copy, h, icon, inline, pageMd, paint } from './dom.js';
 import { CONCEPTS, CONCEPT_IDS, GROUPS, concept } from '../content/concepts.js';
 import { code, minutesOf, titleOf } from '../content/levels.js';
 import { store } from '../core/store.js';
 import { picture } from './pics.js';
 import { play } from './plays.js';
+import { question } from './read-question.js';
 import { go } from '../core/go.js';
 import { WORKFLOWS, workflow } from '../content/workflows.js';
 
@@ -114,6 +115,7 @@ function list(root) {
       none.hidden = k > 0;
     },
   });
+  none.append(' ', clearSearch(find));
   const map = h(
     'section',
     { class: 'con-map' },
@@ -138,6 +140,7 @@ function list(root) {
           { class: 'lede' },
           `${CONCEPT_IDS.length} short pages. Each one says what the thing is in one sentence, shows it in a picture, lets you try it, and ends with the exact details for those who want them.${n ? ` You have read ${n}.` : ''}`,
         ),
+        h('a', { class: 'mini', href: '#cheatsheet' }, icon('file', 18), 'Cheat sheets'),
         h('div', { class: 'find' }, icon('search'), find),
       ),
       map,
@@ -239,44 +242,6 @@ async function page(root, id, setTitle, given) {
     clearTimeout(t);
     lab?.stop();
   };
-}
-
-// One question at the end: did it land?
-function question(q) {
-  const why = h('p', { class: 'why', hidden: true, 'aria-live': 'polite' });
-  const bs = q.a.map((a, i) =>
-    h(
-      'button',
-      {
-        type: 'button',
-        onclick: () => {
-          globalThis.dispatchEvent?.(
-            new CustomEvent('class-task', { detail: { kind: i === q.ok ? 'answer' : 'retry' } }),
-          );
-          why.hidden = false;
-          if (i === q.ok) {
-            bs.forEach((b) => {
-              b.disabled = true;
-            });
-            bs[i].classList.add('right');
-            why.innerHTML = inline(q.why);
-          } else {
-            bs[i].classList.add('wrong');
-            bs[i].disabled = true;
-            why.textContent = 'Not that one. Look again.';
-          }
-        },
-      },
-      h('span', { html: inline(a) }),
-    ),
-  );
-  return h(
-    'fieldset',
-    { class: 'ask con-ask' },
-    h('legend', {}, h('strong', {}, 'One question to check. '), h('span', { html: inline(q.q) })),
-    bs,
-    why,
-  );
 }
 
 // The whole way from an empty folder to a running program: steps to open one after the other.

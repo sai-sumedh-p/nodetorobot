@@ -10,7 +10,9 @@ const from = (dir) => createRequire(process.cwd() + '/out/' + dir + '/x.js');
 const { PGlite } = from('class-db')('@electric-sql/pglite');
 const { chromium, firefox } = from('pw')('playwright');
 const mode = process.argv[2],
-  ff = mode === 'firefox' || mode === 'own-firefox';
+  ff = mode === 'firefox' || mode?.endsWith('-firefox');
+const friendly = mode?.startsWith('friendly-');
+const teacher = mode?.startsWith('teacher-');
 const own = mode?.startsWith('own');
 const repair = mode?.startsWith('repair');
 const preview = mode === 'preview' || mode === 'preview-check';
@@ -24,6 +26,7 @@ await db.exec(await sql('schema'));
 await db.exec(await sql('migrations/001_classes'));
 await db.exec(await sql('migrations/002_open_classes'));
 await db.exec(await sql('migrations/003_assignments'));
+await db.exec(await sql('migrations/004_rooms_and_copies'));
 const ids = [randomUUID(), randomUUID(), randomUUID()];
 for (const id of ids) await db.query('insert into auth.users(id) values($1)', [id]);
 await db.query('insert into classroom.teachers values($1)', [ids[0]]);
@@ -79,7 +82,12 @@ async function fresh(who, enabled = true, locale) {
           JSON.stringify({
             home: origin + '/',
             classes: enabled,
-            supabase: { url: origin, key: randomUUID(), names: true },
+            supabase: {
+              url: origin,
+              key: randomUUID(),
+              names: true,
+              google: mode?.startsWith('teaching-wait') ? randomUUID() : false,
+            },
           }),
       });
     if (path.startsWith('/auth/'))
@@ -123,10 +131,10 @@ async function login(page) {
   await page.locator('dialog button[type=submit]').click();
 }
 async function shot(page, id) {
-  if (mode !== 'pictures' && !repair && !(own && !ff)) return;
+  if (mode !== 'pictures' && !repair && !((own || teacher) && !ff)) return;
   await page.evaluate(() => document.fonts.ready);
   const hide = await page.addStyleTag({ content: '#toasts{display:none!important}' });
-  if (own || ['session', 'today', 'results', 'share', 'home'].includes(id)) {
+  if (teacher || own || ['session', 'today', 'results', 'share', 'home'].includes(id)) {
     for (const width of [768, 1920, 2560]) {
       await page.setViewportSize({ width, height: 900 });
       assert.ok(
@@ -163,7 +171,13 @@ async function shot(page, id) {
       }
       await page.screenshot({
         path:
-          (own ? 'pictures/assignments/' : repair ? 'pictures/classes-part3/' : 'pictures/classes/') +
+          (teacher
+            ? 'pictures/teacher/'
+            : own
+              ? 'pictures/assignments/'
+              : repair
+                ? 'pictures/classes-part3/'
+                : 'pictures/classes/') +
           id +
           '-' +
           width +
@@ -195,6 +209,7 @@ try {
           channel: 'chrome',
           headless: mode !== 'preview',
           args: [
+            ...(friendly ? ['--enable-unsafe-swiftshader'] : []),
             '--disable-background-networking',
             '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
           ],
@@ -202,7 +217,25 @@ try {
   );
   console.log('Isolated', browser.version(), mode);
   p = await fresh(0);
-  if (own) {
+  if (mode?.startsWith('teaching-')) {
+    await (
+      await import('./teaching.mjs')
+    ).walk({ mode, p, origin, fresh, login, invoke, field, click, expect });
+  } else if (mode?.startsWith('safety-')) {
+    await (
+      await import('./student-safety.mjs')
+    ).check({ mode, origin, fresh, login, invoke, field, click, expect });
+  } else if (mode?.startsWith('sheets')) {
+    await (
+      await import('./sheet-pages.mjs')
+    ).check({ mode, origin, fresh, login, invoke, field, click, expect, p });
+  } else if (friendly) {
+    await (await import('./friendly.mjs')).walk({ mode, origin, fresh, login, invoke, click, expect, field });
+  } else if (teacher) {
+    await (
+      await import('./teacher-pages.mjs')
+    ).walk({ mode, p, origin, login, invoke, shot, click, expect, field, fresh });
+  } else if (own) {
     await (
       await import('./own-pages.mjs')
     ).walk({ mode, p, origin, login, invoke, shot, click, expect, field, fresh });
@@ -455,10 +488,10 @@ try {
       await x.locator('dialog.cl-detail').waitFor();
       await x.keyboard.press('Escape');
       await x.goto(origin + '/teachers#resources');
-      await expect(x, 'Teach ROS 2 without the installation day');
+      await expect(x, 'Teaching resources');
       const old = await fresh(2, false);
       await old.goto(origin + '/teachers');
-      await expect(old, 'Teach ROS 2 without the installation day');
+      await expect(old, 'Teaching resources');
       assert.equal(await old.locator('.classrooms').count(), 0);
       console.log('Account-free example, keyboard, legacy resources and disabled switch passed.');
     }

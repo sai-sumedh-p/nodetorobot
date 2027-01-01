@@ -1,21 +1,14 @@
 // The Python worker. If learner code hangs it, the page replaces it.
-import { LOST, sturdy } from '../core/download.js';
+import { LOST, meter, sturdy } from '../core/download.js';
 import { createHost } from './host.js';
 import { asset } from '../core/where.js';
 
 // The size of the files that the start needs, for the progress in percent.
 const SIZE = 13393701;
-let got = 0;
-let said = 0;
+const bootBytes = meter((bytes) => postMessage({ progress: Math.min(1, bytes / SIZE), bytes }));
+let extra;
 self.fetch = sturdy(self.fetch.bind(self), {
-  tell: (n) => {
-    got += n;
-    const x = Math.min(1, got / SIZE);
-    if (!host && x - said >= 0.01) {
-      said = x;
-      postMessage({ progress: x });
-    }
-  },
+  tell: (n) => (extra || bootBytes)(n),
   lost: () => {
     if (!host) postMessage({ failed: LOST });
   },
@@ -51,10 +44,10 @@ async function pump() {
         postMessage({ ready: host.version });
       } else if (m.t === 'speed') host.setSpeed(m.speed);
       else if (m.t === 'special') {
-        await host.prepare(m);
+        await prepare(m);
         postMessage({ reply: m.id, value: host.special(m) });
       } else {
-        if (m.t === 'spawn') await host.prepare(m);
+        if (m.t === 'spawn') await prepare(m);
         postMessage({ ops: host.handle(m, m.now), ep: m.ep });
       }
     } catch (err) {
@@ -62,6 +55,21 @@ async function pump() {
     }
   }
   busy = false;
+}
+
+// Optional packages load after boot. Keep the worker ready during this fetch.
+async function prepare(m) {
+  let reported = false;
+  extra = meter((bytes) => {
+    reported = true;
+    postMessage({ packageBytes: bytes });
+  });
+  try {
+    await host.prepare(m);
+  } finally {
+    extra = null;
+    if (reported) postMessage({ packageBytes: 0 });
+  }
 }
 
 // Is this package's file on our own server?

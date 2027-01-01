@@ -12,6 +12,7 @@ import { OWN, moveProgram, pushes } from '../../content/physics.js';
 import { flyProgram, walkProgram } from '../../content/robotprograms.js';
 import { PHYSICAL } from '../../content/robots.js';
 import { drive, watch } from '../../core/drive.js';
+import { mb, runtimeLabel } from '../../core/download.js';
 import { python } from '../../core/links.js';
 import { handoff } from '../../core/notes.js';
 import { pathOf } from '../../core/routes.js';
@@ -224,11 +225,18 @@ class Lab {
     const { link, src, main } = handoff.physics || {};
     handoff.physics = null;
     try {
-      this.mj = await loadMujoco();
+      this.wait.textContent = 'Loading the physics engine…';
+      this.mj = await loadMujoco((bytes) => {
+        this.wait.textContent = 'Loading physics · ' + mb(bytes);
+      });
     } catch (e) {
       fill(
         this.wait,
-        h('p', {}, `The physics engine did not load: ${e.message}`),
+        h(
+          'p',
+          {},
+          `The physics engine did not load. Check the connection or local server and try again. ${e.message}`,
+        ),
         mini('reset', 'Try again', () => this.begin(given)),
       );
       return;
@@ -257,7 +265,10 @@ class Lab {
     this.strip.set(scene.id);
     history.replaceState(history.state, '', pathOf(`#tools/physics/${scene.id}`));
     try {
-      const m = await scene.model(this.mj);
+      const m = await scene.model(this.mj, (bytes) => {
+        if (mine === this.visit && wish === this.wish)
+          this.wait.textContent = 'Loading the robot · ' + mb(bytes);
+      });
       if (mine !== this.visit || wish !== this.wish) {
         m.delete();
         return;
@@ -536,8 +547,8 @@ class Lab {
       h('div', { class: 'phys-term' }, box),
     );
     const text = state.textContent;
-    python.onState = (s) => {
-      state.textContent = /load|run|mod/.test(s) ? 'Python is loading: 13 MB, only this once…' : text;
+    python.onState = (s, x, bytes) => {
+      state.textContent = runtimeLabel('Python', s, bytes) || text;
     };
     sys.fs.put(inHome(file), code, { sys: false });
     this.files = new Files(editor, sys, { onSave: () => this.scene.onSave?.() });
@@ -628,7 +639,10 @@ class Lab {
       const { listOf } = await import('../../content/robotfiles.js');
       const src = await fromHub(link, { list: robot ? listOf('physics', robot.id)?.[0] : null });
       if (late()) return;
-      if (robot) fromPack(src, 'physics', robot.id);
+      if (robot)
+        fromPack(src, 'physics', robot.id, (bytes) => {
+          if (!late()) this.tell('Loading ' + robot.short + ' · ' + mb(bytes));
+        });
       const main = await mainOf(src, src.path);
       if (late()) return;
       if (!main) {
@@ -649,7 +663,7 @@ class Lab {
       history.replaceState(history.state, '', pathOf(`#tools/physics/${robot?.id || link.trim()}`));
       await this.openOwn(robot);
     } catch (e) {
-      if (!late()) this.sorry(e.message);
+      if (!late()) this.sorry(e.message + ' Check the link or open a local model file.');
     }
   }
   /** Something did not open. What was there before stays, and the strip shows that again. */

@@ -24,6 +24,7 @@ export function createMachine(opts = {}) {
       ? '# ~/.bashrc runs every time a new terminal opens.\n'
       : `# ~/.bashrc runs every time a new terminal opens.\nsource ${PREFIX}/setup.bash\n`,
   );
+  sys.fs.defaultStartup = sys.fs.read(sys.fs.home + '/.bashrc');
   return sys;
 }
 

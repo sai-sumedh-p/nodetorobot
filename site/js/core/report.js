@@ -26,7 +26,7 @@ export const clock = (ms) =>
   `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
 // The learner's own files: no build results, no recordings, nothing huge.
-export function workFiles(fs) {
+export function workFiles(fs, { sizeLimit = true } = {}) {
   const out = {};
   let size = 0;
   for (const [p, v] of Object.entries(fs.export())) {
@@ -37,7 +37,11 @@ export function workFiles(fs) {
     )
       continue;
     const t = typeof v === 'string' ? v : v?.d;
-    if (typeof t !== 'string' || t.startsWith('\x7fELF') || t.length > 60000 || size + t.length > 250000)
+    if (
+      typeof t !== 'string' ||
+      t.startsWith('\x7fELF') ||
+      (sizeLimit && (t.length > 60000 || size + t.length > 250000))
+    )
       continue;
     size += t.length;
     out[p] = v;

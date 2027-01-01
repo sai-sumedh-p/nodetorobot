@@ -13,3 +13,4 @@ site/js/engine/msgdefs.js linguist-generated
 *.png binary
 *.mp4 binary
 *.bin binary
+*.pdf binary

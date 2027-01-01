@@ -177,24 +177,29 @@ function observe(s, c) {
           );
         });
     }
-    case 'service':
+    case 'service': {
+      const matches = new WeakSet();
       s.g.on('reply', ({ server, res }) => {
-        if (server.name === c.service && server.type === c.type && same(read(res, c.field), c.expected))
-          passed = true;
+        if (server.name !== c.service || server.type !== c.type) return;
+        if (same(read(res, c.field), c.expected)) matches.add(server);
+        else matches.delete(server);
       });
-      return () => passed && [...(s.g.services.get(c.service)?.servers || [])].some((v) => v.type === c.type);
+      return () => [...(s.g.services.get(c.service)?.servers || [])].some((v) => matches.has(v));
+    }
     case 'parameter': {
-      const before = new WeakMap();
+      const before = new WeakMap(),
+        changed = new WeakSet();
       s.g.tap(c.topic, (msg, p) => {
         if (p.node.fq !== c.node) return;
         const value = p.node.get(c.parameter),
           output = read(msg, c.field);
         if (value == null || output == null) return;
+        changed.delete(p.node);
         if (!same(value, c.value)) before.set(p.node, output);
         else if (before.has(p.node) && !same(before.get(p.node), c.expected) && same(output, c.expected))
-          passed = true;
+          changed.add(p.node);
       });
-      return () => passed && same(s.param(c.node, c.parameter), c.value);
+      return () => changed.has(s.node(c.node)) && same(s.param(c.node, c.parameter), c.value);
     }
     case 'range':
       s.g.tap(c.topic, (m) => {
@@ -203,16 +208,18 @@ function observe(s, c) {
       });
       return () => passed;
     case 'build':
-      return () =>
-        s
+      return () => {
+        const latest = s
           .progs()
-          .some(
+          .findLast(
             (p) =>
               p.argv[0] === 'colcon' &&
               p.argv[1] === 'build' &&
-              p.code === 0 &&
-              p.out.includes('Finished <<< ' + c.pkg + ' ['),
+              (p.out.includes('Starting >>> ' + c.pkg + '\n') ||
+                p.out.includes('Finished <<< ' + c.pkg + ' [')),
           );
+        return latest?.code === 0 && latest.out.includes('Finished <<< ' + c.pkg + ' [');
+      };
     case 'answer':
       return () => !!s.s.shortAnswer?.trim();
     default: {

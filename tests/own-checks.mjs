@@ -47,6 +47,15 @@ assert.equal(s.tick(), false);
 await s.sys.sched.run(100);
 send.publish({ linear: { x: 1 } });
 assert.ok(s.tick(), s.lastError?.message);
+const parameter = s.ctx.mem.observers.at(-1);
+assert.ok(parameter());
+send.publish({ linear: { x: 0.5 } });
+await s.sys.sched.run(100);
+assert.equal(parameter(), false);
+driver.destroy();
+const replacement = new Node(s.sys, { name: 'driver' });
+replacement.declare('speed', { t: 'double', v: 1 });
+assert.equal(parameter(), false);
 s.dispose();
 console.log(
   'Live graph, matched publisher rate, subscription, nested range and changed parameter output passed.',
@@ -61,6 +70,17 @@ for (const speed of [0, 1]) {
   await r.sys.sched.run(10);
   assert.equal(r.tick(), !!speed);
 }
+const responds = r.ctx.mem.observers[0];
+assert.ok(responds());
+client.callCb({ speed: 0 }, () => {});
+await r.sys.sched.run(10);
+assert.equal(responds(), false);
+client.callCb({ speed: 1 }, () => {});
+await r.sys.sched.run(10);
+assert.ok(responds());
+srv.destroy();
+new Node(r.sys, { name: 'server' }).serve(service.service, service.type, (_, done) => done({ applied: 0 }));
+assert.equal(responds(), false);
 r.dispose();
 console.log('Service needs an observed reply with the requested value.');
 for (const target of ['robot', 'turtle']) {
@@ -95,6 +115,15 @@ for (const line of [
     JSON.stringify(b.ctx.progs().map((r) => [r.argv, r.code, r.out.slice(-140)])),
   );
 }
+const built = b.ctx.mem.observers[0];
+assert.ok(built());
+const previous = b.ctx.progs();
+b.ctx.progs = () => [
+  ...previous,
+  { argv: ['colcon', 'build'], out: 'Starting >>> orbit\nFailed <<< orbit', code: 1 },
+];
+assert.equal(built(), false);
+console.log('Stale service replies, parameter outputs and older builds no longer count.');
 b.dispose();
 const a = await begin(examples[4].checks);
 a.shortAnswer = '   ';
