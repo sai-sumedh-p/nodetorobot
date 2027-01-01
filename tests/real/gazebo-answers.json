@@ -1,356 +1,314 @@
 [
- {
-  "asks": [
-   [
-    "gz topic -l",
-    "",
-    15
-   ],
-   [
-    "gz service -l",
-    "",
-    15
-   ],
-   [
-    "gz topic -i -t /nothing",
-    "No publishers on topic [/nothing]\nNo subscribers on topic [/nothing]\n",
-    15
-   ],
-   [
-    "gz topic -e -t /nothing -n 1",
-    "",
-    12
-   ],
-   [
-    "gz model --list",
-    "\nService call to [/gazebo/worlds] timed out\nCommand failed when trying to get the world name of the running simulation.\n",
-    15
-   ],
-   [
-    "gz topic -p \"x: 1\" -t /cmd_vel",
-    "--pub requires --msgtype\nRun with --help for more information.\n",
-    15
-   ],
-   [
-    "gz topic -t /cmd_vel -m gz.msgs.Foo -p \"x: 1\"",
-    "Unable to create message of type[gz.msgs.Foo] with data[x: 1].\n",
-    15
-   ],
-   [
-    "gz topic -t /cmd_vel -m gz.msgs.Twist -p \"linear: {y: abc}\"",
-    "[libprotobuf ERROR google/protobuf/text_format.cc:337] Error parsing text-format gz.msgs.Twist: 1:13: Expected double, got: abc\nUnable to create message of type[gz.msgs.Twist] with data[linear: {y: abc}].\n",
-    15
-   ],
-   [
-    "gz topic -t /cmd_vel -m gz.msgs.Twist -p \"lin: {x: 1}\"",
-    "[libprotobuf ERROR google/protobuf/text_format.cc:337] Error parsing text-format gz.msgs.Twist: 1:4: Message type \"gz.msgs.Twist\" has no field named \"lin\".\nUnable to create message of type[gz.msgs.Twist] with data[lin: {x: 1}].\n",
-    15
-   ],
-   [
-    "gz topic -t cmd_vel -m gz.msgs.Twist -p \"linear: {x: 1}\"",
-    "",
-    15
-   ],
-   [
-    "gz msg -i gz.msgs.Twist",
-    "--info: 1 required TEXT missing\nRun with --help for more information.\n",
-    15
-   ],
-   [
-    "gz sim -s nothing.sdf",
-    "Unable to find or download file nothing.sdf\n",
-    15
-   ],
-   [
-    "gz sdf -k /opt/ros/lyrical/share/kit_gazebo/worlds/arena.sdf",
-    "Valid.\n",
-    15
-   ],
-   [
-    "gz sdf -k /opt/ros/lyrical/share/kit_gazebo/worlds/maze.sdf",
-    "Valid.\n",
-    15
-   ],
-   [
-    "gz sdf -k /opt/ros/lyrical/share/kit_gazebo/worlds/depot.sdf",
-    "Valid.\n",
-    15
-   ],
-   [
-    "gz sdf -k /tmp/kit.urdf",
-    "\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"camera\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"imu\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"lidar\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"camera\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"imu\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"lidar\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\nValid.\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_bridge parameter_bridge",
-    "Bridge a collection of ROS2 and Gazebo Transport topics and services.\n\n  parameter_bridge [<topic@ROS2_type@Ign_type> ..]  [<service@ROS2_srv_type[@Ign_req_type@Ign_rep_type]> ..]\n\nTopics: The first @ symbol delimits the topic name from the message types.\nFollowing the first @ symbol is the ROS message type.\nThe ROS message type is followed by an @, [, or ] symbol where\n    @  == a bidirectional bridge, \n    [  == a bridge from Gazebo to ROS,\n    ]  == a bridge from ROS to Gazebo.\nFollowing the direction symbol is the Gazebo Transport message type.\n\nServices: The first @ symbol delimits the service name from the types.\nFollowing the first @ symbol is the ROS service type.\nOptionally, you can include the Gazebo request and response type\nseparated by the @ symbol.\nIt is only supported to expose Gazebo services as ROS services, i.e.\nthe ROS service will forward request to the Gazebo service and then forward\nthe response back to the ROS client.\n\nA bidirectional bridge example:\n    parameter_bridge /chatter@std_msgs/String@gz.msgs.StringMsg\n\nA bridge from Gazebo to ROS example:\n    parameter_bridge /chatter@std_msgs/String[gz.msgs.StringMsg\n\nA bridge from ROS to Gazebo example:\n    parameter_bridge /chatter@std_msgs/String]gz.msgs.StringMsg\nA service bridge:\n    parameter_bridge /world/default/control@ros_gz_interfaces/srv/ControlWorld\nOr equivalently:\n    parameter_bridge /world/default/control@ros_gz_interfaces/srv/ControlWorld@gz.msgs.WorldControl@gz.msgs.Boolean\n\n[ros2run]: Process exited with failure 255\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_bridge parameter_bridge /scan",
-    "Bridge a collection of ROS2 and Gazebo Transport topics and services.\n\n  parameter_bridge [<topic@ROS2_type@Ign_type> ..]  [<service@ROS2_srv_type[@Ign_req_type@Ign_rep_type]> ..]\n\nTopics: The first @ symbol delimits the topic name from the message types.\nFollowing the first @ symbol is the ROS message type.\nThe ROS message type is followed by an @, [, or ] symbol where\n    @  == a bidirectional bridge, \n    [  == a bridge from Gazebo to ROS,\n    ]  == a bridge from ROS to Gazebo.\nFollowing the direction symbol is the Gazebo Transport message type.\n\nServices: The first @ symbol delimits the service name from the types.\nFollowing the first @ symbol is the ROS service type.\nOptionally, you can include the Gazebo request and response type\nseparated by the @ symbol.\nIt is only supported to expose Gazebo services as ROS services, i.e.\nthe ROS service will forward request to the Gazebo service and then forward\nthe response back to the ROS client.\n\nA bidirectional bridge example:\n    parameter_bridge /chatter@std_msgs/String@gz.msgs.StringMsg\n\nA bridge from Gazebo to ROS example:\n    parameter_bridge /chatter@std_msgs/String[gz.msgs.StringMsg\n\nA bridge from ROS to Gazebo example:\n    parameter_bridge /chatter@std_msgs/String]gz.msgs.StringMsg\nA service bridge:\n    parameter_bridge /world/default/control@ros_gz_interfaces/srv/ControlWorld\nOr equivalently:\n    parameter_bridge /world/default/control@ros_gz_interfaces/srv/ControlWorld@gz.msgs.WorldControl@gz.msgs.Boolean\n\n[ros2run]: Process exited with failure 255\n",
-    15
-   ],
-   [
-    "ros2 launch ros_gz_sim gz_sim.launch.py --show-args",
-    "Arguments (pass arguments as '<name>:=<value>'):\n\n    'gz_args':\n        Arguments to be passed to Gazebo Sim\n        (default: '')\n\n    'gz_version':\n        Gazebo Sim's major version\n        (default: '10')\n\n    'ign_args':\n        Deprecated: Arguments to be passed to Gazebo Sim\n        (default: '')\n\n    'ign_version':\n        Deprecated: Gazebo Sim's major version\n        (default: '')\n\n    'debugger':\n        Run in Debugger\n        (default: 'false')\n\n    'debug_env':\n        Debug environment variables\n        (default: 'false')\n\n    'on_exit_shutdown':\n        Shutdown on gz-sim exit\n        (default: 'false')\n",
-    15
-   ]
-  ],
-  "before": [
-   "xacro /opt/ros/lyrical/share/kit_gazebo/urdf/kit.urdf.xacro > /tmp/kit.urdf"
-  ]
- },
- {
-  "start": "gz sim -s empty.sdf",
-  "files": {
-   "/tmp/box.sdf": "<?xml version='1.0'?><sdf version='1.10'><model name='box_1'><pose>1 0 0.25 0 0 0</pose><link name='link'><collision name='c'><geometry><box><size>0.5 0.5 0.5</size></box></geometry></collision><visual name='v'><geometry><box><size>0.5 0.5 0.5</size></box></geometry></visual></link></model></sdf>"
+  {
+    "asks": [
+      ["gz topic -l", "", 15],
+      ["gz service -l", "", 15],
+      [
+        "gz topic -i -t /nothing",
+        "No publishers on topic [/nothing]\nNo subscribers on topic [/nothing]\n",
+        15
+      ],
+      ["gz topic -e -t /nothing -n 1", "", 12],
+      [
+        "gz model --list",
+        "\nService call to [/gazebo/worlds] timed out\nCommand failed when trying to get the world name of the running simulation.\n",
+        15
+      ],
+      [
+        "gz topic -p \"x: 1\" -t /cmd_vel",
+        "--pub requires --msgtype\nRun with --help for more information.\n",
+        15
+      ],
+      [
+        "gz topic -t /cmd_vel -m gz.msgs.Foo -p \"x: 1\"",
+        "Unable to create message of type[gz.msgs.Foo] with data[x: 1].\n",
+        15
+      ],
+      [
+        "gz topic -t /cmd_vel -m gz.msgs.Twist -p \"linear: {y: abc}\"",
+        "[libprotobuf ERROR google/protobuf/text_format.cc:337] Error parsing text-format gz.msgs.Twist: 1:13: Expected double, got: abc\nUnable to create message of type[gz.msgs.Twist] with data[linear: {y: abc}].\n",
+        15
+      ],
+      [
+        "gz topic -t /cmd_vel -m gz.msgs.Twist -p \"lin: {x: 1}\"",
+        "[libprotobuf ERROR google/protobuf/text_format.cc:337] Error parsing text-format gz.msgs.Twist: 1:4: Message type \"gz.msgs.Twist\" has no field named \"lin\".\nUnable to create message of type[gz.msgs.Twist] with data[lin: {x: 1}].\n",
+        15
+      ],
+      ["gz topic -t cmd_vel -m gz.msgs.Twist -p \"linear: {x: 1}\"", "", 15],
+      [
+        "gz msg -i gz.msgs.Twist",
+        "--info: 1 required TEXT missing\nRun with --help for more information.\n",
+        15
+      ],
+      ["gz sim -s nothing.sdf", "Unable to find or download file nothing.sdf\n", 15],
+      ["gz sdf -k /opt/ros/lyrical/share/kit_gazebo/worlds/arena.sdf", "Valid.\n", 15],
+      ["gz sdf -k /opt/ros/lyrical/share/kit_gazebo/worlds/maze.sdf", "Valid.\n", 15],
+      ["gz sdf -k /opt/ros/lyrical/share/kit_gazebo/worlds/depot.sdf", "Valid.\n", 15],
+      [
+        "gz sdf -k /tmp/kit.urdf",
+        "\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"camera\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"imu\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"lidar\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"camera\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"imu\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\n\u001b[1;33mWarning [Utils.cc:132]\u001b[0m [/sdf/model[@name=\"kit\"]/link[@name=\"base_footprint\"]/sensor[@name=\"lidar\"]/gz_frame_id:/tmp/kit.urdf:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].\nValid.\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_bridge parameter_bridge",
+        "Bridge a collection of ROS2 and Gazebo Transport topics and services.\n\n  parameter_bridge [<topic@ROS2_type@Ign_type> ..]  [<service@ROS2_srv_type[@Ign_req_type@Ign_rep_type]> ..]\n\nTopics: The first @ symbol delimits the topic name from the message types.\nFollowing the first @ symbol is the ROS message type.\nThe ROS message type is followed by an @, [, or ] symbol where\n    @  == a bidirectional bridge, \n    [  == a bridge from Gazebo to ROS,\n    ]  == a bridge from ROS to Gazebo.\nFollowing the direction symbol is the Gazebo Transport message type.\n\nServices: The first @ symbol delimits the service name from the types.\nFollowing the first @ symbol is the ROS service type.\nOptionally, you can include the Gazebo request and response type\nseparated by the @ symbol.\nIt is only supported to expose Gazebo services as ROS services, i.e.\nthe ROS service will forward request to the Gazebo service and then forward\nthe response back to the ROS client.\n\nA bidirectional bridge example:\n    parameter_bridge /chatter@std_msgs/String@gz.msgs.StringMsg\n\nA bridge from Gazebo to ROS example:\n    parameter_bridge /chatter@std_msgs/String[gz.msgs.StringMsg\n\nA bridge from ROS to Gazebo example:\n    parameter_bridge /chatter@std_msgs/String]gz.msgs.StringMsg\nA service bridge:\n    parameter_bridge /world/default/control@ros_gz_interfaces/srv/ControlWorld\nOr equivalently:\n    parameter_bridge /world/default/control@ros_gz_interfaces/srv/ControlWorld@gz.msgs.WorldControl@gz.msgs.Boolean\n\n[ros2run]: Process exited with failure 255\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_bridge parameter_bridge /scan",
+        "Bridge a collection of ROS2 and Gazebo Transport topics and services.\n\n  parameter_bridge [<topic@ROS2_type@Ign_type> ..]  [<service@ROS2_srv_type[@Ign_req_type@Ign_rep_type]> ..]\n\nTopics: The first @ symbol delimits the topic name from the message types.\nFollowing the first @ symbol is the ROS message type.\nThe ROS message type is followed by an @, [, or ] symbol where\n    @  == a bidirectional bridge, \n    [  == a bridge from Gazebo to ROS,\n    ]  == a bridge from ROS to Gazebo.\nFollowing the direction symbol is the Gazebo Transport message type.\n\nServices: The first @ symbol delimits the service name from the types.\nFollowing the first @ symbol is the ROS service type.\nOptionally, you can include the Gazebo request and response type\nseparated by the @ symbol.\nIt is only supported to expose Gazebo services as ROS services, i.e.\nthe ROS service will forward request to the Gazebo service and then forward\nthe response back to the ROS client.\n\nA bidirectional bridge example:\n    parameter_bridge /chatter@std_msgs/String@gz.msgs.StringMsg\n\nA bridge from Gazebo to ROS example:\n    parameter_bridge /chatter@std_msgs/String[gz.msgs.StringMsg\n\nA bridge from ROS to Gazebo example:\n    parameter_bridge /chatter@std_msgs/String]gz.msgs.StringMsg\nA service bridge:\n    parameter_bridge /world/default/control@ros_gz_interfaces/srv/ControlWorld\nOr equivalently:\n    parameter_bridge /world/default/control@ros_gz_interfaces/srv/ControlWorld@gz.msgs.WorldControl@gz.msgs.Boolean\n\n[ros2run]: Process exited with failure 255\n",
+        15
+      ],
+      [
+        "ros2 launch ros_gz_sim gz_sim.launch.py --show-args",
+        "Arguments (pass arguments as '<name>:=<value>'):\n\n    'gz_args':\n        Arguments to be passed to Gazebo Sim\n        (default: '')\n\n    'gz_version':\n        Gazebo Sim's major version\n        (default: '10')\n\n    'ign_args':\n        Deprecated: Arguments to be passed to Gazebo Sim\n        (default: '')\n\n    'ign_version':\n        Deprecated: Gazebo Sim's major version\n        (default: '')\n\n    'debugger':\n        Run in Debugger\n        (default: 'false')\n\n    'debug_env':\n        Debug environment variables\n        (default: 'false')\n\n    'on_exit_shutdown':\n        Shutdown on gz-sim exit\n        (default: 'false')\n",
+        15
+      ]
+    ],
+    "before": ["xacro /opt/ros/lyrical/share/kit_gazebo/urdf/kit.urdf.xacro > /tmp/kit.urdf"]
   },
-  "asks": [
-   [
-    "gz topic -l",
-    "/clock\n/gazebo/resource_paths\n/stats\n/world/empty/clock\n/world/empty/dynamic_pose/info\n/world/empty/pose/info\n/world/empty/scene/deletion\n/world/empty/scene/info\n/world/empty/state\n/world/empty/stats\n/world/empty/light_config\n/world/empty/material_color\n",
-    15
-   ],
-   [
-    "gz service -l",
-    "/gazebo/resource_paths/add\n/gazebo/resource_paths/get\n/gazebo/resource_paths/resolve\n/gazebo/worlds\n/server_control\n/world/empty/control\n/world/empty/control/state\n/world/empty/create\n/world/empty/create/blocking\n/world/empty/create_multiple\n/world/empty/create_multiple/blocking\n/world/empty/declare_parameter\n/world/empty/disable_collision\n/world/empty/disable_collision/blocking\n/world/empty/enable_collision\n/world/empty/enable_collision/blocking\n/world/empty/entity/system/add\n/world/empty/generate_world_sdf\n/world/empty/get_parameter\n/world/empty/gui/info\n/world/empty/level/set_performer\n/world/empty/light_config\n/world/empty/light_config/blocking\n/world/empty/list_parameters\n/world/empty/playback/control\n/world/empty/remove\n/world/empty/remove/blocking\n/world/empty/scene/graph\n/world/empty/scene/info\n/world/empty/set_parameter\n/world/empty/set_physics\n/world/empty/set_physics/blocking\n/world/empty/set_pose\n/world/empty/set_pose/blocking\n/world/empty/set_pose_vector\n/world/empty/set_pose_vector/blocking\n/world/empty/set_spherical_coordinates\n/world/empty/set_spherical_coordinates/blocking\n/world/empty/state\n/world/empty/state_async\n/world/empty/system/info\n/world/empty/visual_config\n/world/empty/visual_config/blocking\n/world/empty/wheel_slip\n/world/empty/wheel_slip/blocking\n",
-    15
-   ],
-   [
-    "gz topic -i -t /clock",
-    "Publishers [Address, Message Type]:\n  tcp://172.17.0.2:33383, gz.msgs.Clock\nNo subscribers on topic [/clock]\n",
-    15
-   ],
-   [
-    "gz topic -i -t /stats",
-    "Publishers [Address, Message Type]:\n  tcp://172.17.0.2:33383, gz.msgs.WorldStatistics\nNo subscribers on topic [/stats]\n",
-    15
-   ],
-   [
-    "gz topic -e -t /clock -n 2",
-    "system {\n  sec: 1798821973\n  nsec: 410183729\n}\nreal {\n}\nsim {\n}\n\nsystem {\n  sec: 1798821973\n  nsec: 411673720\n}\nreal {\n}\nsim {\n}\n\n",
-    15
-   ],
-   [
-    "gz topic -e -t /stats -n 1",
-    "sim_time {\n}\nreal_time {\n}\npaused: true\nstep_size {\n}\n\n",
-    15
-   ],
-   [
-    "gz model --list",
-    "\nRequesting state for world [empty]...\n\nAvailable models:\n    - ground_plane\n",
-    15
-   ],
-   [
-    "gz service -i -s /world/empty/control",
-    "Service providers [Address, Request Message Type, Response Message Type]:\n  tcp://172.17.0.2:34491, gz.msgs.WorldControl, gz.msgs.Boolean\n",
-    15
-   ],
-   [
-    "gz service -s /world/empty/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean --timeout 3000 --req 'multi_step: 100'",
-    "data: true\n\n",
-    15
-   ],
-   [
-    "gz topic -e -t /stats -n 1",
-    "sim_time {\n  nsec: 94000000\n}\nreal_time {\n  nsec: 93009558\n}\niterations: 94\nreal_time_factor: 1.0011152423800114\nstep_size {\n  nsec: 1000000\n}\n\n",
-    15
-   ],
-   [
-    "gz service -s /world/empty/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean --timeout 3000 --req 'pause: false'",
-    "data: true\n\n",
-    15
-   ],
-   [
-    "gz topic -e -t /clock -n 1",
-    "system {\n  sec: 1798821976\n  nsec: 680002698\n}\nreal {\n  nsec: 470039989\n}\nsim {\n  nsec: 370000000\n}\n\n",
-    15
-   ],
-   [
-    "gz topic -e -t /stats -n 1",
-    "sim_time {\n  nsec: 459000000\n}\nreal_time {\n  nsec: 559041021\n}\niterations: 459\nreal_time_factor: 0.998213198374909\nstep_size {\n  nsec: 1000000\n}\n\n",
-    15
-   ],
-   [
-    "gz service -s /world/nope/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean --timeout 2000 --req 'pause: false'",
-    "Service call timed out\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_sim create -file /tmp/box.sdf -name crate -x 2 -z 0.5",
-    "[INFO] [1798821979.145535928] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821979.346806632] [ros_gz_sim]: Entity creation successful.\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_sim create -file /tmp/box.sdf -name crate -x 2 -z 0.5",
-    "[INFO] [1798821979.686098807] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821979.887471368] [ros_gz_sim]: Entity creation successful.\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_sim create -file /tmp/box.sdf -name crate -x 3 -allow_renaming",
-    "[INFO] [1798821980.241002010] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821980.442689157] [ros_gz_sim]: Entity creation successful.\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_sim create -file /tmp/nothing.sdf -name a",
-    "[INFO] [1798821980.779112778] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821980.980300793] [ros_gz_sim]: Entity creation successful.\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_sim create -world nope -file /tmp/box.sdf -name b",
-    "[WARN] [1798821986.317700113] [ros_gz_sim]: Waiting for service [/world/nope/create] to become available ...\n[INFO] [1798821988.114325794] [rclcpp]: signal_handler(signum=2)\n[ros2run]: Received signal:  Interrupt\n[INFO] [1798821988.116625430] [rclcpp]: signal_handler(signum=2)\n[WARN] [1798821991.318007760] [ros_gz_sim]: Waiting for service [/world/nope/create] to become available ...\n[INFO] [1798821991.318029152] [ros_gz_sim]: Entity creation was interrupted.\n",
-    7
-   ],
-   [
-    "ros2 run ros_gz_sim create",
-    "[INFO] [1798821998.799203201] [ros_gz_sim]: Requesting list of world names.\n[ERROR] [1798821999.000190057] [ros_gz_sim]: Must specify either file, string or topic as ROS 2 parameters\n[ros2run]: Process exited with failure 255\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_sim create -string 'hello' -name c",
-    "[INFO] [1798821999.357107941] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821999.558972409] [ros_gz_sim]: Entity creation successful.\n",
-    15
-   ],
-   [
-    "gz model --list",
-    "\nRequesting state for world [empty]...\n\nAvailable models:\n    - ground_plane\n    - crate\n    - crate_0\n",
-    15
-   ],
-   [
-    "gz model -m crate",
-    "\nRequesting state for world [empty]...\n\nModel: [10]\n  - Name: crate\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [2.000000 -0.000000 0.249999]\n    [0.000000 0.000000 -0.000000]\n  - Link [11]\n    - Name: link\n    - Parent: crate [10]\n    - Mass (kg): 1.000000\n    - Inertial Pose [ XYZ (m) ] [ RPY (rad) ]:\n      [0.000000 0.000000 0.000000]\n      [0.000000 -0.000000 0.000000]\n    - Inertial Matrix (kg.m^2):\n      [1.000000 0.000000 0.000000]\n      [0.000000 1.000000 0.000000]\n      [0.000000 0.000000 1.000000]\n    - Pose [ XYZ (m) ] [ RPY (rad) ]:\n      [0.000000 0.000000 0.000000]\n      [0.000000 -0.000000 0.000000]\n",
-    15
-   ],
-   [
-    "gz model -m crate -p",
-    "\nRequesting state for world [empty]...\n\nModel: [10]\n  - Name: crate\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [2.000000 -0.000000 0.249999]\n    [0.000000 0.000000 -0.000000]\n",
-    15
-   ],
-   [
-    "gz model -m nobody",
-    "\nRequesting state for world [empty]...\n\nNo model named <nobody> was found\n",
-    15
-   ],
-   [
-    "gz service -s /world/empty/remove --reqtype gz.msgs.Entity --reptype gz.msgs.Boolean --timeout 3000 --req 'name: \"crate\" type: MODEL'",
-    "data: true\n\n",
-    15
-   ],
-   [
-    "gz model --list",
-    "\nRequesting state for world [empty]...\n\nAvailable models:\n    - ground_plane\n    - crate_0\n",
-    15
-   ],
-   [
-    "gz service -s /world/empty/create --reqtype gz.msgs.EntityFactory --reptype gz.msgs.Boolean --timeout 3000 --req 'sdf_filename: \"/tmp/box.sdf\" name: \"b2\" pose: {position: {x: 1 z: 1}}'",
-    "data: true\n\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_sim remove --ros-args -p entity_name:=b2",
-    "[INFO] [1798822002.211353555] [ros_gz_sim_remove_entity]: Requesting list of world names.\n[INFO] [1798822002.412790949] [ros_gz_sim_remove_entity]: Entity removal successful.\n",
-    15
-   ],
-   [
-    "ros2 run ros_gz_sim remove --ros-args -p entity_name:=b9",
-    "[INFO] [1798822002.746190602] [ros_gz_sim_remove_entity]: Requesting list of world names.\n[INFO] [1798822002.947658556] [ros_gz_sim_remove_entity]: Entity removal successful.\n",
-    15
-   ],
-   [
-    "gz service -s /world/empty/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean --timeout 3000 --req 'name: \"crate_1\" position: {x: 1 y: 1 z: 0.25}'",
-    "data: true\n\n",
-    15
-   ]
-  ]
- },
- {
-  "start": "gz sim -s -r empty.sdf",
-  "also": "ros2 run ros_gz_bridge parameter_bridge /world/empty/control@ros_gz_interfaces/srv/ControlWorld /world/empty/create@ros_gz_interfaces/srv/SpawnEntity /world/empty/remove@ros_gz_interfaces/srv/DeleteEntity",
-  "files": {
-   "/tmp/box.sdf": "<?xml version='1.0'?><sdf version='1.10'><model name='box_1'><pose>1 0 0.25 0 0 0</pose><link name='link'><collision name='c'><geometry><box><size>0.5 0.5 0.5</size></box></geometry></collision><visual name='v'><geometry><box><size>0.5 0.5 0.5</size></box></geometry></visual></link></model></sdf>"
+  {
+    "start": "gz sim -s empty.sdf",
+    "files": {
+      "/tmp/box.sdf": "<?xml version='1.0'?><sdf version='1.10'><model name='box_1'><pose>1 0 0.25 0 0 0</pose><link name='link'><collision name='c'><geometry><box><size>0.5 0.5 0.5</size></box></geometry></collision><visual name='v'><geometry><box><size>0.5 0.5 0.5</size></box></geometry></visual></link></model></sdf>"
+    },
+    "asks": [
+      [
+        "gz topic -l",
+        "/clock\n/gazebo/resource_paths\n/stats\n/world/empty/clock\n/world/empty/dynamic_pose/info\n/world/empty/pose/info\n/world/empty/scene/deletion\n/world/empty/scene/info\n/world/empty/state\n/world/empty/stats\n/world/empty/light_config\n/world/empty/material_color\n",
+        15
+      ],
+      [
+        "gz service -l",
+        "/gazebo/resource_paths/add\n/gazebo/resource_paths/get\n/gazebo/resource_paths/resolve\n/gazebo/worlds\n/server_control\n/world/empty/control\n/world/empty/control/state\n/world/empty/create\n/world/empty/create/blocking\n/world/empty/create_multiple\n/world/empty/create_multiple/blocking\n/world/empty/declare_parameter\n/world/empty/disable_collision\n/world/empty/disable_collision/blocking\n/world/empty/enable_collision\n/world/empty/enable_collision/blocking\n/world/empty/entity/system/add\n/world/empty/generate_world_sdf\n/world/empty/get_parameter\n/world/empty/gui/info\n/world/empty/level/set_performer\n/world/empty/light_config\n/world/empty/light_config/blocking\n/world/empty/list_parameters\n/world/empty/playback/control\n/world/empty/remove\n/world/empty/remove/blocking\n/world/empty/scene/graph\n/world/empty/scene/info\n/world/empty/set_parameter\n/world/empty/set_physics\n/world/empty/set_physics/blocking\n/world/empty/set_pose\n/world/empty/set_pose/blocking\n/world/empty/set_pose_vector\n/world/empty/set_pose_vector/blocking\n/world/empty/set_spherical_coordinates\n/world/empty/set_spherical_coordinates/blocking\n/world/empty/state\n/world/empty/state_async\n/world/empty/system/info\n/world/empty/visual_config\n/world/empty/visual_config/blocking\n/world/empty/wheel_slip\n/world/empty/wheel_slip/blocking\n",
+        15
+      ],
+      [
+        "gz topic -i -t /clock",
+        "Publishers [Address, Message Type]:\n  tcp://172.17.0.2:33383, gz.msgs.Clock\nNo subscribers on topic [/clock]\n",
+        15
+      ],
+      [
+        "gz topic -i -t /stats",
+        "Publishers [Address, Message Type]:\n  tcp://172.17.0.2:33383, gz.msgs.WorldStatistics\nNo subscribers on topic [/stats]\n",
+        15
+      ],
+      [
+        "gz topic -e -t /clock -n 2",
+        "system {\n  sec: 1798821973\n  nsec: 410183729\n}\nreal {\n}\nsim {\n}\n\nsystem {\n  sec: 1798821973\n  nsec: 411673720\n}\nreal {\n}\nsim {\n}\n\n",
+        15
+      ],
+      ["gz topic -e -t /stats -n 1", "sim_time {\n}\nreal_time {\n}\npaused: true\nstep_size {\n}\n\n", 15],
+      [
+        "gz model --list",
+        "\nRequesting state for world [empty]...\n\nAvailable models:\n    - ground_plane\n",
+        15
+      ],
+      [
+        "gz service -i -s /world/empty/control",
+        "Service providers [Address, Request Message Type, Response Message Type]:\n  tcp://172.17.0.2:34491, gz.msgs.WorldControl, gz.msgs.Boolean\n",
+        15
+      ],
+      [
+        "gz service -s /world/empty/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean --timeout 3000 --req 'multi_step: 100'",
+        "data: true\n\n",
+        15
+      ],
+      [
+        "gz topic -e -t /stats -n 1",
+        "sim_time {\n  nsec: 94000000\n}\nreal_time {\n  nsec: 93009558\n}\niterations: 94\nreal_time_factor: 1.0011152423800114\nstep_size {\n  nsec: 1000000\n}\n\n",
+        15
+      ],
+      [
+        "gz service -s /world/empty/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean --timeout 3000 --req 'pause: false'",
+        "data: true\n\n",
+        15
+      ],
+      [
+        "gz topic -e -t /clock -n 1",
+        "system {\n  sec: 1798821976\n  nsec: 680002698\n}\nreal {\n  nsec: 470039989\n}\nsim {\n  nsec: 370000000\n}\n\n",
+        15
+      ],
+      [
+        "gz topic -e -t /stats -n 1",
+        "sim_time {\n  nsec: 459000000\n}\nreal_time {\n  nsec: 559041021\n}\niterations: 459\nreal_time_factor: 0.998213198374909\nstep_size {\n  nsec: 1000000\n}\n\n",
+        15
+      ],
+      [
+        "gz service -s /world/nope/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean --timeout 2000 --req 'pause: false'",
+        "Service call timed out\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_sim create -file /tmp/box.sdf -name crate -x 2 -z 0.5",
+        "[INFO] [1798821979.145535928] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821979.346806632] [ros_gz_sim]: Entity creation successful.\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_sim create -file /tmp/box.sdf -name crate -x 2 -z 0.5",
+        "[INFO] [1798821979.686098807] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821979.887471368] [ros_gz_sim]: Entity creation successful.\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_sim create -file /tmp/box.sdf -name crate -x 3 -allow_renaming",
+        "[INFO] [1798821980.241002010] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821980.442689157] [ros_gz_sim]: Entity creation successful.\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_sim create -file /tmp/nothing.sdf -name a",
+        "[INFO] [1798821980.779112778] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821980.980300793] [ros_gz_sim]: Entity creation successful.\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_sim create -world nope -file /tmp/box.sdf -name b",
+        "[WARN] [1798821986.317700113] [ros_gz_sim]: Waiting for service [/world/nope/create] to become available ...\n[INFO] [1798821988.114325794] [rclcpp]: signal_handler(signum=2)\n[ros2run]: Received signal:  Interrupt\n[INFO] [1798821988.116625430] [rclcpp]: signal_handler(signum=2)\n[WARN] [1798821991.318007760] [ros_gz_sim]: Waiting for service [/world/nope/create] to become available ...\n[INFO] [1798821991.318029152] [ros_gz_sim]: Entity creation was interrupted.\n",
+        7
+      ],
+      [
+        "ros2 run ros_gz_sim create",
+        "[INFO] [1798821998.799203201] [ros_gz_sim]: Requesting list of world names.\n[ERROR] [1798821999.000190057] [ros_gz_sim]: Must specify either file, string or topic as ROS 2 parameters\n[ros2run]: Process exited with failure 255\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_sim create -string 'hello' -name c",
+        "[INFO] [1798821999.357107941] [ros_gz_sim]: Requesting list of world names.\n[INFO] [1798821999.558972409] [ros_gz_sim]: Entity creation successful.\n",
+        15
+      ],
+      [
+        "gz model --list",
+        "\nRequesting state for world [empty]...\n\nAvailable models:\n    - ground_plane\n    - crate\n    - crate_0\n",
+        15
+      ],
+      [
+        "gz model -m crate",
+        "\nRequesting state for world [empty]...\n\nModel: [10]\n  - Name: crate\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [2.000000 -0.000000 0.249999]\n    [0.000000 0.000000 -0.000000]\n  - Link [11]\n    - Name: link\n    - Parent: crate [10]\n    - Mass (kg): 1.000000\n    - Inertial Pose [ XYZ (m) ] [ RPY (rad) ]:\n      [0.000000 0.000000 0.000000]\n      [0.000000 -0.000000 0.000000]\n    - Inertial Matrix (kg.m^2):\n      [1.000000 0.000000 0.000000]\n      [0.000000 1.000000 0.000000]\n      [0.000000 0.000000 1.000000]\n    - Pose [ XYZ (m) ] [ RPY (rad) ]:\n      [0.000000 0.000000 0.000000]\n      [0.000000 -0.000000 0.000000]\n",
+        15
+      ],
+      [
+        "gz model -m crate -p",
+        "\nRequesting state for world [empty]...\n\nModel: [10]\n  - Name: crate\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [2.000000 -0.000000 0.249999]\n    [0.000000 0.000000 -0.000000]\n",
+        15
+      ],
+      [
+        "gz model -m nobody",
+        "\nRequesting state for world [empty]...\n\nNo model named <nobody> was found\n",
+        15
+      ],
+      [
+        "gz service -s /world/empty/remove --reqtype gz.msgs.Entity --reptype gz.msgs.Boolean --timeout 3000 --req 'name: \"crate\" type: MODEL'",
+        "data: true\n\n",
+        15
+      ],
+      [
+        "gz model --list",
+        "\nRequesting state for world [empty]...\n\nAvailable models:\n    - ground_plane\n    - crate_0\n",
+        15
+      ],
+      [
+        "gz service -s /world/empty/create --reqtype gz.msgs.EntityFactory --reptype gz.msgs.Boolean --timeout 3000 --req 'sdf_filename: \"/tmp/box.sdf\" name: \"b2\" pose: {position: {x: 1 z: 1}}'",
+        "data: true\n\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_sim remove --ros-args -p entity_name:=b2",
+        "[INFO] [1798822002.211353555] [ros_gz_sim_remove_entity]: Requesting list of world names.\n[INFO] [1798822002.412790949] [ros_gz_sim_remove_entity]: Entity removal successful.\n",
+        15
+      ],
+      [
+        "ros2 run ros_gz_sim remove --ros-args -p entity_name:=b9",
+        "[INFO] [1798822002.746190602] [ros_gz_sim_remove_entity]: Requesting list of world names.\n[INFO] [1798822002.947658556] [ros_gz_sim_remove_entity]: Entity removal successful.\n",
+        15
+      ],
+      [
+        "gz service -s /world/empty/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean --timeout 3000 --req 'name: \"crate_1\" position: {x: 1 y: 1 z: 0.25}'",
+        "data: true\n\n",
+        15
+      ]
+    ]
   },
-  "asks": [
-   [
-    "ros2 service list",
-    "/ros_gz_bridge/describe_parameters\n/ros_gz_bridge/get_parameter_types\n/ros_gz_bridge/get_parameters\n/ros_gz_bridge/get_type_description\n/ros_gz_bridge/list_parameters\n/ros_gz_bridge/set_parameters\n/ros_gz_bridge/set_parameters_atomically\n/world/empty/control\n/world/empty/create\n/world/empty/remove\n",
-    15
-   ],
-   [
-    "ros2 service call /world/empty/control ros_gz_interfaces/srv/ControlWorld \"{world_control: {pause: true}}\"",
-    "waiting for service to become available...\nrequester: making request: ros_gz_interfaces.srv.ControlWorld_Request(world_control=ros_gz_interfaces.msg.WorldControl(pause=True, step=False, multi_step=0, reset=ros_gz_interfaces.msg.WorldReset(all=False, time_only=False, model_only=False), seed=0, run_to_sim_time=builtin_interfaces.msg.Time(sec=0, nanosec=0)))\n\nresponse:\nros_gz_interfaces.srv.ControlWorld_Response(success=True)\n\n",
-    15
-   ],
-   [
-    "ros2 service call /world/empty/create ros_gz_interfaces/srv/SpawnEntity \"{entity_factory: {name: z1, sdf_filename: /tmp/box.sdf, pose: {position: {x: 4.0}}}}\"",
-    "waiting for service to become available...\nrequester: making request: ros_gz_interfaces.srv.SpawnEntity_Request(entity_factory=ros_gz_interfaces.msg.EntityFactory(name='z1', allow_renaming=False, sdf='', sdf_filename='/tmp/box.sdf', clone_name='', pose=geometry_msgs.msg.Pose(position=geometry_msgs.msg.Point(x=4.0, y=0.0, z=0.0), orientation=geometry_msgs.msg.Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)), relative_to='world'))\n\nresponse:\nros_gz_interfaces.srv.SpawnEntity_Response(success=True)\n\n",
-    15
-   ],
-   [
-    "ros2 service call /world/empty/remove ros_gz_interfaces/srv/DeleteEntity \"{entity: {name: z1, type: 2}}\"",
-    "waiting for service to become available...\nrequester: making request: ros_gz_interfaces.srv.DeleteEntity_Request(entity=ros_gz_interfaces.msg.Entity(id=0, name='z1', type=2))\n\nresponse:\nros_gz_interfaces.srv.DeleteEntity_Response(success=True)\n\n",
-    15
-   ]
-  ]
- },
- {
-  "start": "ros2 launch kit_gazebo sim.launch.py",
-  "asks": [
-   [
-    "ros2 topic list",
-    "/camera/image_raw\n/clock\n/cmd_vel\n/imu\n/joint_states\n/odom\n/parameter_events\n/robot_description\n/rosout\n/scan\n/tf\n/tf_static\n",
-    15
-   ],
-   [
-    "ros2 node list",
-    "/robot_state_publisher\n/ros_gz_bridge\n",
-    15
-   ],
-   [
-    "gz model -m kit -p",
-    "\nRequesting state for world [arena]...\n\nModel: [47]\n  - Name: kit\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [0.000000 -0.000000 -0.000000]\n    [-0.000000 -0.000000 0.000000]\n",
-    15
-   ],
-   [
-    "gz model -m kit -j",
-    "\nRequesting state for world [arena]...\n\n- Joint [64]\n  - Name: wheel_left_joint\n  - Parent: kit [47]\n  - Type: revolute\n  - Parent Link: base_footprint [48]\n  - Child Link: wheel_left_link [58]\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [0.000000 -0.000000 0.000000]\n    [0.000000 -0.000000 0.000000]\n  - Axis unit vector [ XYZ ]:\n    [0 0 1]\n- Joint [65]\n  - Name: wheel_right_joint\n  - Parent: kit [47]\n  - Type: revolute\n  - Parent Link: base_footprint [48]\n  - Child Link: wheel_right_link [61]\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [0.000000 -0.000000 -0.000000]\n    [0.000000 -0.000000 0.000000]\n  - Axis unit vector [ XYZ ]:\n    [0 0 1]\n",
-    15
-   ],
-   [
-    "gz model -m kit -j wheel_left_joint",
-    "\nRequesting state for world [arena]...\n\n- Joint [64]\n  - Name: wheel_left_joint\n  - Parent: kit [47]\n  - Type: revolute\n  - Parent Link: base_footprint [48]\n  - Child Link: wheel_left_link [58]\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [0.000000 -0.000000 0.000000]\n    [0.000000 -0.000000 0.000000]\n  - Axis unit vector [ XYZ ]:\n    [0 0 1]\n",
-    15
-   ],
-   [
-    "gz topic -i -t /cmd_vel",
-    "Publishers [Address, Message Type]:\n  tcp://172.17.0.2:40303, gz.msgs.Twist\nSubscribers [Address, Message Type]:\n  tcp://172.17.0.2:39649, gz.msgs.Twist\n",
-    15
-   ],
-   [
-    "gz topic -i -t /scan",
-    "Publishers [Address, Message Type]:\n  tcp://172.17.0.2:39649, gz.msgs.LaserScan\nSubscribers [Address, Message Type]:\n  tcp://172.17.0.2:40303, gz.msgs.LaserScan\n",
-    15
-   ],
-   [
-    "gz topic -e -t /camera/image_raw -n 1 | grep -v \"^data\" | cut -c1-200",
-    "header {\n  stamp {\n    sec: 41\n    nsec: 500000000\n  }\n  data {\n    key: \"frame_id\"\n    value: \"camera_link\"\n  }\n  data {\n    key: \"seq\"\n    value: \"415\"\n  }\n}\nwidth: 320\nheight: 240\nstep: 960\npixel_format_type: RGB_INT8\n\n",
-    15
-   ],
-   [
-    "ros2 topic echo /joint_states --once",
-    "header:\n  stamp:\n    sec: 44\n    nanosec: 48000000\n  frame_id: ''\nname:\n- wheel_left_joint\n- wheel_right_joint\nposition:\n- -9.948793572942718e-13\n- 7.522336087357571e-17\nvelocity:\n- 3.1056177845573016e-18\n- 1.1074488278820213e-17\neffort:\n- 0.0\n- 0.0\n---\n",
-    15
-   ],
-   [
-    "ros2 topic echo /odom --once --no-arr",
-    "header:\n  stamp:\n    sec: 46\n    nanosec: 274000000\n  frame_id: odom\nchild_frame_id: base_footprint\npose:\n  pose:\n    position:\n      x: -2.4870024208562133e-14\n      y: -2.3789328785068035e-27\n      z: 0.0\n    orientation:\n      x: 0.0\n      y: 0.0\n      z: 9.566874027523161e-14\n      w: 1.0\n  covariance: '<array type: double[36]>'\ntwist:\n  twist:\n    linear:\n      x: -6.648654049087136e-20\n      y: 0.0\n      z: 0.0\n    angular:\n      x: 0.0\n      y: 0.0\n      z: 8.639927183406115e-19\n  covariance: '<array type: double[36]>'\n---\n",
-    15
-   ],
-   [
-    "ros2 topic echo /camera/image_raw --once --no-arr",
-    "header:\n  stamp:\n    sec: 47\n    nanosec: 400000000\n  frame_id: camera_link\nheight: 240\nwidth: 320\nencoding: rgb8\nis_bigendian: 0\nstep: 960\ndata: '<sequence type: uint8, length: 230400>'\n---\n",
-    15
-   ]
-  ]
- }
+  {
+    "start": "gz sim -s -r empty.sdf",
+    "also": "ros2 run ros_gz_bridge parameter_bridge /world/empty/control@ros_gz_interfaces/srv/ControlWorld /world/empty/create@ros_gz_interfaces/srv/SpawnEntity /world/empty/remove@ros_gz_interfaces/srv/DeleteEntity",
+    "files": {
+      "/tmp/box.sdf": "<?xml version='1.0'?><sdf version='1.10'><model name='box_1'><pose>1 0 0.25 0 0 0</pose><link name='link'><collision name='c'><geometry><box><size>0.5 0.5 0.5</size></box></geometry></collision><visual name='v'><geometry><box><size>0.5 0.5 0.5</size></box></geometry></visual></link></model></sdf>"
+    },
+    "asks": [
+      [
+        "ros2 service list",
+        "/ros_gz_bridge/describe_parameters\n/ros_gz_bridge/get_parameter_types\n/ros_gz_bridge/get_parameters\n/ros_gz_bridge/get_type_description\n/ros_gz_bridge/list_parameters\n/ros_gz_bridge/set_parameters\n/ros_gz_bridge/set_parameters_atomically\n/world/empty/control\n/world/empty/create\n/world/empty/remove\n",
+        15
+      ],
+      [
+        "ros2 service call /world/empty/control ros_gz_interfaces/srv/ControlWorld \"{world_control: {pause: true}}\"",
+        "waiting for service to become available...\nrequester: making request: ros_gz_interfaces.srv.ControlWorld_Request(world_control=ros_gz_interfaces.msg.WorldControl(pause=True, step=False, multi_step=0, reset=ros_gz_interfaces.msg.WorldReset(all=False, time_only=False, model_only=False), seed=0, run_to_sim_time=builtin_interfaces.msg.Time(sec=0, nanosec=0)))\n\nresponse:\nros_gz_interfaces.srv.ControlWorld_Response(success=True)\n\n",
+        15
+      ],
+      [
+        "ros2 service call /world/empty/create ros_gz_interfaces/srv/SpawnEntity \"{entity_factory: {name: z1, sdf_filename: /tmp/box.sdf, pose: {position: {x: 4.0}}}}\"",
+        "waiting for service to become available...\nrequester: making request: ros_gz_interfaces.srv.SpawnEntity_Request(entity_factory=ros_gz_interfaces.msg.EntityFactory(name='z1', allow_renaming=False, sdf='', sdf_filename='/tmp/box.sdf', clone_name='', pose=geometry_msgs.msg.Pose(position=geometry_msgs.msg.Point(x=4.0, y=0.0, z=0.0), orientation=geometry_msgs.msg.Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)), relative_to='world'))\n\nresponse:\nros_gz_interfaces.srv.SpawnEntity_Response(success=True)\n\n",
+        15
+      ],
+      [
+        "ros2 service call /world/empty/remove ros_gz_interfaces/srv/DeleteEntity \"{entity: {name: z1, type: 2}}\"",
+        "waiting for service to become available...\nrequester: making request: ros_gz_interfaces.srv.DeleteEntity_Request(entity=ros_gz_interfaces.msg.Entity(id=0, name='z1', type=2))\n\nresponse:\nros_gz_interfaces.srv.DeleteEntity_Response(success=True)\n\n",
+        15
+      ]
+    ]
+  },
+  {
+    "start": "ros2 launch kit_gazebo sim.launch.py",
+    "asks": [
+      [
+        "ros2 topic list",
+        "/camera/image_raw\n/clock\n/cmd_vel\n/imu\n/joint_states\n/odom\n/parameter_events\n/robot_description\n/rosout\n/scan\n/tf\n/tf_static\n",
+        15
+      ],
+      ["ros2 node list", "/robot_state_publisher\n/ros_gz_bridge\n", 15],
+      [
+        "gz model -m kit -p",
+        "\nRequesting state for world [arena]...\n\nModel: [47]\n  - Name: kit\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [0.000000 -0.000000 -0.000000]\n    [-0.000000 -0.000000 0.000000]\n",
+        15
+      ],
+      [
+        "gz model -m kit -j",
+        "\nRequesting state for world [arena]...\n\n- Joint [64]\n  - Name: wheel_left_joint\n  - Parent: kit [47]\n  - Type: revolute\n  - Parent Link: base_footprint [48]\n  - Child Link: wheel_left_link [58]\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [0.000000 -0.000000 0.000000]\n    [0.000000 -0.000000 0.000000]\n  - Axis unit vector [ XYZ ]:\n    [0 0 1]\n- Joint [65]\n  - Name: wheel_right_joint\n  - Parent: kit [47]\n  - Type: revolute\n  - Parent Link: base_footprint [48]\n  - Child Link: wheel_right_link [61]\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [0.000000 -0.000000 -0.000000]\n    [0.000000 -0.000000 0.000000]\n  - Axis unit vector [ XYZ ]:\n    [0 0 1]\n",
+        15
+      ],
+      [
+        "gz model -m kit -j wheel_left_joint",
+        "\nRequesting state for world [arena]...\n\n- Joint [64]\n  - Name: wheel_left_joint\n  - Parent: kit [47]\n  - Type: revolute\n  - Parent Link: base_footprint [48]\n  - Child Link: wheel_left_link [58]\n  - Pose [ XYZ (m) ] [ RPY (rad) ]:\n    [0.000000 -0.000000 0.000000]\n    [0.000000 -0.000000 0.000000]\n  - Axis unit vector [ XYZ ]:\n    [0 0 1]\n",
+        15
+      ],
+      [
+        "gz topic -i -t /cmd_vel",
+        "Publishers [Address, Message Type]:\n  tcp://172.17.0.2:40303, gz.msgs.Twist\nSubscribers [Address, Message Type]:\n  tcp://172.17.0.2:39649, gz.msgs.Twist\n",
+        15
+      ],
+      [
+        "gz topic -i -t /scan",
+        "Publishers [Address, Message Type]:\n  tcp://172.17.0.2:39649, gz.msgs.LaserScan\nSubscribers [Address, Message Type]:\n  tcp://172.17.0.2:40303, gz.msgs.LaserScan\n",
+        15
+      ],
+      [
+        "gz topic -e -t /camera/image_raw -n 1 | grep -v \"^data\" | cut -c1-200",
+        "header {\n  stamp {\n    sec: 41\n    nsec: 500000000\n  }\n  data {\n    key: \"frame_id\"\n    value: \"camera_link\"\n  }\n  data {\n    key: \"seq\"\n    value: \"415\"\n  }\n}\nwidth: 320\nheight: 240\nstep: 960\npixel_format_type: RGB_INT8\n\n",
+        15
+      ],
+      [
+        "ros2 topic echo /joint_states --once",
+        "header:\n  stamp:\n    sec: 44\n    nanosec: 48000000\n  frame_id: ''\nname:\n- wheel_left_joint\n- wheel_right_joint\nposition:\n- -9.948793572942718e-13\n- 7.522336087357571e-17\nvelocity:\n- 3.1056177845573016e-18\n- 1.1074488278820213e-17\neffort:\n- 0.0\n- 0.0\n---\n",
+        15
+      ],
+      [
+        "ros2 topic echo /odom --once --no-arr",
+        "header:\n  stamp:\n    sec: 46\n    nanosec: 274000000\n  frame_id: odom\nchild_frame_id: base_footprint\npose:\n  pose:\n    position:\n      x: -2.4870024208562133e-14\n      y: -2.3789328785068035e-27\n      z: 0.0\n    orientation:\n      x: 0.0\n      y: 0.0\n      z: 9.566874027523161e-14\n      w: 1.0\n  covariance: '<array type: double[36]>'\ntwist:\n  twist:\n    linear:\n      x: -6.648654049087136e-20\n      y: 0.0\n      z: 0.0\n    angular:\n      x: 0.0\n      y: 0.0\n      z: 8.639927183406115e-19\n  covariance: '<array type: double[36]>'\n---\n",
+        15
+      ],
+      [
+        "ros2 topic echo /camera/image_raw --once --no-arr",
+        "header:\n  stamp:\n    sec: 47\n    nanosec: 400000000\n  frame_id: camera_link\nheight: 240\nwidth: 320\nencoding: rgb8\nis_bigendian: 0\nstep: 960\ndata: '<sequence type: uint8, length: 230400>'\n---\n",
+        15
+      ]
+    ]
+  }
 ]
