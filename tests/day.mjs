@@ -229,6 +229,8 @@ const jobs = {
       await p.goto(`${home}/reference`);
       await p.waitForFunction(() => !document.getElementById('view').dataset.ready);
       await p.getByRole('link', { name: 'Cheat sheet to print' }).click();
+      // The first sheet is folded away below the sheets for each topic.
+      await p.getByText('Original cheat sheet and PDF').click();
       await p.waitForSelector('.cs-part li');
       check('cheat sheet: found from the reference', /\/cheat-sheet$/.test(p.url()), p.url());
       check(
