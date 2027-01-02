@@ -163,8 +163,7 @@ for (const f of [
   await cp(new URL(f, site), at(f), { recursive: true }).catch((e) => {
     if (e.code !== 'ENOENT') throw e;
   });
-if (CONFIG.runtimeBase && !CONFIG.offline)
-  await writeFile(at('_headers'), runtimePolicy(await readFile(at('_headers'), 'utf8')));
+if (!CONFIG.offline) await writeFile(at('_headers'), runtimePolicy(await readFile(at('_headers'), 'utf8')));
 await cp(new URL('js/py/shim.py', site), at('js/py/shim.py'));
 await cp(new URL('js/content/', site), at('js/content/'), {
   recursive: true,

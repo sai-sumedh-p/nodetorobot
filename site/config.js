@@ -12,6 +12,8 @@ export const CONFIG = {
     google: '248169558670-tghat3l6mthsr6qgle9j0p8ld6cgphnp.apps.googleusercontent.com',
     github: false, // true, once "Continue with GitHub" is switched on
   },
+  // Counts which pages are opened, without cookies: the code of the site at goatcounter.com. Empty counts nothing.
+  counter: 'nodetorobot',
   // Whose servers deliver this copy, and what they keep. For the privacy page.
   host: {
     name: 'GitHub',

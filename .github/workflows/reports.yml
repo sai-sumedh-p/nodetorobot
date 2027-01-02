@@ -1,0 +1,33 @@
+# Only in the private repository: looks once a day whether visitors have reported something, and opens
+# an issue, so that GitHub sends the owner an e-mail. It only learns how many reports wait, never what
+# is in them. A question a day also keeps the free database from going to sleep.
+name: Reports
+on:
+  schedule:
+    - cron: '45 1 * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SERVER: https://wthuidnepyxtwhnjxvec.supabase.co
+      KEY: sb_publishable_aKD-so8vOM4r7Lsjgpk4Ig_SDK6LeH9
+      TABLE: https://supabase.com/dashboard/project/wthuidnepyxtwhnjxvec/editor/17720
+    steps:
+      - name: Are there new reports?
+        run: |
+          n=$(curl -sf --retry 3 -X POST "$SERVER/rest/v1/rpc/reports_waiting" -H "apikey: $KEY" -H 'content-type: application/json' -d '{}')
+          echo "$n reports wait"
+          open=$(gh issue list --label reports --state open --json number --jq '.[0].number // empty')
+          if [ "$n" -gt 0 ] && [ -z "$open" ]; then
+            gh label create reports --color 9ACD32 --description 'Visitors have reported something' --force
+            printf 'Read them here: %s\n\nSet "state" to "done" when you have dealt with one. This issue closes itself when none is left.\n' "$TABLE" > body.md
+            gh issue create --title "Visitors have reported something ($n)" --label reports --body-file body.md
+          elif [ "$n" -eq 0 ] && [ -n "$open" ]; then
+            gh issue close "$open" --comment 'All reports are done.'
+          fi

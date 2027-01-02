@@ -73,6 +73,7 @@ const ALL = [
   T('command pages', 'command-pages'),
   T('command options', 'command-options'),
   T('routes', 'routes'),
+  T('visits', 'visits'),
   T('trackhome', 'trackhome'),
   T('robots', 'robots'),
   T('stand', 'stand'),

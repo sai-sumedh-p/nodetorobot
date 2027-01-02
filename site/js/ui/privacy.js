@@ -3,6 +3,7 @@
 import { h } from './dom.js';
 import { CONFIG } from '../../config.js';
 import { available, ways } from '../core/account.js';
+import { counterUrl } from '../core/visits.js';
 
 // A copy at home or in a classroom does not come from the host in the settings.
 const isNear = () =>
@@ -83,6 +84,23 @@ function reports() {
   ];
 }
 
+function counting() {
+  return [
+    h('h2', {}, 'How we count visits'),
+    p(
+      'We want to know how many people use this site and which pages help them. When you open a page, your browser sends three things to ',
+      away('https://www.goatcounter.com/help/privacy', 'GoatCounter'),
+      ', a small counter: the address of the page without the part behind “#”, the name of the website that you came from, and a random number that keeps the request fresh. Your name, your account, your class and your work are not sent.',
+    ),
+    p(
+      'Like every web server, GoatCounter also sees your IP address, your browser and your language. From these it adds up totals, such as “4 visits from India”. To count a visit only once, it remembers your IP address and your browser in its memory for up to eight hours. It does not store the IP address, and it puts nothing in your browser. Its servers are in Finland and Germany.',
+    ),
+    p(
+      'You do not want to be counted? Switch on “Do Not Track” or “Global Privacy Control” in your browser, and nothing is sent.',
+    ),
+  ];
+}
+
 function between() {
   const host = !isNear() && CONFIG.host?.name;
   return [
@@ -97,7 +115,7 @@ function between() {
           'Like every web server, the one that sends you these pages sees your IP address and which files you ask for. The people who run it may keep such records, for example to stop attacks.',
         ),
     p(
-      'All libraries, fonts and pictures come from this site. Nothing is loaded from other companies unless you ask for it: ',
+      `All libraries, fonts and pictures come from this site. ${counterUrl() ? 'Apart from the count of visits, nothing goes to other companies' : 'Nothing is loaded from other companies'} unless you ask for it: `,
       h('code', {}, 'git clone'),
       ' in the terminal and most of the real robots in the tools come from GitHub',
       available ? ', and signing in needs Supabase.' : '.',
@@ -118,8 +136,12 @@ export async function privacy(root) {
         'p',
         { class: 'lede' },
         available
-          ? 'Without an account, what you do here stays in your browser. With an account, we keep your progress under a name that you choose. If you report a problem, we keep your report. No cookies, no tracking, no advertising.'
-          : 'What you do here stays in your browser. There are no accounts, no cookies, no tracking and no advertising.',
+          ? 'Without an account, what you do here stays in your browser. With an account, we keep your progress under a name that you choose. If you report a problem, we keep your report. ' +
+              (counterUrl()
+                ? 'We count visits, but not who you are. No cookies, no advertising.'
+                : 'No cookies, no tracking, no advertising.')
+          : 'What you do here stays in your browser. There are no accounts, no cookies, no advertising' +
+              (counterUrl() ? '. We count visits, but not who you are.' : ' and no tracking.'),
       ),
       h('h2', {}, 'What stays in your browser'),
       p(
@@ -155,6 +177,7 @@ export async function privacy(root) {
         ),
       ],
       available && reports(),
+      counterUrl() && counting(),
       between(),
       h('h2', {}, 'Who to ask'),
       p(
@@ -169,7 +192,7 @@ export async function privacy(root) {
         h(
           'p',
           { class: 'fine' },
-          `This page describes the website ${new URL(home).hostname}. Last changed on 29 December 2026.`,
+          `This page describes the website ${new URL(home).hostname}. Last changed on 2 January 2027.`,
         ),
     ),
   );

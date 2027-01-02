@@ -9,6 +9,7 @@ import { account, available, justCame, remembered } from './core/account.js';
 import { faults } from './core/notes.js';
 import { HOME_PARTS, linkTo, nameAt, pathOf } from './core/routes.js';
 import { store } from './core/store.js';
+import { countVisit } from './core/visits.js';
 import { $, $$, h, icon, toast } from './ui/dom.js';
 
 const view = $('#view');
@@ -118,7 +119,9 @@ async function show(y = 0) {
   const name = nameAt(location.pathname, location.hash);
   // Guides, example programs and error messages are complete as they came.
   if (name === null && document.body.hasAttribute('data-plain')) {
-    if (visit) location.reload(); // somebody came back to it from a page of the app
+    if (visit)
+      location.reload(); // somebody came back to it from a page of the app
+    else countVisit();
     return;
   }
   const [first, ...rest] = (name ?? '').split('/');
@@ -132,6 +135,7 @@ async function show(y = 0) {
   }
 
   const mine = ++visit;
+  if (name !== null) countVisit();
   closeMenu();
   leave?.();
   leave = null;
