@@ -9,7 +9,8 @@ on:
         {
           description: What to test,
           type: choice,
-          options: [all, exam, commands, compare, programs, workspaces, exercises, home, ways, gazebo],
+          options:
+            [all, exam, commands, compare, programs, workspaces, exercises, home, ways, guides, gazebo],
           default: all,
         }
       word:
@@ -176,6 +177,23 @@ jobs:
       - run: node tests/real/ways.mjs out
       - name: From an empty folder on the real ROS 2
         run: docker run --rm -v "$PWD:/w" -w /w osrf/ros:${{ matrix.distro }}-desktop bash -c "apt-get update -q > /dev/null; rosdep update > /dev/null 2>&1; python3 tests/real/ways.py out/ways.json ${{ matrix.part }}/3"
+  guides:
+    if: inputs.part == 'all' || inputs.part == 'guides'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [jazzy, lyrical]
+        guide: [navigation, control, perception]
+    name: The guide ${{ matrix.guide }} on ${{ matrix.distro }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node tests/real/ways.mjs out
+      - name: From an empty folder on the real ROS 2
+        run: docker run --rm --init --shm-size=1g -v "$PWD:/w" -w /w osrf/ros:${{ matrix.distro }}-desktop bash -c "apt-get update -q > /dev/null; apt-get install -y -q xvfb > /dev/null; rosdep update > /dev/null 2>&1; echo ready; Xvfb :99 -screen 0 1280x800x24 2> /dev/null & sleep 2; export DISPLAY=:99; python3 -u tests/real/ways.py out/ways.json 1/1 ${{ matrix.guide }}"
   gazebo:
     if: inputs.part == 'all' || inputs.part == 'gazebo'
     runs-on: ubuntu-latest

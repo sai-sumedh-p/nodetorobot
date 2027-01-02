@@ -1,5 +1,6 @@
 // Title and description of every page: for the browser tab, for search engines,
 // and for links that people send to each other.
+import { pages as commandPages } from '../content/command-pages.js';
 import { CONCEPTS } from '../content/concepts.js';
 import { LEVELS, code, minutesOf } from '../content/levels.js';
 import { TOOL_META } from '../content/toolpages.js';
@@ -91,6 +92,13 @@ export function metaOf(name) {
     return {
       title: `${title} | ROS 2 course, level ${code(page)}`,
       about: `${goal} Level ${code(page)} of a free ROS 2 course in the browser, track “${trackOf(page).name}”. About ${minutesOf(page)} minutes, nothing to install.`,
+    };
+  }
+  if (page === 'commands' && commandPages.has(sub)) {
+    const { name, one } = commandPages.get(sub);
+    return {
+      title: name + ' example, options and output',
+      about: one + ' Run the example in a simulated ROS 2 terminal.',
     };
   }
   if (page === 'concepts' && CONCEPTS.has(sub)) {

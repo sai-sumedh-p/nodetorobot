@@ -3109,6 +3109,90 @@ i[class^="t-"] {
   text-decoration: underline;
 }
 
+/* Command guides share the live demo and concept typography. */
+.command-guide {
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.command-guide .lab:not(.no-view) .lab-right {
+  grid-template-rows: 224px 280px;
+}
+.command-guide .lab:not(.no-view) .term-zone {
+  grid-row: 1;
+}
+.command-guide .stage-box:empty::before {
+  content: "Loading the robot…";
+  display: block;
+  padding: 16px;
+}
+.command-guide .lab-steps li > .mini {
+  justify-self: start;
+}
+.command-guide .wrap-links {
+  flex-wrap: wrap;
+}
+.command-guide .wrap-links a {
+  white-space: normal;
+}
+.command-notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 44px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.command-notes > :nth-child(2) {
+  grid-area: 1 / 2 / 3;
+}
+.command-notes h2 {
+  font-size: 23px;
+  margin-bottom: 10px;
+}
+.command-notes pre {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 15px/1.5 var(--mono);
+}
+.command-notes details {
+  margin-top: 12px;
+}
+.command-notes summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.command-notes dl > div {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.command-notes dt {
+  font-weight: 700;
+}
+.command-notes dd {
+  margin: 4px 0 0;
+}
+.command-notes ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.command-notes li + li {
+  margin-top: 10px;
+}
+.command-notes li::marker {
+  font-weight: 800;
+}
+@media (max-width: 760px) {
+  .command-notes {
+    display: block;
+  }
+  .command-notes > div + div {
+    margin-top: 26px;
+  }
+}
+
 /* live demos */
 .lab {
   background: #202226;
@@ -8108,7 +8192,6 @@ html.js #view[data-bench] > .page {
   display: grid;
   gap: 16px;
 }
-.bl-out.old,
 .lab-many.old {
   opacity: 0.45;
 }

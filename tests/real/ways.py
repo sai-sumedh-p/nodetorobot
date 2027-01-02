@@ -14,10 +14,14 @@ import time
 
 DISTRO = os.environ['ROS_DISTRO']
 HOME = '/root'
-ENV = {**os.environ, 'HOME': HOME, 'QT_QPA_PLATFORM': 'offscreen', 'LIBGL_ALWAYS_SOFTWARE': '1', 'TERM': 'dumb', 'PS1': '',
+ENV = {**os.environ, 'HOME': HOME, 'QT_QPA_PLATFORM': 'xcb' if 'DISPLAY' in os.environ else 'offscreen', 'LIBGL_ALWAYS_SOFTWARE': '1', 'TERM': 'dumb', 'PS1': '',
        'PROMPT_COMMAND': 'echo "@@$?@@"'}
 DONE = re.compile(r'@@(\d+)@@')
-FAULT = re.compile(r'Traceback \(most recent|command not found|No such file|error:|core dumped')
+# These have a job of their own: they bring other packages and need a virtual screen and more time.
+GUIDES = ('navigation', 'control', 'perception')
+OPEN = []
+# 'tf error:' is an [INFO] line: Nav2 waits for the starting pose.
+FAULT = re.compile(r'Traceback \(most recent|command not found|No such file|(?<!tf )error:|core dumped')
 
 
 def fit(text):
@@ -26,6 +30,10 @@ def fit(text):
     text = text.replace('sudo apt', 'apt-get')  # root has no sudo here
     # The page says so itself: until Kilted, the types of the turtle were in turtlesim.
     text = text if DISTRO == 'lyrical' else text.replace('turtlesim_msgs', 'turtlesim')
+    text = text.replace('/opt/ros/jazzy', f'/opt/ros/{DISTRO}')
+    # The guides name Jazzy. On Lyrical the same packages have its name, and the demos live on master.
+    if DISTRO == 'lyrical':
+        text = text.replace('ros-jazzy-', 'ros-lyrical-').replace('-b jazzy', '-b master')
     if DISTRO == 'humble':
         text = re.sub(r'((?:tf2_ros|cv_bridge)/\w+)\.hpp', r'\1.h', text)
         text = text.replace('            id=0,\n', '').replace("'mcap'", "'sqlite3'")
@@ -40,6 +48,7 @@ class Terminal:
             os.chdir(HOME)
             os.execvpe('bash', ['bash', '--noediting', '--norc', '-i'], ENV)
         self.text = ''
+        OPEN.append(self)
         self.wait(lambda: DONE.search(self.text), 10)
         self.run(f'stty -echo; source /opt/ros/{DISTRO}/setup.bash')
         self.wait(self.idle, 20)
@@ -57,7 +66,8 @@ class Terminal:
     def wait(self, ready, seconds):
         end = time.time() + seconds
         while time.time() < end:
-            self.read()
+            for t in OPEN:  # a terminal that nobody reads would stop its programs
+                t.read()
             if ready():
                 return True
             time.sleep(0.05)
@@ -72,6 +82,7 @@ class Terminal:
         os.write(self.fd, line.encode() + b'\n')
 
     def close(self):
+        OPEN.remove(self)
         try:
             os.write(self.fd, b'\x03')
             time.sleep(0.5)
@@ -84,6 +95,7 @@ class Terminal:
 
 def go(name, steps):
     problems = []
+    guide = name.startswith(GUIDES)
     shutil.rmtree(f'{HOME}/ros2_ws', ignore_errors=True)
     terms = {}
     for step in steps:
@@ -112,12 +124,12 @@ def go(name, steps):
                         break
                     sees.append(fit(y['see']))
                 t.run(line)
-                slow = re.search('colcon|rosdep|apt install', line)
+                slow = re.search('colcon|rosdep|apt(-get)? install|git clone', line)
                 stays = not sees and re.search(r'ros2 (run|launch)', line)
                 ready = (lambda: all(s in t.text for s in sees)) if sees else t.idle
-                t.wait(lambda: ready() or t.idle(), 600 if slow else 4 if stays else 40)
+                t.wait(lambda: ready() or t.idle(), 1200 if slow else 4 if stays else 300 if guide else 40)
                 if slow:
-                    t.wait(t.idle, 600)
+                    t.wait(t.idle, 1200)
                 # The first list can be empty, until the daemon knows everybody. The page says: ask again.
                 for _ in range(4):
                     if not re.search(r' (list|info|lifecycle) ?', line) or ready() and sees:
@@ -130,15 +142,27 @@ def go(name, steps):
                 if 'bag_recorder ' in line + ' ':
                     time.sleep(8)  # the page says: let it run for about ten seconds
                     t.read()
+                if guide and not slow:
+                    print(f'    $ {line}\n      ' + t.text[-900:].strip().replace('\n', '\n      '), flush=True)
                 for s in sees:
                     if s not in t.text:
                         problems.append(f"{where}: '{line}' does not show '{s}'\n{t.text[-1500:]}")
                 testing = 'colcon test' in line  # one of them fails on purpose
                 if not testing and (FAULT.search(t.text) or (slow and not re.search('@@0@@', t.text))):
-                    problems.append(f"{where}: '{line}' shows an error\n{t.text[:2500]}")
+                    lines = [x for x in t.text.split('\n') if FAULT.search(x)]
+                    problems.append(f"{where}: '{line}' shows an error\n" + '\n'.join(lines[:12] or [t.text[:2500]]))
+        if guide and any('launch' in x.get('run', '') for x in items):
+            print('    the launch, at the end:\n      ' + terms[2].text[-2500:].replace('\n', '\n      '), flush=True)
+    if name.startswith('control'):
+        t = terms[3]
+        t.run('ros2 topic echo /joint_states --once')
+        t.wait(t.idle, 20)
+        places = [float(x) for x in re.findall(r'^- (-?[\d.]+(?:e-?\d+)?)$', t.text, re.M)][:2]
+        if len(places) != 2 or sorted(round(x, 1) for x in places) != [-0.4, 0.6]:
+            problems.append(f'{name}: the arm did not reach 0.6 and -0.4\n{t.text[-800:]}')
     for t in terms.values():
         t.close()
-    os.system('pkill -9 -f "ros2|/lib/|component_container|turtlesim|rviz2" 2> /dev/null; ros2 daemon stop > /dev/null 2>&1')
+    os.system('pkill -9 -f "ros2|/lib/|component_container|turtlesim|rviz2|gz sim" 2> /dev/null; ros2 daemon stop > /dev/null 2>&1')
     time.sleep(1)
     return problems
 
@@ -154,6 +178,8 @@ def main():
             continue
         if 'gazebo' in name and not word:
             continue  # it has a job of its own, without Humble, where Gazebo still has other names
+        if name.startswith(GUIDES) and not word:
+            continue
         t0 = time.time()
         try:
             problems = go(name, steps)

@@ -110,6 +110,8 @@ export default function blocks(root, rest, actions) {
     Object.entries(FLOORS).map(([id, x]) => [id, x.name]),
     floor,
     (id) => {
+      if (floor === id) return;
+      remember();
       floor = id;
       f.floor = id;
       if (goal()) Object.assign(goal(), flagOf(id)); // every floor has a flag of its own
@@ -150,6 +152,9 @@ export default function blocks(root, rest, actions) {
   const settings = h('div', { class: 'bl-set' });
   const undo = mini('reset', 'Undo', () => {
     f = before.pop();
+    floor = f.floor || 'runway';
+    floors.set(floor);
+    again();
     chosen = null;
     from = null;
     changed();
@@ -298,7 +303,10 @@ export default function blocks(root, rest, actions) {
               ];
               if (way4) {
                 e.preventDefault();
+                if (!e.repeat) remember();
                 move(...way4);
+                undo.disabled = false;
+                save();
               } else if (e.key === 'Delete') remove(n.id);
             },
             onpointerdown: (e) => {
@@ -320,6 +328,7 @@ export default function blocks(root, rest, actions) {
                 el.onpointerup = null;
                 if (!moved) return;
                 before = [...before.slice(-30), old];
+                undo.disabled = false;
                 save();
               };
             },
@@ -467,8 +476,10 @@ export default function blocks(root, rest, actions) {
   // ---- the program ----
   const code = h('div', { class: 'bl-out' });
   const drawCode = () => {
-    code.classList.toggle('old', !result.chain);
-    if (!result.chain) return;
+    if (!result.chain) {
+      fill(code, h('p', { class: 'fine' }, 'Connect the blocks or choose an example to see the program.'));
+      return;
+    }
     const made = madeOf(result.chain, way, { floor });
     fill(
       code,
@@ -509,7 +520,6 @@ export default function blocks(root, rest, actions) {
   };
 
   const address = () => `${pathOf('#tools/blocks')}#${pack(f)}`;
-  let later = 0;
   const save = () => {
     history.replaceState(history.state, '', address());
     try {
@@ -534,11 +544,9 @@ export default function blocks(root, rest, actions) {
     if (all) drawSettings();
     fill(tries);
     tryAll.disabled = !result.chain;
-    clearTimeout(later);
-    later = setTimeout(() => {
-      save();
-      drawCode();
-    }, 150);
+    // Keep the share link, saved board and copy/download actions on the same edit.
+    save();
+    drawCode();
   }
   const open = (next, on = null) => {
     remember();
@@ -631,6 +639,5 @@ export default function blocks(root, rest, actions) {
   playing(!!result.chain && !calm);
   return () => {
     time.stop();
-    clearTimeout(later);
   };
 }

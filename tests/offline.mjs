@@ -23,7 +23,7 @@ const failed = [],
   outside = [],
   assets = new Set();
 const group = process.argv[2];
-const want = (name) => !group || group === name;
+const want = (name) => !group || group === name || (group === 'smoke' && name !== 'pictures');
 const lan = 'http://192.0.2.1:4318'; // served from memory via Playwright, never contacted
 async function pageFor(width = 1366, colorScheme = 'light', mock = false) {
   const c = await browser.newContext({
@@ -230,6 +230,17 @@ try {
         assert(await p.evaluate(() => isSecureContext && !!crypto.subtle));
       }
       if (want('controls')) await onlineControls(p);
+      if (want('guides')) {
+        await p.goto(url + '/commands/ros2-pkg-create');
+        const demo = p.locator('.command-guide .lab');
+        const terminal = demo.locator('.xterm-screen');
+        await terminal.waitFor();
+        const original = await terminal.elementHandle();
+        await demo.getByRole('button', { name: 'Start again' }).click();
+        await original.waitForElementState('hidden');
+        await terminal.waitFor();
+        console.log('PASS offline command guide opened and restarted');
+      }
       if (want('programs')) await programs(p);
       if (want('physics')) await physics(p);
       if (want('lesson')) await lesson(p);

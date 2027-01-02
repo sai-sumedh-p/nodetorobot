@@ -243,21 +243,29 @@ commands.bag = {
     },
     info: {
       about: 'Print information about a bag to the screen',
-      spec: { pos: ['bag_path'], opt: { '-t|--topic-name': true, '-v|--verbose': true } },
+      spec: {
+        pos: ['bag_path'],
+        opt: { '-t|--topic-name': true, '-v|--verbose': true, '-s|--storage': 'ID', '--sort': 'ORDER' },
+      },
       async run(p, o) {
+        if (o.s !== undefined && o.s !== 'mcap')
+          throw friendly('This simulator reads MCAP recordings. Use --storage mcap.', 2);
+        if (o.sort !== undefined && !['count', 'type', 'name'].includes(o.sort))
+          throw friendly('ros2 bag info: choose --sort name, count or type.', 2);
         const b = openBag(p, o.bag_path);
         await p.sleep(80);
-        if (o.t) {
-          [...b.topics.keys()].sort(cmp).forEach((x) => p.line(x));
-          return 0;
-        }
         const c = new Map();
         for (const m of b.msgs) c.set(m.topic, (c.get(m.topic) || 0) + 1);
-        const rows = [...b.topics]
-          .sort((x, y) => cmp(x[0], y[0]))
-          .map(
-            ([n, t]) => `Topic: ${n} | Type: ${t.type} | Count: ${c.get(n) || 0} | Serialization Format: cdr`,
-          );
+        const key = ([name, topic]) =>
+          o.sort === 'count' ? c.get(name) || 0 : o.sort === 'type' ? topic.type : name;
+        const topics = [...b.topics].sort((x, y) => cmp(key(x), key(y)) || cmp(x[0], y[0]));
+        if (o.t) {
+          topics.forEach(([name]) => p.line(name));
+          return 0;
+        }
+        const rows = topics.map(
+          ([n, t]) => `Topic: ${n} | Type: ${t.type} | Count: ${c.get(n) || 0} | Serialization Format: cdr`,
+        );
         p.line(
           `\nFiles:             ${b.file}\nBag size:          ${size(b.bytes)}\nStorage id:        mcap\nROS Distro:        lyrical\nDuration:          ${((b.end - b.start) / 1000).toFixed(9)}s\nStart:             ${human(b.start)}\nEnd:               ${human(b.end)}\nMessages:          ${b.msgs.length}\nTopic information: ${rows.join('\n                   ')}\nServices:          0\nService information: \nActions:           0\nAction information: \n`,
         );

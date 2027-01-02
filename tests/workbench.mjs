@@ -55,6 +55,12 @@ try {
     p.setDefaultTimeout(15000);
     return p;
   };
+  if (groups[0] === 'command-build') await (await import('./command-build.mjs')).check({ fresh, url });
+  if (groups[0] === 'command-pages')
+    await (await import('./command-browser.mjs')).check({ fresh, url, only: groups.slice(1) });
+  if (groups.includes('ways'))
+    await (await import('./way-pages.mjs')).check({ fresh, url, ids: groups.slice(1) });
+  if (groups.includes('round2')) await (await import('./round2.mjs')).check({ fresh, url });
   if (want('header')) {
     const page = await fresh();
     await page.goto(url + '/');

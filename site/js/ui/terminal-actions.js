@@ -139,7 +139,7 @@ export async function available(tty, cmd, another) {
   return tty;
 }
 
-export function simulatorButton(get) {
+export function simulatorButton(get, setup = () => []) {
   return button(
     'Open in the simulator',
     async () => {
@@ -152,9 +152,10 @@ export function simulatorButton(get) {
       // Include build output, Git history and recordings. Never activate an imported startup file.
       const startup = fs.home + '/.bashrc';
       if (files[startup] === fs.defaultStartup) delete files[startup];
-      const programs = terms
+      const background = setup();
+      const programs = [...background, ...terms]
         .filter((t) => t.shell.fs.root === fs.root && t.busy && t.current)
-        .map((t) => ({ line: t.current.line, cwd: t.shell.cwd }));
+        .map((t) => ({ line: t.current.line, cwd: t.shell.cwd, background: background.includes(t) }));
       handoff.demo = { files, programs, home: fs.home };
       go('#sandbox');
     },
@@ -252,8 +253,17 @@ export async function receiveDemo(bench) {
       ['Keep stopped', 'skip'],
     ],
   );
-  if (answer === 'start' && !bench.closed)
-    for (const [i, cmd] of commands.entries()) await bench.runIn(i + 1, cmd);
+  if (answer !== 'start') return;
+  for (const [i, cmd] of commands.entries()) {
+    if (bench.closed) return;
+    const tty = await bench.runIn(i + 1, cmd);
+    // Give hidden publishers the same discovery time as prepareLab before echo or hz starts.
+    if (programs[i].background && tty && i + 1 < commands.length) {
+      const until = bench.sys.sched.now + 900;
+      while (!bench.closed && tty.busy && bench.sys.sched.now < until)
+        await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+  }
 }
 
 // Keep the simulated shell output intact. Put guidance in the surrounding UI.

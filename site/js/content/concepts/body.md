@@ -1075,6 +1075,8 @@ drive:
 
 **3. The hardware interface in C++:** a class with `on_init`, `read` and `write`. While you have none, take the plugin `mock_components/GenericSystem`. It pretends to be a perfect motor, and you can test everything else.
 
+@work control
+
 ## Mistakes people make
 
 - **The controller is loaded but nothing moves.** It is *inactive*. Look with `ros2 control list_controllers`.

@@ -217,7 +217,11 @@ try {
   );
   console.log('Isolated', browser.version(), mode);
   p = await fresh(0);
-  if (mode?.startsWith('teaching-')) {
+  if (mode?.startsWith('round2-')) {
+    await (
+      await import('./round2-class.mjs')
+    ).walk({ mode, fresh, origin, login, invoke, field, expect, click });
+  } else if (mode?.startsWith('teaching-')) {
     await (
       await import('./teaching.mjs')
     ).walk({ mode, p, origin, fresh, login, invoke, field, click, expect });

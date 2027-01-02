@@ -18,7 +18,7 @@ const starts = {
   depot: [here('depot'), there('depot')],
   again: [here('depot'), there('depot')],
 };
-const programs = () => R(2, `cp -r ${AB} ~/a_to_b`);
+const programs = () => R(2, `mkdir -p ~/a_to_b && cp -n ${AB}/*.py ~/a_to_b/`);
 const copied = [programs(), programs(), programs()];
 const goTo = R(2, 'python3 ~/a_to_b/go_to_point.py --ros-args -p x:=6.8 -p y:=2.8');
 const slam = R(3, 'ros2 launch slam_toolbox online_async_launch.py');
@@ -273,9 +273,11 @@ requireStep(turtle, 'a turtle', topic('/turtle1/pose'));
 requireStep(map, 'a map', topic('/map'), robot);
 drive.needs = [robot];
 const ready = (sys) => sending(sys, '/scan');
-const hasPrograms = (s) => s.fs.isFile(s.fs.abs('a_to_b/go_to_point.py'));
+const scripts = ['go_to_point.py', 'draw_map.py', 'nav2_a_to_b.py'];
 for (const [a, b] of Object.values(starts)) for (const x of [a, b]) requireStep(x, 'Kit', ready);
-for (const c of copied) requireStep(c, 'the programs', hasPrograms);
+for (const [i, c] of copied.entries()) {
+  requireStep(c, 'the programs', (s) => s.fs.isFile(s.fs.abs('a_to_b/' + scripts[i])));
+}
 requireStep(slam, 'SLAM', topic('/map'), starts.hall[0]);
 requireStep(nav, 'Nav2', (s) => !!s.graph.actions.get('/navigate_to_pose')?.servers.size, starts.again[0]);
 goTo.needs = [starts.depot[0], copied[0]];

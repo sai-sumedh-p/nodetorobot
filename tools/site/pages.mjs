@@ -11,6 +11,7 @@ const { metaOf, PERSONAL } = await import('../../site/js/core/meta.js');
 const { pathOf } = await import('../../site/js/core/routes.js');
 const { LEVELS, code, hoursOf, minutesOf, titleOf } = await import('../../site/js/content/levels.js');
 const { ALL_IDS, TRACKS } = await import('../../site/js/content/tracks.js');
+const { pages: commandPages } = await import('../../site/js/content/command-pages.js');
 const { CONCEPTS } = await import('../../site/js/content/concepts.js');
 const { ERRORS } = await import('../../site/js/content/errors.js');
 const { SIM_FAQ } = await import('../../site/js/content/simfaq.js');
@@ -75,6 +76,7 @@ const VIEWS = {
   write: 'write',
   drills: 'drills',
   tools: 'tools',
+  commands: 'commands',
   reference: 'reference',
   cheatsheet: 'cheatsheet',
   exam: 'exam',
@@ -516,6 +518,8 @@ export async function allPages() {
     'privacy',
   ])
     own.push(await appPage(name));
+  for (const id of commandPages.keys())
+    own.push(await appPage('commands/' + id, { kind: 'article', up: [['Reference', '/reference']] }));
   own.push(await appPage('film', { kind: 'film', picture: '/pics/film/poster.jpg' }));
   return [
     front,

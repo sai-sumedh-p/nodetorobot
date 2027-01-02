@@ -1,3 +1,4 @@
+import { prepareLab } from '../core/lab-setup.js';
 import { connectTerminal } from './view-help.js';
 // A live demo inside a page: a small simulated computer with a view, one or
 // more terminals, and a list of things to try.
@@ -48,6 +49,12 @@ export class LiveLab {
     this.panes.hidden = !names.length;
     this.tabs = h('div', { class: 'strip dark', role: 'toolbar', 'aria-label': 'Terminals' });
     this.boxes = h('div', { class: 'lab-terms' });
+    const restart = h(
+      'button',
+      { type: 'button', class: 'mini', onclick: () => this.restart() },
+      icon('reset', 16),
+      'Start again',
+    );
     this.steps = h(
       'ol',
       { class: 'lab-steps' },
@@ -61,19 +68,21 @@ export class LiveLab {
             { class: 'cmd' },
             this.n > 1 && h('span', { class: 'cmd-t' }, `Terminal ${t.t}`),
             h('code', { html: paint('sh', t.c) }),
-            h(
-              'button',
-              {
-                type: 'button',
-                class: 'mini go',
-                onclick: () => {
-                  li.classList.add('did');
-                  this.run(t.t, t.c);
-                },
-              },
-              icon('play', 14),
-              'Run',
-            ),
+            spec.freshRun
+              ? restart
+              : h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'mini go',
+                    onclick: () => {
+                      li.classList.add('did');
+                      this.run(t.t, t.c);
+                    },
+                  },
+                  icon('play', 14),
+                  'Run',
+                ),
           ),
         );
         return li;
@@ -95,16 +104,14 @@ export class LiveLab {
           ),
         }),
         this.state,
-        simulatorButton(async () => {
-          await this.open();
-          return this.terms.map((t) => t.tty);
-        }),
-        h(
-          'button',
-          { type: 'button', class: 'mini', onclick: () => this.restart() },
-          icon('reset', 16),
-          'Start again',
+        simulatorButton(
+          async () => {
+            await this.open();
+            return this.terms.map((t) => t.tty);
+          },
+          () => this.background,
         ),
+        !spec.freshRun && restart,
       ),
       h(
         'div',
@@ -135,6 +142,7 @@ export class LiveLab {
   }
 
   async start() {
+    this.background = [];
     const sys = (this.sys = createMachine());
     sys.py = new PyClient(sys, python);
     sys.cpp = new CppClient(sys, cplusplus);
@@ -172,13 +180,17 @@ export class LiveLab {
     }
     this.active = 0;
     this.draw();
-    for (const c of this.spec.bg) {
-      const t = sys.newTty({ cols: 120 });
-      await t.boot();
-      t.submit(c);
-      await sys.sched.run(900);
-      sys.ttys = sys.ttys.filter((x) => x !== t);
+    try {
+      const background = await prepareLab(sys, this.spec.bg);
+      if (this.sys === sys) this.background = background;
+    } catch (error) {
+      if (this.sys === sys) {
+        this.state.textContent = error.message;
+        this.state.hidden = false;
+      }
+      return;
     }
+    if (this.sys !== sys) return;
     this.tools = inlineWindows(sys, this.panes, {
       existing: (name) => this.views.some((v) => v.name === name && !v.el.hidden),
       visible: (on) => {
@@ -194,6 +206,7 @@ export class LiveLab {
       },
     });
     this.unwatch = watch(this.el, d);
+    if (this.spec.autoRun) this.terms[0].tty.submit(this.spec.tries[0].c);
     for (const t of this.terms)
       mountTerminal(t.host, t.tty, {
         size: innerWidth < 500 ? 12.5 : 13.5,

@@ -1,6 +1,6 @@
 // The `ros2` command. Every answer is read from live engine state.
 import { DISTRO, friendly, isCpp, Node, packageXml, paramsFromFile, PREFIX, signalLine } from './machine.js';
-import { GOAL, qos, toParam, cmp } from './graph.js';
+import { GOAL, qos, toParam, cmp, isHidden } from './graph.js';
 import { YFloat, dumpYaml, parseYaml, plain } from './yaml.js';
 import { isPrim } from './types.js';
 import { nearest, pyFloat } from './util.js';
@@ -319,7 +319,7 @@ export const commands = {
       },
       info: {
         about: 'Output information about a node',
-        spec: { pos: ['node_name?'], opt: { '--include-hidden': true } },
+        spec: { pos: ['node_name?'], opt: { ...NODE_OPT, '--include-hidden': true } },
         async run(p, o) {
           await p.sleep(60);
           o.node_name ??= await choose(p, nodesOf(p), 'Select node for info:', 'nodes');
@@ -339,7 +339,8 @@ export const commands = {
           p.line(n.fq);
           const sec = (t, set, key) => {
             p.line(`  ${t}:`);
-            [...new Set([...set].map((e) => `${e[key]}: ${e.type}`))]
+            const shown = [...set].filter((e) => o['include-hidden'] || !isHidden(e[key]));
+            [...new Set(shown.map((e) => `${e[key]}: ${e.type}`))]
               .sort(cmp)
               .forEach((l) => p.line(`    ${l}`));
           };
@@ -844,7 +845,7 @@ export const commands = {
                 e.s.push([p.sys.sched.now, p.sys.types.size(type, m)]);
                 if (e.s.length > w) e.s.shift();
               },
-              { reliability: 'best_effort' },
+              qosFrom(o, qos({ reliability: 'best_effort' })),
             );
           }
           const stat = (e) => {

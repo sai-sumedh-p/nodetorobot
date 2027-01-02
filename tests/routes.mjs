@@ -1,6 +1,7 @@
 // node tests/routes.mjs   Every page has one address, and every address leads
 // back to the same page. Links that people have shared must never break.
 import { CHALLENGE_IDS } from '../site/js/content/challenges.js';
+import { pages as commandPages } from '../site/js/content/command-pages.js';
 import { CONCEPTS } from '../site/js/content/concepts.js';
 import { FAULT_IDS } from '../site/js/content/drills.js';
 import { TASK_IDS } from '../site/js/content/examlist.js';
@@ -28,6 +29,7 @@ const fixed =
 const names = [
   ...fixed,
   ...ALL_IDS,
+  ...[...commandPages.keys()].map((id) => 'commands/' + id),
   ...[...CONCEPTS.keys()].map((c) => `concepts/${c}`),
   ...TOOLS.map(([t]) => `tools/${t}`),
   ...FAULT_IDS.flatMap((k) => [`drill-${k}`, `drill-${k}-17`, `drill-${k}-17p`]),

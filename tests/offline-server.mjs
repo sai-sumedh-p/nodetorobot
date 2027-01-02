@@ -8,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { ALL_IDS } from '../site/js/content/tracks.js';
 import { pathOf } from '../site/js/core/routes.js';
+import { pages } from '../site/js/content/command-pages.js';
 
 export const url = 'http://127.0.0.1:4318';
 const win = process.platform === 'win32';
@@ -73,6 +74,18 @@ export async function withServer(cwd, kind, fn) {
   }
 }
 async function checks(cwd) {
+  for (const [id, page] of pages) {
+    const res = await fetch(url + '/commands/' + id);
+    assert.equal(res.status, 200, id);
+    assert.ok((await res.text()).includes('<h1>' + page.name + '</h1>'), id);
+  }
+  for (const id of ['navigation', 'control', 'perception']) {
+    const path = '/js/content/workflows/' + id + '.md';
+    const res = await fetch(url + path);
+    assert.equal(res.status, 200, path);
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), await readFile('site' + path));
+  }
+  console.log('PASS', pages.size, 'command guides and current navigation, control and perception files');
   for (const [path, status, type] of [
     ['/', 200, 'text/html'],
     ['/simulator', 200, 'text/html'],

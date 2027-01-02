@@ -163,16 +163,20 @@ export class GzView {
     while (o && !o.userData.body) o = o.parent;
     return o?.userData.body || null;
   }
+  placeAt(x, y) {
+    const made = insert(this.stage.sys.gz, this.placing, x, y);
+    this.placing = null;
+    this.onPlaced?.(made);
+    if (made) this.frame();
+    this.choose(made);
+    return made;
+  }
   grab(e) {
     const w = this.stage.sys.gz;
     if (!w?.gui) return false;
     const g = this.stage.ground(e);
     if (this.placing && g) {
-      const made = insert(w, this.placing, g.x, g.y);
-      this.placing = null;
-      this.onPlaced?.(made);
-      if (made) this.frame();
-      this.choose(made);
+      const made = this.placeAt(g.x, g.y);
       return !!made && this.hold(made, g);
     }
     const body = this.under(e);

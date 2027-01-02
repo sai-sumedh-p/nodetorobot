@@ -17,7 +17,12 @@ export class GzPanel {
       b(
         t,
         () => this.place(k),
-        { 'data-put': k, 'aria-pressed': 'false', title: `Put a ${t.toLowerCase()} into the world` },
+        {
+          onkeydown: (event) => this.position(event, k),
+          'data-put': k,
+          'aria-pressed': 'false',
+          title: `Put a ${t.toLowerCase()} into the world`,
+        },
         icon('plus', 15),
         t,
       ),
@@ -70,8 +75,24 @@ export class GzPanel {
   place(kind) {
     const { gz } = this;
     if (!gz) return;
+    this.point = null;
     gz.placing = gz.placing === kind ? null : kind;
     this.marks();
+  }
+  position(event, kind) {
+    if (this.gz?.placing !== kind) return;
+    const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
+    if (!move && event.key !== 'Escape' && !(this.point && event.key === 'Enter')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape') return this.place(kind);
+    if (!move) {
+      if (this.gz.placeAt(...this.point)) this.pick.querySelector('button').focus();
+      return;
+    }
+    const [x0, y0, x1, y1] = this.w.bounds;
+    const [x, y] = this.point || [(x0 + x1) / 2, (y0 + y1) / 2];
+    this.point = [Math.min(x1, Math.max(x0, x + move[0] / 4)), Math.min(y1, Math.max(y0, y + move[1] / 4))];
   }
   marks() {
     const k = this.gz?.placing;
@@ -81,6 +102,7 @@ export class GzPanel {
   remove() {
     const b = this.gz?.chosen;
     if (b) this.w.remove(b.name);
+    this.put[0].focus();
   }
   sensor(kind) {
     return [...this.w.bodies.values()].flatMap((b) => b.sensors).find((s) => s.kind === kind);
@@ -139,10 +161,13 @@ export class GzPanel {
       this.play.title = t;
       this.play.setAttribute('aria-label', t);
     }
-    const text = `${(w.now / 1000).toFixed(1)} s`;
+    const text = `${(w.now / 1000).toFixed(paused ? 3 : 1)} s`;
     if (this.clock.textContent !== text) this.clock.textContent = text;
-    const hint =
-      paused && !w.now
+    const hint = gz?.placing
+      ? this.point
+        ? `x ${this.point[0].toFixed(2)} m, y ${this.point[1].toFixed(2)} m. Arrows move, Enter places, Escape cancels.`
+        : 'Click the floor or use the arrow keys, then Enter. Escape cancels.'
+      : paused && !w.now
         ? 'Gazebo starts paused, and then its sensors say nothing. Press play, or start it with -r.'
         : '';
     if (this.hint.textContent !== hint) this.hint.textContent = hint;

@@ -1,10 +1,12 @@
 // Commands, the error decoder and the glossary, with one search box.
 import { clearSearch, copy, h, icon, paint } from './dom.js';
+import { pages } from '../content/command-pages.js';
 import { COMMANDS, GLOSSARY } from '../content/commands.js';
 import { ERRORS, decodeAll } from '../content/errors.js';
 import { GROUPS, MAN } from '../content/man.js';
 import { code, titleOf } from '../content/levels.js';
 
+const guides = new Map([...pages].map(([id, p]) => [p.example, id]));
 const go = (id) =>
   h(
     'a',
@@ -79,7 +81,23 @@ export function reference(root, wanted) {
           h(
             'div',
             { class: 'ref-row', 'data-q': `${c} ${w} ${ex} ${t}`.toLowerCase() },
-            h('div', {}, h('code', { class: 'ref-cmd' }, c), h('p', {}, w)),
+            h(
+              'div',
+              {},
+              h('code', { class: 'ref-cmd' }, c),
+              h('p', {}, w),
+              guides.has(ex) &&
+                h(
+                  'a',
+                  {
+                    class: 'lv',
+                    href: '#commands/' + guides.get(ex),
+                    'aria-label': 'Try ' + pages.get(guides.get(ex)).name + ' with an example',
+                  },
+                  'Try an example ',
+                  icon('right', 14),
+                ),
+            ),
             h(
               'div',
               { class: 'ref-ex' },

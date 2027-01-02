@@ -1476,7 +1476,7 @@ class Bench {
           }
         }
         maker.hidden = !!q;
-        if (L.lastChild !== maker) L.lastChild.hidden = !!q;
+        if (!def.made) L.lastChild.hidden = !!q;
         none.hidden = any;
       };
       if (!def.made)
@@ -2462,76 +2462,99 @@ class Bench {
   /** Types all commands and writes all files, one after the other, as a person would. */
   async doAll(x, button, note) {
     button.disabled = true;
-    const { fs } = this.sys;
-    const at = (p) => p.replace('~', fs.home);
-    const say = (t) => {
-      note.textContent = t;
-    };
-    const free = async (t, seconds) => {
-      for (let i = 0; i < seconds * 10 && t.busy && !this.closed; i++)
-        await new Promise((r) => {
-          setTimeout(r, 100);
-        });
-      return !t.busy;
-    };
-    // Blocks are changed and tried again and again, so their package is brought up to date. It keeps the
-    // program from before, in case somebody has worked on it.
-    const again = fs.isDir(at(`~/ros2_ws/src/${x.pkg}`));
     let kept = '';
-    if (again && x.renew) {
-      const p = at(`~/ros2_ws/src/${x.path}`);
-      const old = fs.isFile(p) ? fs.read(p) : x.text;
-      if (old !== x.text) {
-        kept = `~/${x.node}_before.${x.path.split('.').pop()}`;
-        fs.put(at(kept), old, { sys: false });
-      }
-    } else if (again) {
-      say(`There is a package ${x.pkg} already. Delete it first with: rm -r ~/ros2_ws/src/${x.pkg}`);
-      button.disabled = false;
-      return;
-    }
-    for (const s of x.steps) {
-      say(`${s.t} …`);
-      for (const i of s.items) {
-        if (this.closed) return;
-        if (again && /^ros2 pkg create /.test(i.c || '')) continue;
-        if (i.put) fs.put(at(i.put), i.text, { sys: false });
-        else if (i.add) {
-          const p = at(i.edit);
-          const old = fs.isFile(p) ? fs.read(p) : '';
-          if (again && old.includes(i.to)) continue;
-          if (!old.includes(i.from)) {
-            say('A file is not as expected. Go on by hand from here.');
-            button.disabled = false;
-            return;
-          }
-          fs.write(
-            p,
-            old.replace(i.from, () => i.to),
-          );
-        } else {
-          while (this.S.ttys.length < i.t) await this.S.addTerm();
-          const t = this.S.ttys[i.t - 1];
-          if (!(await free(t, 20))) {
-            say(`Terminal ${i.t} is busy. Stop what runs there with Ctrl+C, and press the button again.`);
-            button.disabled = false;
-            return;
-          }
-          this.runIn(i.t, i.c, i);
-          // A node runs on. Everything else has to be finished before the next line.
-          const node = /^ros2 (run|launch) /.test(i.c);
+    try {
+      if (this.sys.beforeCommand && !(await this.sys.beforeCommand())) return;
+      const { fs } = this.sys;
+      const at = (p) => p.replace('~', fs.home);
+      const say = (t) => {
+        note.textContent = t + (kept ? ` Previous program saved in ${kept}.` : '');
+      };
+      const free = async (t, seconds) => {
+        for (let i = 0; i < seconds * 10 && t.busy && !this.closed; i++)
           await new Promise((r) => {
-            setTimeout(r, node ? 2500 : 250);
+            setTimeout(r, 100);
           });
-          if (!node) await free(t, x.lang === 'cpp' ? 300 : 90);
+        return !t.busy;
+      };
+      // Blocks are changed and tried again and again, so their package is brought up to date. It keeps the
+      // program from before, in case somebody has worked on it.
+      const again = fs.isDir(at(`~/ros2_ws/src/${x.pkg}`));
+
+      if (again && x.renew) {
+        const p = at(`~/ros2_ws/src/${x.path}`);
+        const old = fs.isFile(p) ? fs.read(p) : x.text;
+        if (old !== x.text) {
+          const ext = x.path.split('.').pop();
+          let index = 1,
+            file;
+          do {
+            file = `~/${x.node}_before${index === 1 ? '' : '_' + index}.${ext}`;
+            index++;
+          } while (fs.exists(at(file)));
+          fs.put(at(file), old, { sys: false });
+          kept = file;
         }
+      } else if (again) {
+        say(`There is a package ${x.pkg} already. Delete it first with: rm -r ~/ros2_ws/src/${x.pkg}`);
+
+        return;
       }
-      if (s.program) await this.views.get('files')?.view.show(at(`~/ros2_ws/src/${x.path}`));
+      for (const s of x.steps) {
+        say(`${s.t} …`);
+        for (const i of s.items) {
+          if (this.closed) return;
+          if (again && /^ros2 pkg create /.test(i.c || '')) continue;
+          if (i.put) fs.put(at(i.put), i.text, { sys: false });
+          else if (i.add) {
+            const p = at(i.edit);
+            const old = fs.isFile(p) ? fs.read(p) : '';
+            if (again && old.includes(i.to)) continue;
+            if (!old.includes(i.from)) {
+              say('A file is not as expected. Go on by hand from here.');
+
+              return;
+            }
+            fs.write(
+              p,
+              old.replace(i.from, () => i.to),
+            );
+          } else {
+            while (this.S.ttys.length < i.t) await this.S.addTerm();
+            const t = this.S.ttys[i.t - 1];
+            if (!(await free(t, 20))) {
+              say(`Terminal ${i.t} is busy. Stop what runs there with Ctrl+C, and press the button again.`);
+
+              return;
+            }
+            const ran = await this.runIn(i.t, i.c, i);
+            if (!ran || this.closed) return;
+            // A node runs on. Everything else has to be finished before the next line.
+            const node = /^ros2 (run|launch) /.test(i.c);
+            await new Promise((r) => {
+              setTimeout(r, node ? 2500 : 250);
+            });
+            if (!node && !(await free(ran, x.lang === 'cpp' ? 300 : 90))) {
+              say(`Still waiting for ${i.c}. Check terminal ${i.t} before trying again.`);
+              return;
+            }
+            const entry = ran.log.at(-1);
+            if (entry?.line !== i.c || (entry.code !== null && entry.code !== 0)) {
+              say(`Stopped at ${i.c}. Check terminal ${i.t}, fix the error and try again.`);
+              return;
+            }
+          }
+        }
+        if (s.program) await this.views.get('files')?.view.show(at(`~/ros2_ws/src/${x.path}`));
+      }
+      say(`Done. Your node runs in terminal 1. Change the program, build again, and start it again.`);
+    } catch (e) {
+      note.textContent =
+        `Could not finish the project. ${e.message}. Check Files and try again.` +
+        (kept ? ` Previous program saved in ${kept}.` : '');
+    } finally {
+      button.disabled = false;
     }
-    say(
-      `Done. Your node runs in terminal 1. Change the program, build again, and start it again.${kept ? ` The program from before is in ${kept}.` : ''}`,
-    );
-    button.disabled = false;
   }
   // Serialize quick presses, including requests made while a launch is starting.
   sample(x) {

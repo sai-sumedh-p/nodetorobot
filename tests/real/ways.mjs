@@ -6,7 +6,9 @@ const out = {};
 for (const id of Object.keys(WORKFLOWS)) {
   const src = await readFile(new URL(`../../site/js/content/workflows/${id}.md`, import.meta.url), 'utf8');
   for (const [lang, steps] of Object.entries(parseWorkflows(src)[id]))
-    out[`${id}-${lang}`] = steps.map((s) => ({ title: s.title, items: s.items.filter((x) => !x.md) }));
+    out[`${id}-${lang}`] = steps
+      .filter((s) => s.title !== 'In the simulator only')
+      .map((s) => ({ title: s.title, items: s.items.filter((x) => !x.md) }));
 }
 await mkdir(process.argv[2], { recursive: true });
 await writeFile(`${process.argv[2]}/ways.json`, JSON.stringify(out));

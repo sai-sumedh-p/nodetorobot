@@ -102,6 +102,9 @@ const CASES = {
       `if(BUILD_TESTING)\n  find_package(ament_cmake_gtest REQUIRED)\n  ament_add_gtest(test_math test/test_math.cpp)\nendif()\n`,
       { 'test/test_math.cpp': await src('test_math.cpp') },
     );
+    // The command guide's CTest filter must skip the non-matching test_math suite.
+    await say('colcon test --ctest-args -R speed');
+    if (L.sys.testResults.gt.length) throw Error('CTest ran an unrelated test');
     want(await say('colcon test'), /package had test failures: gt/);
     const r = await say('colcon test-result --verbose');
     want(r, /3 tests, 0 errors, 1 failure/);

@@ -112,6 +112,8 @@ export function pathOf(name) {
   if (page in LEVELS) return withRest(`/levels/${code(page).replace('.', '-')}-${slug(titleOf(page))}`, rest);
   if (page === 'tools' && TOOL_PATHS[more[0]])
     return withRest(`/tools/${TOOL_PATHS[more[0]]}`, more.slice(1).join('/'));
+  if (page === 'commands' && /^[a-z][a-z0-9-]+$/.test(more[0] || ''))
+    return withRest('/commands/' + more[0], more.slice(1).join('/'));
   if (page === 'concepts' && /^[a-z][a-z0-9-]*$/.test(more[0] || ''))
     return withRest(`/learn/${more[0]}`, more.slice(1).join('/'));
   if (page in FIXED) return withRest(FIXED[page], rest);
@@ -140,6 +142,7 @@ export function nameAt(pathname, hash = '') {
     return id ? plus(id) : null;
   }
   if (area === 'tools') return TOOL_AT[last] ? plus(`tools/${TOOL_AT[last]}`) : null;
+  if (area === 'commands' && /^[a-z][a-z0-9-]+$/.test(last)) return plus('commands/' + last);
   if (area === 'learn') return plus(`concepts/${last}`);
   for (const [at, before] of FAMILIES)
     if (at === `/${area}/`)

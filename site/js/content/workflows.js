@@ -2,6 +2,7 @@
 //   # topics-py                 one way: the topic, and py, cpp or any
 //   ## Title                    a step
 //   @run 1 command              a command for terminal 1
+//   ## In the simulator only    this entire step is omitted from the real ROS 2 test export
 //   @real 1 command             the same, but only for a real ROS 2, not for the simulator here
 //   @see text                   what appears then, word for word
 //   @file path + code fence     a whole file
@@ -27,6 +28,9 @@ export const WORKFLOWS = {
   cameras: 'Finding edges with OpenCV',
   lifecycle: 'A managed node of your own',
   composition: 'A component of your own',
+  navigation: 'Send a goal with Nav2 Simple Commander',
+  control: 'Move an arm with ros2_control',
+  perception: 'Find an orange marker with a camera and OpenCV',
   gazebo: 'Your own robot in your own world',
 };
 export function parseWorkflows(src) {

@@ -472,6 +472,8 @@ print('drive', 'right' if cx > len(rows[0]) / 2 else 'left')
 ```
 @end
 
+@work perception
+
 ## A neural network as a node
 
 On your own computer this is short, because libraries do the work:
@@ -747,6 +749,8 @@ A robot can find its way without a map. But it gets lost in a dead end, because 
 | `nav2_a_to_b.py` | the map, with Nav2 | plans the whole way, to B and back to A |
 
 You would rather begin without code? The [block editor](#tools/blocks) has the first one as a block: *Drive to the flag*.
+
+@work navigation
 
 ## The four numbers that matter most
 
